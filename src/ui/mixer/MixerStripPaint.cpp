@@ -187,13 +187,13 @@ void MixerStrip::paintText (juce::Graphics& g, const StripLayout& l)
     if (! l.pan.isEmpty() && t != nullptr && widthMode != StripWidth::narrow)
     {
         g.setColour (color::text2);
-        const int side = juce::roundToInt (std::abs (t->pan));
-        drawText (g, side == 0 ? juce::String ("C") : (t->pan < 0 ? "L" : "R") + juce::String (side), TextStyle::small, l.pan.withLeft (pan.getRight() + 4));
+        const int side = juce::roundToInt (std::abs (pan.getValue()));
+        drawText (g, side == 0 ? juce::String ("C") : (pan.getValue() < 0 ? "L" : "R") + juce::String (side), TextStyle::small, l.pan.withLeft (pan.getRight() + 4));
     }
 
     const auto align = widthMode == StripWidth::narrow ? juce::Justification::centred : juce::Justification::centredLeft;
     g.setColour (color::text);
-    drawText (g, decibelText (t != nullptr ? t->volume : workspace.scene.masterVolume()), TextStyle::small, l.level, align);
+    drawText (g, decibelText (fader.getValue()), TextStyle::small, l.level, align);
 
     const auto highest = workspace.levels.track (channel).highest;
     g.setColour (highest > -6.0f ? color::meterMid : color::text2);

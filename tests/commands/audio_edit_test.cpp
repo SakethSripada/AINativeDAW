@@ -129,3 +129,35 @@ TEST_CASE_METHOD (Fixture, "the whole file has a place in the song, also what is
     CHECK (lines.front().at < 6 * beat);
     CHECK (lines.back().at + (4.0 - lines.back().seconds) / lines.back().perTick == Approx (12 * beat));
 }
+
+TEST_CASE_METHOD (test::SessionFixture, "audio that overlaps is crossfaded at equal power, and the fades go with the clips", "[audio]")
+{
+    juce::TemporaryFile file { ".wav" };
+    std::vector<float> noise (8 * 44100);
+    juce::Random random (4);
+    for (auto& x : noise) x = 0.4f * (random.nextFloat() - 0.5f);
+    test::writeAudio (file.getFile(), noise);
+    const auto add = "audio.add(t, '" + file.getFile().getFullPathName().toStdString() + "', at=";
+    run ("song.tempo = 120; t = track.add('A'); a = " + add + "1); b = " + add + "10); b.offset = 2s; b.len = 2bar");
+
+    run ("clip.move(c2, to=4, over=fade)");                 // the first ends at bar 5
+    CHECK (valueOf ("c1.fadeOut") == "2000ms");
+    CHECK (valueOf ("c2.fadeIn") == "2000ms");
+    CHECK (valueOf ("c2.fadeInCurve") == "round");
+    const auto audio = renderAudio (session.project());
+    const float alone = audio.getRMSLevel (0, 4 * 44100, 44100), both = audio.getRMSLevel (0, 6 * 44100 + 22050, 44100);
+    CHECK (juce::Decibels::gainToDecibels (both / alone) == Catch::Approx (0).margin (0.6));
+
+    run ("clip.move(c2, to=4.3, over=fade)");
+    CHECK (valueOf ("c1.fadeOut") == "1000ms");
+    run ("clip.move(c2, to=8, over=fade)");
+    CHECK (valueOf ("c1.fadeOut") == "0ms");
+    CHECK (valueOf ("c2.fadeIn") == "0ms");
+    REQUIRE (session.undo());
+    CHECK (valueOf ("c1.fadeOut") == "1000ms");
+
+    // Clips that touch are made to overlap.
+    run ("clip.delete(c2); clip.split(c1, at=3); clip.crossfade(c1, len=1)");
+    CHECK (valueOf ("c1.fadeOut") == "500ms");
+    CHECK (contains (errorFrom ("clip.move(c1, to=30); clip.crossfade(c1)"), "overlap no other audio"));
+}

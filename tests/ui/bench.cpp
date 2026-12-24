@@ -20,8 +20,9 @@
 #include <numeric>
 
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
+    daw_ui_bench song <folder>      draws the song view while something is done in it, at three sizes
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
-    daw_ui_bench hand               times scrolling, zooming and dragging in that project, a frame at a time
+    daw_ui_bench hand [words]       times scrolling, zooming and dragging in that project, a frame at a time, or only what has these words
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
     daw_ui_bench devices            times painting the view of each built-in device
     daw_ui_bench areas              times painting each editor, the arrangement and the window by themselves
@@ -33,6 +34,7 @@
 #include "RollShots.h"
 #include "OpenShots.h"
 #include "ShellShots.h"
+#include "SongShots.h"
 #include "SoundShots.h"
 
 namespace daw::test
@@ -190,12 +192,41 @@ int runBenchmark()
     return measureAll (*ui, 1.0f) && measureAll (*ui, 2.0f) ? 0 : 1;
 }
 
-int measureByHand()
+/** Tracks full of recordings, whose waves take the longest to draw. */
+std::string recordings (const juce::File& file)
 {
-    UiFixture ui { largeSong (100, 5000) };
-    if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
-    ui.view->setSize (1600, 1000);
-    TimelineBench (ui).run();
+    juce::Random random (1);
+    std::vector<float> samples (44100 * 8);
+    for (std::size_t i = 0; i < samples.size(); ++i) samples[i] = (random.nextFloat() * 2.0f - 1.0f) * 0.8f * std::abs (std::sin ((float) i * 0.0002f));
+
+    juce::AudioBuffer<float> audio (1, (int) samples.size());
+    audio.copyFrom (0, 0, samples.data(), (int) samples.size());
+    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+    if (const auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (16)))
+        writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+
+    juce::String script;
+    for (int t = 0; t < 12; ++t)
+    {
+        script << "r" << t << "x = track.add('Take " << t << "')\n";
+        for (int c = 0; c < 40; ++c) script << "audio.add(r" << t << "x, '" << file.getFullPathName() << "', at=" << (1 + c * 4) << ")\n";
+    }
+    return script.toStdString();
+}
+
+int measureByHand (const juce::String& only)
+{
+    const juce::TemporaryFile file (".wav");
+
+    for (const bool isAudio : { false, true })
+    {
+        UiFixture ui { isAudio ? recordings (file.getFile()) : largeSong (100, 5000) };
+        if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
+        ui.view->setSize (1600, 1000);
+        TimelineBench bench (ui, only);
+        if (isAudio) bench.recordings(); else bench.run();
+    }
+
     return 0;
 }
 
@@ -539,7 +570,7 @@ int measureAuditions()
     std::cout << numMade << " examples made ahead, read again within " << slowest << " ms\n";
 
     std::ranges::sort (times, std::greater());
-    std::cout << times.size() << " presets, half of them within " << times[times.size() / 2].first << " ms. The slowest:\n";
+    std::cout << times.size() << " presets, half of them within " << times[times.size() / 2].first << " ms, " << std::ranges::count_if (times, [] (auto& t) { return t.first > 250; }) << " over 250 ms. The slowest:\n";
     for (std::size_t i = 0; i < std::min<std::size_t> (8, times.size()); ++i) std::cout << "  " << times[i].first << " ms  " << times[i].second << "\n";
     return 0;
 }
@@ -548,6 +579,13 @@ int saveSoundShots (const juce::File& folder)
 {
     folder.createDirectory();
     SoundShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    return 0;
+}
+
+int saveSongShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    SongShots ([&] (juce::Component& c, const juce::String& name) { save (c, folder.getChildFile (name + ".png"), 1.0f); }).saveAll();
     return 0;
 }
 
@@ -568,7 +606,7 @@ int saveShots (const juce::File& folder)
     auto& w = view.state();
     view.setSize (1600, 1000);
     view.song().viewState().axis = { 57.0 * 15360 / view.song().timeline().getWidth(), 0.0 };
-    view.song().viewState().folded.insert (8);
+    view.song().viewState().folded[8] = true;
     view.song().refresh();
     ui.transport.setPosition (15360 * 26 + 3840 * 2);
     view.frameClock().tick (1.0);
@@ -584,7 +622,7 @@ int saveShots (const juce::File& folder)
 f = device.add(t9, 'filter')
 automation.set(f.cutoff, '1=300Hz~.4 9=6kHz_ 17=900Hz 25=9kHz~-.7 33=1.2kHz 57=4kHz')
 automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::cerr << done.error().message << "\n"; return 1; }
-    view.song().viewState().folded.insert (8);
+    view.song().viewState().folded[8] = true;
     view.song().toggleAutomation (9);
     view.song().showAutomation ({ ui::trackRef (9), "pan" });
     view.song().toggleAutomation (ui::masterChannel);
@@ -649,8 +687,9 @@ int main (int argc, char** argv)
     daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 3 && juce::String (argv[1]) == "roll") { daw::test::RollShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2])).saveAll(); return 0; }
-    if (argc == 2 && juce::String (argv[1]) == "hand") return daw::test::measureByHand();
+    if ((argc == 2 || argc == 3) && juce::String (argv[1]) == "hand") return daw::test::measureByHand (argc == 3 ? argv[2] : "");
     if (argc == 3 && juce::String (argv[1]) == "sound") return daw::test::saveSoundShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 3 && juce::String (argv[1]) == "song") return daw::test::saveSongShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "auditions") return daw::test::measureAuditions();
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
     if (argc == 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices();

@@ -128,11 +128,27 @@ Result<ClipRef> AudioChop::run (Transaction& t, const Args& a)
     dsp::SliceEdits edits;
     edits.added = cutsFor (hits, timing, clip.start, (*sample)->sampleRate());
 
+    // More hits than there are keys: beats, or else bars, are as good a way to play it.
+    if (! spacing && edits.added.size() > mostSlices)
+        for (auto [name, length] : { std::pair ("beats", notation::ticksPerBeat), std::pair ("bars", t.project.bars().at (clip.start).meter.bar()) })
+        {
+            const auto found = edits.added.size();
+            std::vector<Hit> even;
+            for (Ticks at = 0; at < clip.length; at += length) even.push_back ({ at, timing.secondsAt (clip.start + at) });
+            auto cuts = cutsFor (even, timing, clip.start, (*sample)->sampleRate());
+            if (cuts.size() > mostSlices) continue;
+            hits = std::move (even);
+            edits.added = std::move (cuts);
+            t.notice (std::to_string (found) + " hits are more than there are keys, so it is cut at the " + name + " instead");
+            break;
+        }
+
     if (edits.added.size() > mostSlices)
         return Error { "that makes " + std::string (spacing ? "" : "at least ") + std::to_string (edits.added.size()) + " slices, and there are only keys for " + std::to_string (mostSlices) + "; split the clip first, or cut longer notes" };
 
     const auto slices = dsp::findSlices ({ .audio = *sample }, { .mode = dsp::SliceMode::manual }, edits);
-    const int firstKey = std::min (usualFirstKey, 128 - (int) slices.size());
+    const bool hasLeadIn = ! edits.added.empty() && edits.added.front() > 0;          // what comes before the clip, one key below the first pad
+    const int firstKey = std::min (usualFirstKey - (hasLeadIn ? 1 : 0), 128 - (int) slices.size());
     const auto keyOf = [&] (double seconds)
     {
         const auto frame = std::llround (seconds * (*sample)->sampleRate());
@@ -170,7 +186,7 @@ Result<ClipRef> AudioChop::run (Transaction& t, const Args& a)
     if (! clip.mute)
         if (auto status = set (t, a.clip, "mute", "on"); ! status) return status.error();
 
-    t.notice (std::to_string (edits.added.size()) + " slices on " + pitchName (firstKey).toStdString() + " and up; " + Ref (a.clip).toString() + " is muted");
+    t.notice (std::to_string (edits.added.size()) + " slices on " + pitchName (firstKey + (hasLeadIn ? 1 : 0)).toStdString() + " and up; " + Ref (a.clip).toString() + " is muted");
     return *result;
 }
 

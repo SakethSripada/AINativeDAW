@@ -4,6 +4,7 @@
 #include "engine/Transport.h"
 #include "recording/Knobs.h"
 #include "library/PresetText.h"
+#include "ui/support/AutomationWriter.h"
 #include "ui/support/Destination.h"
 #include "ui/support/EditorTarget.h"
 #include "ui/support/Hints.h"
@@ -16,7 +17,7 @@
 
 namespace daw::ui
 {
-enum class Tool { pointer, draw, slice, mute };
+enum class Tool { pointer, draw, slice };
 
 inline Ref channelRef (int number)          { return number == masterChannel ? Ref { Kind::master, 0 } : Ref { Kind::track, number }; }
 
@@ -43,7 +44,7 @@ public:
         virtual ~Listener() = default;
         virtual void sceneChanged (int /*parts*/) {}        // a set of Scene::Part
         virtual void targetChanged() {}                     // after the scene and the selection, which it follows from
-        virtual void toolChanged() {}
+        virtual void toolChanged() {}                       // or whether automation is written
         virtual void marksChanged() {}
         virtual void recordingChanged() {}
     };
@@ -55,6 +56,14 @@ public:
     void setTool (Tool);
 
     /** What the proposal under review would change. */
+    /** Whether controls that are moved while the song plays draw automation. */
+    bool writesAutomation() const           { return isWriting; }
+    void setWritesAutomation (bool);
+
+    /** The value that was changed last by hand and can be automated, or null. */
+    const AutomationKey* lastTouched() const    { return touched && session.project().exists (touched->ref) ? &*touched : nullptr; }
+    void touch (const std::vector<commands::Session::PropertyValue>&);
+
     const Marks& marks() const              { return currentMarks; }
     void setMarks (Marks);
 
@@ -64,6 +73,9 @@ public:
 
     /** Goes to a place: selects what it names, brings its view to the front and shows it there. */
     void open (const Destination&);
+
+    /** The track, and the clip on it, that a step has added. */
+    std::optional<Destination> placeOfAdded (const std::vector<commands::Change>&) const;
 
     /** Goes to what a step has just added: a track or clip in the editor for it, an effect in its chain. A sound that
         took the place of another is only selected. */
@@ -132,8 +144,11 @@ public:
 
     bool playsTrack (const PatternItem&, int track) const;
 
-    /** The position within a pattern that is heard now, or nothing if it isn't playing. */
+    /** Where the playhead is within a pattern, or nothing if it isn't in one of its clips. */
     std::optional<Ticks> positionInPattern (int pattern) const;
+
+    /** The same, but nothing unless the song plays. */
+    std::optional<Ticks> playedPosition (int pattern) const;
 
     /** Goes around the clip in the editors, and from then on around whichever is shown there. */
     void loopCurrentClip();
@@ -141,6 +156,8 @@ public:
 private:
     juce::ListenerList<Listener> listeners;
     Tool currentTool = Tool::pointer;
+    bool isWriting = false;
+    std::optional<AutomationKey> touched;
     Marks currentMarks;
     EditorTarget shown, announced;
 
@@ -185,14 +202,18 @@ public:
     template <class Command>
     Result<typename Command::Out> update (const typename Command::Args& args)       { return workspace.session.updateGesture<Command> (args); }
 
-    Status update (const std::vector<commands::Session::PropertyValue>& values)     { return workspace.session.updateGesture (values); }
+    /** Values that a control has now. While the song plays they may become automation. */
+    Status update (const std::vector<commands::Session::PropertyValue>&);
 
-    void commit()                           { if (std::exchange (isOpen, false)) workspace.session.commitGesture(); }
+    Status updateWith (const std::function<Status (commands::Transaction&)>& body)  { return workspace.session.updateGestureWith (body); }
+
+    void commit();
     void cancel()                           { if (std::exchange (isOpen, false)) workspace.session.cancelGesture(); }
 
 private:
     Workspace& workspace;
     bool isOpen;
+    std::optional<AutomationWriter> writer;
 
     JUCE_DECLARE_NON_COPYABLE (ProjectDrag)
 };

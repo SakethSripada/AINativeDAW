@@ -132,6 +132,20 @@ Swing, grooves and note effects change what is heard and leave the notes alone; 
 change the notes, or only some of them with `where`. `midi.import` takes the file's tempo and meter if
 the song is empty, or with `tempo=on`.
 
+## Clips and tracks
+
+```
+clip.move(c3, to=5, over=cut)                             # takes away what it covers on its track; without it both play
+clip.cutUnder([c3, c4])                                   # the same for clips that are there already
+d = clip.split(c1, at=8, own=on)                          # the last bar gets notes of its own
+clip.move(c3, to=9, automation=on)                        # with what the track's automation does meanwhile; clip.copy too
+automation.copy(t1.vol, bars=1..5, to=9)                  # repeats a curve; on=t2.vol copies it to another value
+track.isolate(t2)                                         # hear only this track, and again to bring back the solos before
+track.unsolo()
+track.ungroup(t5)                                         # its clips become clips of the tracks in it
+s2.color = '#62b0c4'
+```
+
 ## Length, loop and takes
 
 ```
@@ -162,6 +176,8 @@ audio.pin(c4, at=2.05s, beat=5)                           # this moment of the f
 audio.recount(c4, by=half)                                # 140 is really 70
 audio.normalize(c4)
 audio.split(c4, into=hits)                                # tones and hits, or center: the middle and the sides, on two tracks
+clip.move(c5, to=9, over=fade)                            # over the end of c4: crossfaded, also when it moves again
+clip.crossfade([c4, c5], len=1)                           # the same for clips that only touch
 clip.bounce(c4)                                           # as audio with the track's effects, on a new track
 t1.frozen = on                                            # plays from a recording of itself
 track.render([t1, t2], bars=5..9)                         # several tracks as one clip

@@ -76,6 +76,16 @@ void Workspace::setTool (Tool t)
     if (std::exchange (currentTool, t) != t) listeners.call ([] (Listener& l) { l.toolChanged(); });
 }
 
+void Workspace::setWritesAutomation (bool shouldWrite)
+{
+    if (std::exchange (isWriting, shouldWrite) != shouldWrite) listeners.call ([] (Listener& l) { l.toolChanged(); });
+}
+
+void Workspace::touch (const std::vector<commands::Session::PropertyValue>& values)
+{
+    if (! values.empty() && AutomationWriter::canWrite (session.project(), { values.front() })) touched = AutomationKey { values.front().object, values.front().property };
+}
+
 void Workspace::setMarks (Marks m)
 {
     currentMarks = std::move (m);
@@ -111,6 +121,7 @@ juce::String Workspace::labelFor (std::string_view command)
 
 void Workspace::setProperty (Ref ref, std::string_view name, const juce::String& value)
 {
+    touch ({ { ref, std::string (name), {} } });
     if (const auto status = session.setProperty (ref, name, value.toStdString()); ! status) report (status.error());
 }
 
@@ -201,25 +212,36 @@ void Workspace::open (const Destination& d)
     if (onGo) onGo (d, true);
 }
 
-void Workspace::openAdded (const std::vector<commands::Change>& changes)
+namespace
 {
-    const auto firstAdded = [&] (Kind kind, auto&& isMeant)
-    {
-        for (auto& c : changes)
-            if (c.type == commands::Change::Type::added && c.object.kind == kind && isMeant (c.object.number)) return c.object.number;
-        return 0;
-    };
+/** The number of the first thing of a kind that was added and that is meant, or 0. */
+template <class IsMeant>
+int firstAddedOf (const std::vector<commands::Change>& changes, Kind kind, IsMeant&& isMeant)
+{
+    for (auto& c : changes)
+        if (c.type == commands::Change::Type::added && c.object.kind == kind && isMeant (c.object.number)) return c.object.number;
+    return 0;
+}
+}
+
+std::optional<Destination> Workspace::placeOfAdded (const std::vector<commands::Change>& changes) const
+{
+    const auto firstAdded = [&] (Kind kind, auto&& isMeant) { return firstAddedOf (changes, kind, isMeant); };
 
     // A group that comes with its tracks is one thing.
     const auto isAdded = [&] (int track) { return track != 0 && firstAdded (Kind::track, [=] (int n) { return n == track; }) != 0; };
     const int track = firstAdded (Kind::track, [&] (int n) { const auto* t = scene.track (n); return t != nullptr && ! isAdded (t->parent); });
     const auto* clip = scene.clip (firstAdded (Kind::clip, [&] (int n) { const auto* c = scene.clip (n); return c != nullptr && (track == 0 || c->owner == track); }));
 
-    if (track != 0 || clip != nullptr)
-    {
-        const int owner = track != 0 ? track : clip->owner;
-        return open ({ .view = viewFor (owner), .track = owner, .clip = clip != nullptr ? clip->number : 0 });
-    }
+    if (track == 0 && clip == nullptr) return {};
+    const int owner = track != 0 ? track : clip->owner;
+    return Destination { .view = viewFor (owner), .track = owner, .clip = clip != nullptr ? clip->number : 0 };
+}
+
+void Workspace::openAdded (const std::vector<commands::Change>& changes)
+{
+    if (const auto place = placeOfAdded (changes)) return open (*place);
+    const auto firstAdded = [&] (Kind kind, auto&& isMeant) { return firstAddedOf (changes, kind, isMeant); };
 
     const int instrument = firstAdded (Kind::device, [&] (int n) { const auto* d = scene.device (n); return d != nullptr && d->isInstrument; });
     if (instrument != 0)
@@ -239,12 +261,16 @@ void Workspace::openAdded (const std::vector<commands::Change>& changes)
 
 std::optional<Ticks> Workspace::positionInPattern (int number) const
 {
-    if (! transport.isPlaying()) return {};
     const auto* pattern = scene.pattern (number);
     const auto now = transport.position();
     const auto* clip = pattern != nullptr ? scene.clipAt (number, now) : nullptr;
     if (clip == nullptr || pattern->length <= 0) return {};
     return (now - clip->start + clip->offset) % pattern->length;
+}
+
+std::optional<Ticks> Workspace::playedPosition (int number) const
+{
+    return transport.isPlaying() ? positionInPattern (number) : std::nullopt;
 }
 
 //==============================================================================
@@ -259,5 +285,29 @@ void Workspace::selectionChanged()
     if (! session.isInGesture()) placeBeforeDrag.reset();      // of a drag that ended where it began
     announce();
     if (transport.loopMode() == LoopMode::clip && shown.clip > 0 && shown.clip != transport.loopedClip()) transport.setLoopedClip (shown.clip, Transport::When::afterRound);
+}
+
+//==============================================================================
+Status ProjectDrag::update (const std::vector<commands::Session::PropertyValue>& values)
+{
+    auto& session = workspace.session;
+    workspace.touch (values);
+    if (! writer && workspace.writesAutomation() && workspace.transport.isPlaying() && AutomationWriter::canWrite (session.project(), values)) writer.emplace (session.project(), AutomationWriter::Playhead::of (workspace.transport));
+    if (! writer) return session.updateGesture (values);
+    writer->write (values);
+    return session.updateGestureWith ([this] (commands::Transaction& t) { return writer->draw (t, false); });
+}
+
+void ProjectDrag::commit()
+{
+    if (! std::exchange (isOpen, false)) return;
+
+    if (writer)
+    {
+        writer->finish();
+        if (const auto done = workspace.session.updateGestureWith ([this] (commands::Transaction& t) { return writer->draw (t, true); }); ! done) workspace.report (done.error());
+    }
+
+    workspace.session.commitGesture();
 }
 }

@@ -133,7 +133,7 @@ class DrawDrag final : public NoteChange
 {
 public:
     DrawDrag (NotesCanvas& c, const NewNote& added, const juce::MouseEvent& e)
-        : NoteChange (c), note (added.note), length (std::max (c.shown().length(), added.growth ? added.growth->length : 0)), pressedAt (c.timeAt (e.position.x)), pressedY (c.toContent (e.position).y)
+        : NoteChange (c), note (added.note), length (std::max (c.shown().length(), added.growth ? added.growth->length : 0)), pressedY (c.toContent (e.position).y)
     {
         begin ("Add note");
         if (added.growth) change->grow (*added.growth);
@@ -142,8 +142,7 @@ public:
 
     void move (const juce::MouseEvent& e) override
     {
-        // A hand shakes by a few pixels while it clicks. After that the end of the note moves by as
-        // much as the pointer does, instead of jumping to it.
+        // A hand shakes by a few pixels while it clicks. After that the note ends where the pointer is.
         auto next = note;
         isResizing = isResizing || std::abs (e.getDistanceFromDragStartX()) >= 8;
         next.pitch = canvas.pitchFrom (note.pitch, canvas.toContent (e.position).y - pressedY);
@@ -151,9 +150,8 @@ public:
         if (isResizing)
         {
             const auto grid = canvas.grid (e.mods);
-            const auto wanted = note.length + canvas.timeAt (e.position.x) - pressedAt;
             const auto shortest = std::min (std::max<Ticks> (grid, notation::ticksPerBeat / 16), length - note.start);
-            next.length = std::clamp (snap::nearest (note.start + wanted, grid) - note.start, shortest, length - note.start);
+            next.length = std::clamp (snap::nearest (canvas.timeAt (e.position.x), grid) - note.start, shortest, length - note.start);
             canvas.state.nextLength = next.length;
         }
 
@@ -165,7 +163,7 @@ public:
 private:
     const Note note;
     Note drawn;
-    const Ticks length, pressedAt;
+    const Ticks length;
     const float pressedY;
     bool isResizing = false;
 

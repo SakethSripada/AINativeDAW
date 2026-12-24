@@ -87,7 +87,8 @@ Status Session::setProperty (Ref ref, std::string_view name, const std::string& 
     const auto property = findProperty (*content, ref, name);
     if (! property) return property.error();
 
-    const auto outcome = transact (property->name, author, {}, [&] (Transaction& t) { return commands::setProperty (t, ref, *property, value); });
+    const auto label = property->name == "name" ? std::string ("Rename") : "Set " + property->name;
+    const auto outcome = transact (label, author, {}, [&] (Transaction& t) { return commands::setProperty (t, ref, *property, value); });
     if (! outcome) return outcome.error();
     return Ok {};
 }

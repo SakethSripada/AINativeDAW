@@ -121,6 +121,9 @@ public:
         return *result;
     }
 
+    /** For an update that no single command makes, under the same rules. */
+    Status updateGestureWith (const std::function<Status (Transaction&)>& body)      { return previewGesture (body); }
+
     struct PropertyValue { Ref object; std::string property, value; };
     Status updateGesture (const std::vector<PropertyValue>&);
 

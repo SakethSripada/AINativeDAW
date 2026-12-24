@@ -125,6 +125,14 @@ void setFile (Project&, te::WaveAudioClip&, const juce::File&);
 /** The first and the last second of the file that the clip plays, or goes around, as the clip reads it. */
 std::pair<double, double> partPlayed (const te::WaveAudioClip&);
 
+/** The part that a clip which plays its file once would go around if it became a loop: what it plays now, and of a
+    file that follows the tempo whole bars of so many beats, if it has any. Zeros for the whole file. */
+std::pair<double, double> partToLoop (const te::WaveAudioClip&, double beatsPerBar);
+
+/** Seconds of fade that an edge needs so that it doesn't click: one in the middle of a sound, unless the clip
+    beside it goes on there. */
+std::pair<double, double> edgeFades (const te::WaveAudioClip&);
+
 /** Another file that is a piece of the one it has, between two times of it. It sounds the same. */
 void setPiece (Project&, te::WaveAudioClip&, const juce::File&, double from, double to);
 

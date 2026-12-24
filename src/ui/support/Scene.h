@@ -8,7 +8,11 @@
 #include "ui/support/Automation.h"
 #include "ui/support/Selection.h"
 #include "ui/support/TimeAxis.h"
+#include <map>
+#include <optional>
+#include <set>
 #include <unordered_map>
+#include <vector>
 
 namespace daw::ui
 {
@@ -83,6 +87,7 @@ struct SectionItem
     int number = 0;
     juce::String name;
     Ticks start = 0, end = 0;
+    juce::Colour color;
 };
 
 /** The project as flat arrays that views draw from, kept up to date from the changes that
@@ -119,6 +124,9 @@ public:
 
     const TrackItem* track (int number) const;
 
+    /** False if it is muted, or its group, or left out because others are soloed. True for the master. */
+    bool isHeard (int track) const;
+
     /** Why the clips of a track can't be heard. Its cause is none if they can, or if it has none. */
     commands::Silence silenceOf (int track) const           { const auto found = silent.find (track); return found != silent.end() ? found->second : commands::Silence(); }
 
@@ -137,7 +145,7 @@ public:
     const ClipItem* clipAt (int pattern, Ticks) const;
 
     /** Where the last clip ends. */
-    Ticks length() const;
+    Ticks length() const                                    { return songEnd; }
 
     /** The first bar's length, which grids are measured in. */
     Ticks bar() const                                       { return ticksPerBar; }
@@ -171,6 +179,7 @@ private:
     std::vector<daw::songtime::TempoChange> tempoList { {} };
     juce::String songMeter, songKey;
     int editions = 0;
+    Ticks songEnd = 0;
     std::optional<std::pair<ClipItem, PatternItem>> added;
 
     bool isSend (int device) const;
@@ -178,6 +187,7 @@ private:
     void readDevices();
     bool readSilence();
     void readPatterns();
+    void readPatterns (const std::set<int>& numbers);
     void readPattern (PatternItem&, const juce::ValueTree&);
     void readClips();
     void readClips (const std::vector<int>& numbers);

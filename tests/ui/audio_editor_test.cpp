@@ -338,3 +338,31 @@ TEST_CASE_METHOD (Song, "an attack goes onto a beat also before the clip follows
     const double place = state().placeOf (2.0) / beat;
     CHECK (place == Approx (std::round (place * 4) / 4).margin (0.01));
 }
+
+TEST_CASE_METHOD (Song, "Loop goes around the part that plays, in whole bars if the clip follows", "[ui][audio]")
+{
+    run ("clip.trim(c1, start=3.3, end=4.1)");              // two beats from the second second on
+    audio->toggle ("loop").onClick();
+    CHECK (state().part().first == Approx (1.0).margin (0.001));
+    CHECK (state().part().second == Approx (2.0).margin (0.001));
+    REQUIRE (session.undo());
+
+    run ("c1.follow = off; clip.trim(c1, start=3.3, end=4.2+100t)");
+    audio->toggle ("loop").onClick();
+    CHECK (state().part().second == Approx (2.5 + 100.0 / beat / 2).margin (0.002));
+}
+
+TEST_CASE_METHOD (Song, "a clip that is moved elsewhere stays in view", "[ui][audio]")
+{
+    const double before = state().xOf (2.0);
+    run ("clip.move(c1, to=30)");
+    CHECK (state().xOf (2.0) == Approx (before).margin (1));
+}
+
+TEST_CASE_METHOD (Song, "the header says when a clip plays between two keys", "[ui][audio]")
+{
+    run ("c1.pitch = 1.4");
+    if (state().analysis->key) CHECK (audio->fileHeader().keyText().contains ("between two keys"));
+    run ("c1.pitch = 2");
+    CHECK_FALSE (audio->fileHeader().keyText().contains ("between two keys"));
+}

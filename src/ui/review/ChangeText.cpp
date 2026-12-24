@@ -1,4 +1,5 @@
 #include "ChangeText.h"
+#include "commands/ModulationCommands.h"
 #include "model/Clips.h"
 #include "ui/support/NoteEdits.h"
 #include "ui/support/TimeText.h"
@@ -52,6 +53,14 @@ int ChangeText::trackOf (const Change& c) const
         return track != nullptr ? Project::numberOf (track->state) : 0;
     }
 
+    if (c.object.kind == Kind::modulator)
+    {
+        for (auto* p : { &project, &old })
+            if (const auto* m = dynamic_cast<const modulation::Modulator*> (p->modulator (c.object.number)))
+                if (const auto channel = commands::channelOf (*p, *m); channel.kind == Kind::track) return channel.number;
+        return 0;
+    }
+
     // Audio clips aren't in the scenes.
     if (c.object.kind == Kind::clip)
         for (auto* p : { &project, &old })
@@ -71,7 +80,7 @@ std::optional<Ticks> ChangeText::startOf (const Change& c) const
 juce::String ChangeText::describeValue (const Change& c) const
 {
     auto name = wordsFor (c.property);
-    if (c.object.kind == Kind::device || c.object.kind == Kind::section) name = toJuce (project.nameOf (c.object)) + ": " + name.toLowerCase();
+    if (c.object.kind == Kind::device || c.object.kind == Kind::modulator || c.object.kind == Kind::section) name = toJuce (project.nameOf (c.object)) + ": " + name.toLowerCase();
     if (c.object.kind == Kind::master) name = "Master " + name.toLowerCase();
     if (c.before.empty() && c.after.empty()) return name + " changed";
     if (c.before.empty()) return name + " " + valueText (c.after);
@@ -86,8 +95,16 @@ juce::StringArray ChangeText::describe (const std::vector<Change>& changes) cons
     bool areSteps = true;
     juce::String variation;
     std::set<int> newTrackNumbers, swapped;
+    std::set<Ref> finished;                                     // new devices and modulators that came with their settings
     std::map<std::pair<Ref, std::string>, Change> values;       // only the first and last value of each matter
     std::vector<std::pair<Ref, std::string>> order;
+
+    const auto newDevices = std::count_if (changes.begin(), changes.end(), [] (auto& c) { return c.type == Type::added && c.object.kind == Kind::device; });
+
+    // A few settings of something new were chosen for it, but the many of a finished sound say nothing.
+    constexpr int mostChosen = 4;
+    for (auto& c : changes) if (c.type == Type::added && (c.object.kind == Kind::device || c.object.kind == Kind::modulator)) finished.insert (c.object);
+    if (std::count_if (changes.begin(), changes.end(), [&] (auto& c) { return c.type == Type::changed && finished.count (c.object) != 0; }) <= mostChosen) finished.clear();
 
     for (auto& c : changes)
     {
@@ -140,13 +157,18 @@ juce::StringArray ChangeText::describe (const std::vector<Change>& changes) cons
                 if (isAdded || isRemoved) { phrases.add ("Section " + toJuce (c.after) + (isAdded ? " added" : " removed")); continue; }
                 break;
 
+            case Kind::modulator:
+                if (isAdded && newDevices > 0) continue;        // it belongs to the sound
+                if (isAdded || isRemoved) { phrases.add (toJuce (c.after) + (isAdded ? " added" : " removed")); continue; }
+                break;
+
             case Kind::song:
             case Kind::master:
-            case Kind::modulator:
                 break;
         }
 
         if (newTrackNumbers.count (c.object.number) != 0 && c.object.kind == Kind::track && (c.property == "name" || c.property == "group")) continue;
+        if (finished.count (c.object) != 0) continue;
         const std::pair key { c.object, c.property };
         if (const auto known = values.find (key); known != values.end()) known->second.after = c.after;
         else { values.emplace (key, c); order.push_back (key); }

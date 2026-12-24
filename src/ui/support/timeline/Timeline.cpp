@@ -93,6 +93,7 @@ void Timeline::press (std::unique_ptr<CanvasDrag> d, const juce::MouseEvent& e)
     held = std::move (d);
     pointer.emplace (e);
     hasPointerMoved = false;
+    restingFor = 0.0;
     edge = {};
     apply();
 }
@@ -115,6 +116,11 @@ void Timeline::release (const juce::MouseEvent& e)
     if (auto finished = std::move (held)) finished->finish();
 }
 
+void Timeline::say (const juce::String& text, juce::Point<int> at)
+{
+    if (held == nullptr) readout.show (text, at);
+}
+
 bool Timeline::cancel()
 {
     if (held == nullptr) return false;
@@ -127,7 +133,7 @@ bool Timeline::cancel()
 void Timeline::apply()
 {
     held->move (*pointer);
-    if (held != nullptr && pointer) readout.show (isRealDrag (*pointer) ? held->describe() : juce::String(), pointer->getEventRelativeTo (&canvas).getPosition());
+    if (held != nullptr && pointer) readout.show (held->actsAtOnce() || isRealDrag (*pointer) ? held->describe() : juce::String(), pointer->getEventRelativeTo (&canvas).getPosition());
 }
 
 //==============================================================================
@@ -150,8 +156,8 @@ bool Timeline::EdgeScroll::step (const CanvasDrag& d, const juce::MouseEvent& e,
 
     if (edges != Edges::none && isRealDrag (e))
     {
-        wantedX = edgeSpeed (e.position.x - area.getX(), area.getWidth());
-        wantedY = edges == Edges::both ? edgeSpeed (e.position.y - area.getY(), area.getHeight()) : 0.0;
+        wantedX = edges != Edges::upright ? edgeSpeed (e.position.x - area.getX(), area.getWidth()) : 0.0;
+        wantedY = edges != Edges::sideways ? edgeSpeed (e.position.y - area.getY(), area.getHeight()) : 0.0;
 
         // A drag that begins near an edge doesn't scroll before it has left it.
         if (wantedX == 0.0 && wantedY == 0.0) hasBeenInside = true;
@@ -199,6 +205,13 @@ void Timeline::frame (double seconds)
 
     if (view.step (step)) hasMoved = true;
     if (hasMoved) moved();
-    if (isHeld && (std::exchange (hasPointerMoved, false) || hasMoved)) apply();
+    if (! isHeld) return;
+
+    if (std::exchange (hasPointerMoved, false) || hasMoved)
+    {
+        restingFor = 0.0;
+        apply();
+    }
+    else if (const double before = std::exchange (restingFor, restingFor + step); before < restTime && restingFor >= restTime) held->rest();
 }
 }

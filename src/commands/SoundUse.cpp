@@ -1,6 +1,7 @@
 #include "SoundUse.h"
 #include "base/Text.h"
 #include "commands/DeviceCommands.h"
+#include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/PresetModulation.h"
 #include "commands/TrackCommands.h"
@@ -206,6 +207,7 @@ Result<DeviceRef> SoundUse::run (Transaction& t, const Args& a)
         const auto now = unusedName (t.project, sound->track);
         track->setName (toJuce (now));
         t.changed (ref, "name", name, now);
+        renamePatternsWith (t, *track, name, now);
         t.notice (ref.toString() + " is now called '" + now + "', after its sound; before it was '" + name + "'");
     }
 

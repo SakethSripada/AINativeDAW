@@ -30,6 +30,7 @@ instruments and effects, and the interface.
   becomes one named undo step and one revision, or it leaves no trace. The session records
   what changed and who changed it, so an agent can ask what happened since it last looked
   and can't overwrite the user's newer edits unnoticed.
+- A drag that needs several commands runs them in one update with `Session::updateGestureWith`.
 - The interface calls commands with typed arguments through `Session::perform`. Agents send
   a script, a short text with one call or assignment per line:
 
@@ -98,6 +99,12 @@ so moving, trimming and looping a clip needs no new one; where the song's tempo 
 file holds the clip as it is played. Until a file is there, the engine stretches while it plays. Exports wait
 for the files. Raise `madeLike` in `StretchedFile.cpp` when the same order should sound different.
 
+**Edges and crossfades.** A clip that begins or ends in the middle of a sound fades for a moment when it is played, unless
+the clip beside it goes on there (`audioclips::edgeFades`, asked for by the engine through `EngineBehaviour::getFades` from our
+patch). Nothing of that is stored, so it stays right when clips move. A crossfade is stored: two fades as long as the overlap,
+marked with `ids::fadesInOver` and `ids::fadesOutOver`, which `crossfade` (`ClipEdits.h`) sets again or takes back whenever clips
+are put somewhere with `over=fade`.
+
 **Rendering tracks.** `renderTracks` (`src/engine/TrackRender.h`) renders a copy of the project and listens
 before the devices of a track, after them, or after its fader and groups. `track.render`, `clip.bounce` and
 `track.frozen` use it. A frozen track (`ids::isFrozen`) has one clip with its sound (`ids::isFreeze`), and what rests is
@@ -157,6 +164,39 @@ Scrolling moves those pixels and paints only the strip that came into view. So `
 repaint: whatever changes the content must call `repaint()` for its area. A canvas that uses it is
 opaque and draws at whole pixels (`TimeAxis::pixelAt`). Things that stay in place while the content
 scrolls, such as the name of a long clip, have to be repainted by the canvas.
+
+**The song view.** `ArrangementLayout` says where every row and clip belongs and is known at once after
+an edit. `ClipMotion` only holds the clips that aren't there yet, and `ClipMotion::begin` decides what
+moves, comes or goes from the difference of two layouts, so commands, undo and drags look the same. What
+was cut stays still. Rows glide inside the layout itself, so a point on a row is found where it is seen.
+What a press will do is worked out by the function that does it: `blade::placeIn` gives the line of the
+slice tool and the cut, `ArrangementCanvas::stampAt` the outline of the draw tool and the clip.
+
+Names of clips are pictures too, and canvas and grid are only painted where no wide clip lies over them
+(`paintGround`): letters and pixels that are covered again cost more than all notes together. A drag of
+many clips moves their pictures (`ArrangementCanvas::carry`), and the project hears of the new place when the
+pointer rests (`CanvasDrag::rest`) or lets go.
+
+**Automation and hands.** `Curves.h` cuts curves into stretches and joins them again; sections, clips that
+take their automation along and `automation.copy` all use it. While Write is on and the song plays,
+`ProjectDrag` hands the values of any control to an `AutomationWriter`, which holds the last one from the
+playhead on and lets the old curve go on when the control is let go. So a control needs nothing of its own
+for it. Faders show `ChannelValues::now`, not the value in the scene, which is where they were set.
+
+Points of a lane have no numbers, so selected ones are known by where they are (`LaneEditor::selectedOn`), and
+a drag or key says where they went.
+
+**Clips that overlap** both play. Commands leave it at that unless they are given `over=cut`, which the
+interface does for clips that are put somewhere by hand (`settleOver` in `ClipEdits.h`). The layout gives
+clips that overlap a share of the row's height each, and those of folded groups a strip, so that nothing
+plays unseen. Recordings have rules of their own, see below.
+
+**What is kept of the view.** The grid, what a clip does to others below it, whether automation goes along and which groups are folded are
+saved with the project (`SongView.h`), like the loop. They aren't part of undo, and changing them doesn't
+make a project unsaved.
+
+**Finding a clip.** `Project::clipsNumbered` looks a clip up in an index that follows the state
+(`ClipIndex.h`). Going through all clips for each step of a drag takes far too long in a large song.
 
 **Selected notes.** A `NoteKey` is pattern, channel, start and pitch. Editors take their notes with
 `Selection::notesIn (pattern, channel)`, never the whole list.

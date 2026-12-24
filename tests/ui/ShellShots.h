@@ -71,7 +71,7 @@ private:
         if (! made) std::cerr << made.error().message << "\n";
         const int loops = made->bindings.at ("a").number, take = made->bindings.at ("l").number;
 
-        view.song().viewState().folded.insert (8);
+        view.song().viewState().folded[8] = true;
         view.song().viewState().heights[10] = 24;
         view.song().viewState().heights[11] = 30;
         view.song().viewState().axis = { 200.0, 0.0 };

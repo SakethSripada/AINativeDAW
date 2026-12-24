@@ -72,13 +72,14 @@ Result<juce::ValueTree> addPattern (Transaction& t, TrackRef trackRef, std::opti
     return pattern;
 }
 
-Result<ClipRef> placePattern (Transaction& t, const juce::ValueTree& pattern, notation::Position at, std::optional<Beats> length, Ticks offset = 0)
+Result<ClipRef> placePattern (Transaction& t, const juce::ValueTree& pattern, notation::Position at, std::optional<Beats> length, const std::optional<std::string>& over, Ticks offset = 0)
 {
     const auto map = t.project.bars();
     const auto start = map.toTicks (at);
     const auto ref = patterns::place (t.project, pattern, start, length ? length->from (map, start) : lengthOf (pattern), offset);
     if (! ref) return Error { "the pattern has no tracks to play on" };
     t.added (*ref);
+    if (auto status = settleOver (t, { { ref->number } }, over); ! status) return status.error();
     return ClipRef { ref->number };
 }
 }
@@ -187,14 +188,31 @@ Result<ClipRef> ClipAdd::run (Transaction& t, const Args& a)
             if (! notes.empty() && notes.back().start >= lengthOf (*pattern))
                 return Error { "the notes go on for longer than loop=" + notation::printTicks (lengthOf (*pattern)) + ", and those past it would never play" };
 
-    return placePattern (t, *pattern, a.at, a.len);
+    return placePattern (t, *pattern, a.at, a.len, a.over);
 }
 
 Result<ClipRef> ClipPlace::run (Transaction& t, const Args& a)
 {
     const auto pattern = patternFor (t, a.pattern);
     if (! pattern) return pattern.error();
-    return placePattern (t, *pattern, a.at, a.len, a.offset ? a.offset->ticks % lengthOf (*pattern) : 0);
+    return placePattern (t, *pattern, a.at, a.len, a.over, a.offset ? a.offset->ticks % lengthOf (*pattern) : 0);
+}
+
+void renamePatternsWith (Transaction& t, const te::Track& track, const std::string& before, const std::string& now)
+{
+    const auto old = toJuce (before);
+    if (old.isEmpty() || before == now) return;
+
+    for (auto pattern : patterns::all (t.project))
+    {
+        const auto name = pattern[ids::name].toString();
+        const auto number = name.fromFirstOccurrenceOf (old + " ", false, false);
+        const bool isNamedLikeIt = name == old || (name.startsWith (old + " ") && number.isNotEmpty() && number.containsOnly ("0123456789"));
+        if (! isNamedLikeIt || patterns::ownerOf (t.project, pattern) != &track) continue;
+        const auto next = unusedName (t.project, toJuce (now));
+        pattern.setProperty (ids::name, next, &t.project.undo());
+        t.changed ({ Kind::pattern, Project::numberOf (pattern) }, "name", name.toStdString(), next.toStdString());
+    }
 }
 
 //==============================================================================

@@ -20,6 +20,7 @@
 #include "commands/AutomationCommands.h"
 #include "commands/SectionCommands.h"
 #include "commands/SendCommands.h"
+#include "commands/SoloCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/SoundCommands.h"
 #include "commands/DrumCommands.h"
@@ -36,6 +37,7 @@ const Registry& Registry::get()
         Registry r;
         addSongCommands (r);
         addTrackCommands (r);
+        addSoloCommands (r);
         addPatternCommands (r);
         addClipCommands (r);
         addAudioCommands (r);

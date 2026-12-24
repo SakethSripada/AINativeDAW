@@ -38,6 +38,9 @@ public:
     bool cancel();
     const CanvasDrag* current() const                   { return held.get(); }
 
+    /** Says something beside the pointer while nothing is dragged, such as what a press would do. Empty to stop. */
+    void say (const juce::String&, juce::Point<int> at);
+
     /** Turns the page when the playhead leaves the view, until the user looks elsewhere. */
     void follow (std::optional<double> playheadX, bool isPlaying);
     void frame (double seconds);
@@ -72,6 +75,8 @@ private:
     std::unique_ptr<CanvasDrag> held;
     std::optional<juce::MouseEvent> pointer;            // of the drag, at its latest place
     bool hasPointerMoved = false;
+    double restingFor = 0.0;                            // seconds since it moved
+    static constexpr double restTime = 0.1;
     EdgeScroll edge;
     PointerReadout readout;
     KeptPicture* picture = nullptr;                     // belongs to the canvas

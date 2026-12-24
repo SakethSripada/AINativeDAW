@@ -182,6 +182,11 @@ void MainView::go (const Destination& d, bool toFront)
     if (allViews.isInFront (d.view)) allViews.pane (d.view)->reveal (d);
 }
 
+void MainView::beginNew()
+{
+    if (const auto* group = allViews.layout().group (View::steps); group != nullptr && ! group->isFolded) show (View::steps);
+}
+
 void MainView::show (View v)
 {
     allViews.open (v);
@@ -235,6 +240,7 @@ void MainView::frame (double seconds)
     typing.releaseUnheld();
     const auto& jobs = workspace.session.renderJobs();
     hints.setWork (jobs.isBusy() ? toJuce (jobs.label()) : juce::String(), jobs.progress());
+    hints.frame();
     if (app.exportProgress) transportBar.setExportProgress (app.exportProgress());
     if (seconds - lastStatus < 0.5 || ! app.audioStatus) return;
     lastStatus = seconds;
@@ -270,7 +276,23 @@ void MainView::reviewChanged()
 
     const auto& steps = workspace.session.undoableSteps();
     if (const int now = workspace.session.revision(); std::exchange (revisionSeen, now) < now && ! steps.empty() && steps.back().revision == now && steps.back().author != "user")
-        hints.say (toJuce (steps.back().author + ": " + steps.back().label), false);
+        showAdded (steps.back());
+}
+
+/** What somebody else has added comes into view. While the hands are busy it is only offered. */
+void MainView::showAdded (const commands::Step& step)
+{
+    auto text = toJuce (step.author + ": " + step.label);
+    const auto added = workspace.placeOfAdded (step.changes);
+    if (! added) return hints.say (text, false);
+
+    const auto* clip = workspace.scene.clip (added->clip);
+    const Destination place { .track = added->track, .range = clip != nullptr ? std::optional (TimeRange { clip->start, clip->end() }) : std::nullopt };
+    const bool isBusy = workspace.transport.isPlaying() || workspace.session.isInGesture() || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()
+                     || dynamic_cast<juce::TextEditor*> (juce::Component::getCurrentlyFocusedComponent()) != nullptr;
+    if (isBusy) return hints.say (text + ". Click here to see it", false, [this, place] { workspace.reveal (place); });
+    workspace.reveal (place);
+    hints.say (text, false);
 }
 
 void MainView::hintChanged()

@@ -224,6 +224,29 @@ TEST_CASE_METHOD (Fixture, "the interface runs the same commands with typed argu
     CHECK (session.revision() == 2);
 }
 
+TEST_CASE_METHOD (Fixture, "a key that isn't one is refused, and the song keeps its own", "[commands]")
+{
+    run ("song.key = Am");
+    for (auto* wrong : { "banana", "J minor", "C something" })
+        CHECK (contains (errorFrom ("song.key = '" + std::string (wrong) + "'"), "is not a key; write C, F#m"));
+    CHECK (get ("song.key") == "song.key=Am");
+
+    for (auto* key : { "Bb minor", "D dorian", "C", "" })
+    {
+        run ("song.key = '" + std::string (key) + "'");
+        CHECK (session.project().edit().state.getChildWithName (ids::project)[ids::key].toString() == key);
+    }
+}
+
+TEST_CASE_METHOD (Fixture, "a step says that a value was set or something was renamed", "[commands]")
+{
+    run ("track.add('Kick')");
+    REQUIRE (session.setProperty ({ Kind::track, 1 }, "name", "Boom"));
+    CHECK (session.undoableSteps().back().label == "Rename");
+    REQUIRE (session.setProperty ({ Kind::track, 1 }, "vol", "-6"));
+    CHECK (session.undoableSteps().back().label == "Set vol");
+}
+
 TEST_CASE_METHOD (Fixture, "tempo changes keep clips on their beats", "[commands]")
 {
     run ("song.tempo = 140; k = track.add('Kick'); clip.add(k, at=3, notes='1 3')");

@@ -1,5 +1,6 @@
 #include "MixerStrip.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/support/ChannelValues.h"
 #include "ui/support/KnobMenu.h"
 #include "ui/support/WindowServices.h"
 #include "ui/support/Prompt.h"
@@ -60,14 +61,27 @@ void MixerStrip::setWidthMode (StripWidth w)
 
 void MixerStrip::update()
 {
-    const auto* t = workspace.scene.track (channel);
-    fader.setValue (juce::jlimit (-100.0, 6.0, t != nullptr ? t->volume : workspace.scene.masterVolume()));
+    showValues();
     fader.setTitle (channelName() + ", level");
-    if (t != nullptr) pan.setValue (t->pan);
     pan.setTitle (channelName() + ", pan");
     scrollSlots (0);
     scrollSends (0);
     repaint();
+}
+
+/** While one is held it shows what the hand does. */
+void MixerStrip::showValues()
+{
+    const auto now = ChannelValues::now (workspace, channel);
+    const std::pair before (fader.getValue(), pan.getValue());
+    fader.setAutomated (now.hasLevelCurve);
+    pan.setAutomated (now.hasPanCurve);
+    if (! fader.isMouseButtonDown() || ! now.hasLevelCurve) fader.setValue (juce::jlimit (-100.0, 6.0, now.volume));
+    if (! isMaster() && (! pan.isMouseButtonDown() || ! now.hasPanCurve)) pan.setValue (now.pan);
+    if (before == std::pair (fader.getValue(), pan.getValue())) return;
+    const auto l = layout();
+    repaint (l.level);
+    repaint (l.pan);
 }
 
 void MixerStrip::resized()
@@ -197,7 +211,7 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
         }
         else if (! isMaster())
         {
-            showTrackMenu (workspace, channel, [this] { rename(); });
+            showTrackMenu (workspace, *this, channel, [this] { rename(); });
         }
 
         return;

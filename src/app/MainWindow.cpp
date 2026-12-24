@@ -20,7 +20,7 @@ juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return se
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files),
-      sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager), phrases (s.getFile().getSiblingFile ("Examples"))
+      sounds (s.getFile().getSiblingFile ("Sounds.index")), phrases (s.getFile().getSiblingFile ("Examples")), player (e.getDeviceManager().deviceManager)
 {
     ui::motion::apply (settings.motion);
     loadBrowser();
@@ -33,6 +33,7 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     agents.setPermission (settings.agentsMayApply ? ai::Permission::applyDirectly : ai::Permission::proposeOnly);
     agents.setExportFolders (settings.exportFolders);
     show (std::make_unique<Document> (engine));
+    view()->beginNew();
 
     // A place from last time may be on a display that is gone; JUCE moves the window back then.
     if (! restoreWindowStateFromString (settingsFile.getValue (placeSetting)))
@@ -138,7 +139,7 @@ void MainWindow::perform (ui::Action a)
 {
     switch (a)
     {
-        case ui::Action::newProject:    return afterSavingChanges ([this] { show (std::make_unique<Document> (engine, nextRevision())); });
+        case ui::Action::newProject:    return afterSavingChanges ([this] { show (std::make_unique<Document> (engine, nextRevision())); view()->beginNew(); });
         case ui::Action::openProject:   return afterSavingChanges ([this] { chooseFileToOpen(); });
         case ui::Action::save:          return save (false);
         case ui::Action::saveAs:        return save (true);
@@ -235,8 +236,7 @@ void MainWindow::showExport()
     host.close = [this] { exportWindow->closeButtonPressed(); };
 
     auto ranges = ui::ExportPanel::rangesIn (view()->state(), view()->song().selectedRange());
-    const int usual = view()->song().selectedRange() ? (int) ranges.size() - 1 : 0;
-    exportWindow = std::make_unique<ToolWindow> ("Export", std::make_unique<ui::ExportPanel> (exporter, std::move (host), exportOptions, std::move (ranges), usual),
+    exportWindow = std::make_unique<ToolWindow> ("Export", std::make_unique<ui::ExportPanel> (exporter, std::move (host), exportOptions, std::move (ranges)),
                                                  this, [this] { exportWindow.reset(); });
 }
 

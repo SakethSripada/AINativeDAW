@@ -112,6 +112,10 @@ private:
     void renderTo (const juce::File& destination, const Project& project, const RenderSettings& settings)
     {
         auto& edit = project.edit();
+
+        // As an export does it. Otherwise devices play as they do live, where a recording that isn't read in time is cut
+        // short, and with a sound card the engine may play the project meanwhile.
+        const te::Edit::ScopedRenderStatus isRendering (edit, false);
         devices::waitForSamples (edit);
         prepareStretchedClips (edit, false);
 

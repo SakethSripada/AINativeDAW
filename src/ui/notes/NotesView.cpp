@@ -285,8 +285,7 @@ bool NotesView::canPerform (Action a) const
         case Action::pointerTool:
         case Action::drawTool:
         case Action::paintTool:
-        case Action::sliceTool:
-        case Action::muteTool:      return shownPattern != 0;
+        case Action::sliceTool:     return shownPattern != 0;
         case Action::foldToScale:   return shownPattern != 0 && state.key.has_value();
         default:                    return patternActions.canPerform (a) || noteActions.canPerform (a);
     }
@@ -318,9 +317,6 @@ void NotesView::performAction (Action a)
         case Action::paintTool:     return setTool (NoteTool::paint);
         case Action::pointerTool:   return setTool (NoteTool::pointer);
         case Action::sliceTool:     return setTool (NoteTool::slice);
-        case Action::muteTool:
-            if (! noteActions.canPerform (a)) return workspace.report ({ "select the notes to mute first" });
-            return noteActions.perform (a);
 
         case Action::foldToScale:
             state.isFolded = ! state.isFolded;

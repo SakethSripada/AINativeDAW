@@ -37,9 +37,10 @@ void HintBar::setWork (const juce::String& what, float progress)
     repaint (statusArea());
 }
 
-void HintBar::say (juce::String m, bool problem)
+void HintBar::say (juce::String m, bool problem, std::function<void()> onClick)
 {
     message = std::move (m);
+    onMessageClicked = std::move (onClick);
     messageTime = clock();
     isProblem = problem;
     repaint();
@@ -73,18 +74,33 @@ void HintBar::show (Hint h)
     repaint (getLocalBounds().withTrimmedRight (statusArea().getWidth()));
 }
 
-// While a drag goes on, the component that began it speaks, wherever the pointer is.
-void HintBar::showDrag (const juce::MouseEvent& e)
+void HintBar::follow (const juce::MouseEvent& e)
 {
     for (auto* c = e.originalComponent; c != nullptr; c = c->getParentComponent())
-        if (auto* source = dynamic_cast<HintSource*> (c))
-            return show (source->hintAt (c->getLocalPoint (e.originalComponent, e.getPosition()), e.mods));
+        if (dynamic_cast<HintSource*> (c) != nullptr)
+        {
+            drag = { c, c->getLocalPoint (e.originalComponent, e.getPosition()), e.mods };
+            return frame();
+        }
+}
+
+void HintBar::frame()
+{
+    if (! drag) return;
+    if (auto* source = dynamic_cast<HintSource*> (drag->source.getComponent())) show (source->hintAt (drag->at, drag->mods));
+    else                                                                       drag.reset();
+}
+
+void HintBar::release (const juce::MouseEvent& e)
+{
+    if (! std::exchange (drag, std::nullopt)) return;
+    lookAt (e.getEventRelativeTo (&window).getPosition(), e.mods);
 }
 
 void HintBar::mouseUp (const juce::MouseEvent& e)
 {
-    if (! statusArea().contains (e.getPosition())) return;
-    if (const auto& clicked = work.isNotEmpty() ? onCancelWork : onStatusClicked) clicked();
+    if (! statusArea().contains (e.getPosition()))                  { if (message.isNotEmpty() && onMessageClicked) onMessageClicked(); }
+    else if (const auto& clicked = work.isNotEmpty() ? onCancelWork : onStatusClicked)  clicked();
 }
 
 void HintBar::paint (juce::Graphics& g)

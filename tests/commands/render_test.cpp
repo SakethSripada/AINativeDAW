@@ -239,7 +239,10 @@ TEST_CASE_METHOD (Fixture, "a clip is split into its center and its sides", "[re
 
 TEST_CASE_METHOD (Fixture, "a track whose file is gone isn't rendered, and doesn't hold up the others", "[render]")
 {
-    song();                                                 // the engine has the file open now
+    song();                                                 // the engine has the file open now, which Windows doesn't let anyone delete
+   #if JUCE_WINDOWS
+    engine->getAudioFileManager().releaseAllFiles();
+   #endif
     REQUIRE (tone.deleteFile());
     CHECK (contains (errorFrom ("clip.bounce(c2)"), "the file of 'tone' is missing"));
     CHECK (contains (errorFrom ("t2.frozen = on"), "the file of 'tone' is missing"));
@@ -419,4 +422,37 @@ TEST_CASE_METHOD (Background, "a recording can be canceled, and nothing is left 
 
     // Closing the project does it too.
     REQUIRE (start ("t1.frozen = on"));
+}
+
+TEST_CASE_METHOD (Fixture, "a cut in the middle of a sound clicks neither together nor alone", "[render]")
+{
+    // The largest step from one sample to the next, before the file ends. The tone itself takes small ones.
+    const auto step = [] (const juce::AudioBuffer<float>& audio)
+    {
+        float most = 0;
+        for (int i = 1; i < std::min (audio.getNumSamples(), 11 * 44100); ++i) most = std::max (most, std::abs (audio.getSample (0, i) - audio.getSample (0, i - 1)));
+        return most;
+    };
+
+    // Low, so that a step stands out, and cut where it is loud.
+    auto file = folder.getChildFile ("low.wav");
+    std::vector<float> samples (4 * 44100);
+    for (std::size_t i = 0; i < samples.size(); ++i) samples[i] = 0.5f * std::sin ((float) i * 0.01f) * std::min (1.0f, (float) (samples.size() - i) / 2000.0f);
+    test::writeAudio (file, samples);
+    run ("t1.mute = on; clip.delete(c2); b = audio.add(t2, '" + file.getFullPathName().toStdString() + "', at=1); b.follow = off");
+    const auto whole = song();
+    CHECK (step (whole) < 0.01f);
+
+    const auto parts = run ("m = clip.split(c3, at=1.2+300t); e = clip.split(m, at=1.4+200t)").bindings;
+    const auto middle = parts.at ("m").toString(), end = parts.at ("e").toString();
+    CHECK (difference (whole, song()) < -90);
+    run ("clip.delete(" + middle + ")");
+    CHECK (step (song()) < 0.05f);
+    run ("clip.move(" + end + ", to=4)");
+    CHECK (step (song()) < 0.05f);
+
+    // A hit at the start of a clip is still there within a millisecond.
+    const auto alone = song();
+    const int start = 6 * 44100;
+    CHECK (alone.getMagnitude (start, 44) > 0.8f * std::abs (alone.getSample (0, start + 44)));
 }

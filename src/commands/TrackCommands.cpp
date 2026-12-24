@@ -1,8 +1,10 @@
 #include "TrackCommands.h"
 #include "commands/Properties.h"
 #include "commands/ModulationCommands.h"
+#include "commands/PatternCommands.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
+#include "commands/SoloCommands.h"
 #include "model/Patterns.h"
 #include "notation/Pitch.h"
 
@@ -133,7 +135,19 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
     for (auto& pattern : patterns::all (t.project))
     {
         const auto owner = copies.find (pattern[ids::owner].toString());
-        if (owner == copies.end()) continue;
+
+        if (owner == copies.end())
+        {
+            // The clips of a group around it play on the copy as well.
+            const auto notes = patterns::notesIn (t.project, pattern);
+            for (std::size_t i = 0; i < std::min (sources.size(), targets.size()); ++i)
+                if (const auto lane = notes.find (Project::numberOf (sources[i]->state)); lane != notes.end() && ! lane->second.empty())
+                {
+                    patterns::setNotes (t.project, pattern, Project::numberOf (targets[i]->state), lane->second);
+                    t.changed ({ Kind::pattern, Project::numberOf (pattern) }, "notes");
+                }
+            continue;
+        }
 
         const auto clips = patterns::placements (t.project, Project::numberOf (pattern));
         auto duplicate = patterns::duplicate (t.project, pattern);
@@ -234,7 +248,7 @@ Result<Ok> TrackMove::run (Transaction& t, const Args& a)
         const auto found = groupFor (t, *a.in);
         if (! found) return found.error();
         group = *found;
-        previous = lastTrackIn (t.project, group);
+        previous = a.top.value_or (false) ? nullptr : lastTrackIn (t.project, group);
     }
 
     for (auto ref : a.tracks)
@@ -324,6 +338,7 @@ void addTrackCommands (Registry& r)
 {
     r.add<TrackAdd>();
     r.add<TrackGroup>();
+    r.add<TrackUngroup>();
     r.add<TrackMove>();
     r.add<TrackCopy>();
     r.add<TrackDelete>();
@@ -331,14 +346,22 @@ void addTrackCommands (Registry& r)
     addChannelProperties (r, Kind::track);
     addChannelProperties (r, Kind::master);
     r.add (stateToggle ("mute", "Silence the track", te::IDs::mute));
-    r.add (stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo));
+    auto solo = stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo);
+    solo.set = [set = solo.set] (Transaction& t, Ref ref, const std::string& value)
+    {
+        forgetIsolation (t);            // what is soloed now was chosen
+        return set (t, ref, value);
+    };
+    r.add (std::move (solo));
 
     r.add (textProperty (Kind::track, "name", "Name of the track",
         [] (const Project& p, Ref ref) { return p.nameOf (ref); },
         [] (Transaction& t, Ref ref, const std::string& name) -> Status
         {
             auto* track = t.project.track (ref.number);
+            const auto before = t.project.nameOf (ref);
             track->setName (juce::String (juce::CharPointer_UTF8 (name.c_str())));
+            renamePatternsWith (t, *track, before, name);
             track->state.removeProperty (ids::namedBySound, &t.project.undo());         // it was chosen, so it stays
             return Ok {};
         }));

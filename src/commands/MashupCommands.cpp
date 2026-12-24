@@ -43,11 +43,20 @@ std::optional<MusicalKey> keyOf (const Project& p)
     return MusicalKey::parse (p.edit().state.getChildWithName (ids::project)["key"].toString());
 }
 
+/** Clips without notes don't make it a song. A new one begins with some. */
+bool isUntouched (const Project& project)
+{
+    return std::ranges::all_of (clips::all (project), [&] (auto& c)
+    {
+        return c.audio == nullptr && std::ranges::all_of (patterns::notesIn (project, c.notes.pattern), [] (auto& lane) { return lane.second.empty(); });
+    });
+}
+
 /** Gives a song that is still empty the tempo, the bars and the key of the plan. */
 Status prepareSong (Transaction& t, const MashupPlan& plan, int beatsPerBar)
 {
     const Ref song { Kind::song };
-    const bool isEmpty = clips::all (t.project).empty();
+    const bool isEmpty = isUntouched (t.project);
 
     if (isEmpty && plan.tempo > 0)
     {
@@ -120,7 +129,7 @@ MashupPlan planFor (const Project& project, const std::vector<MashupSource>& sou
 {
     std::vector<MashupPart> parts;
     for (auto& s : sources) parts.push_back (s.part);
-    const bool isEmpty = clips::all (project).empty();
+    const bool isEmpty = isUntouched (project);
     return planMashup (parts, isEmpty ? std::nullopt : std::optional (songtime::tempoAt (project.edit(), at)), keyOf (project));
 }
 

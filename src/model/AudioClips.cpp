@@ -365,6 +365,53 @@ std::pair<double, double> partPlayed (const te::WaveAudioClip& clip)
     return { r.offset, std::min (total, Timing (clip.edit, startOf (clip), r, total).secondsAt (endOf (clip))) };
 }
 
+std::pair<double, double> partToLoop (const te::WaveAudioClip& clip, double beatsPerBar)
+{
+    const auto r = readingOf (clip);
+    const double total = fileSeconds (clip);
+    auto [from, to] = partPlayed (clip);
+
+    if (r.followsTempo)
+    {
+        const auto beats = beatsHeard (r, total);
+        const double whole = std::floor (beats.beatsAt (to) - beats.beatsAt (from) + 0.1), length = whole >= beatsPerBar ? std::floor (whole / beatsPerBar) * beatsPerBar : whole;
+        if (length >= 1) to = std::min (total, beats.secondsAt (beats.beatsAt (from) + length));
+    }
+
+    constexpr double same = 0.005;
+    if (to - from < shortestLoop || (from < same && to > total - same)) return {};
+    return r.reversed ? std::pair (total - to, total - from) : std::pair (from, to);
+}
+
+std::pair<double, double> edgeFades (const te::WaveAudioClip& clip)
+{
+    // A hit that the clip begins with stays sharp.
+    constexpr double in = 0.0007, out = 0.003, same = 0.002;
+    const double total = fileSeconds (clip);
+    const auto* track = clip.getClipTrack();
+    if (total <= 0 || track == nullptr) return {};
+
+    const auto start = startOf (clip), end = endOf (clip);
+    const auto r = readingOf (clip);
+    const auto placeAt = [] (const te::WaveAudioClip& c, Ticks t) { return Timing (c.edit, startOf (c), readingOf (c), fileSeconds (c)).secondsAt (t); };
+    const auto endPlace = [&] (const te::WaveAudioClip& c) { const auto last = endOf (c); const double before = placeAt (c, last - 2); return before + 2 * (placeAt (c, last - 2) - placeAt (c, last - 3)); };
+    const double first = placeAt (clip, start), last = endPlace (clip);
+
+    const auto goesOn = [&] (Ticks edge, double place, bool isStart)
+    {
+        return std::any_of (track->getClips().begin(), track->getClips().end(), [&] (auto* other)
+        {
+            const auto* wave = dynamic_cast<const te::WaveAudioClip*> (other);
+            if (wave == nullptr || wave == &clip || wave->isMuted() != clip.isMuted() || std::abs ((isStart ? endOf (*wave) : startOf (*wave)) - edge) > 1) return false;
+            const auto o = readingOf (*wave);
+            return fileOf (*wave) == fileOf (clip) && o.reversed == r.reversed && std::abs (o.pitch - r.pitch) < 0.001 && std::abs (wave->getGainDB() - clip.getGainDB()) < 0.01f
+                && (isStart ? wave->getFadeOut() : wave->getFadeIn()) <= te::TimeDuration() && std::abs ((isStart ? endPlace (*wave) : placeAt (*wave, edge)) - place) < same;
+        });
+    };
+
+    return { first > 0.0005 && ! goesOn (start, first, true) ? in : 0.0, last < total - 0.0005 && ! goesOn (end, last, false) ? out : 0.0 };
+}
+
 void setPiece (Project& project, te::WaveAudioClip& clip, const juce::File& file, double from, double to)
 {
     const auto start = startOf (clip);

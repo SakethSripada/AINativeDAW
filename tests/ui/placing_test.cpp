@@ -75,6 +75,10 @@ TEST_CASE_METHOD (Song, "each place says what happens to each thing that is drop
 
 TEST_CASE_METHOD (Song, "every plan does what it says in one step that can be undone", "[ui][library][placing]")
 {
+    // A device that comes back once has the usual values of its settings written out, which changes nothing else.
+    run (at (drum, Where::header, kick).script.toStdString());
+    REQUIRE (session.undo());
+
     const auto before = textOf (*this);
     for (auto* item : { &synth, &drum, &reverb, &loop })
         for (auto where : { Where::below, Where::header, Where::lane, Where::steps, Where::chain })
@@ -143,6 +147,14 @@ TEST_CASE ("a loop dropped on the timeline comes in the song's tempo, and in its
         CHECK (f.clipsOn (1) == 1);
         CHECK (f.get ("c1.follow") == "on");
         CHECK (f.get ("c1.len") == "4");            // two seconds at 120
+
+        // Another one on its second half cuts it, in the same step.
+        const auto& state = f.view->song().viewState();
+        f.dropOn (lanes, { state.axis.pixelAt (2 * notation::ticksPerBeat) + 1, 20 }, { loop });
+        CHECK (f.clipsOn (1) == 2);
+        CHECK (f.get ("c1.len") == "2");
+        REQUIRE (f.session.undo());
+        CHECK (f.get ("c1.len") == "4");
     }
 
     SECTION ("in the empty space")

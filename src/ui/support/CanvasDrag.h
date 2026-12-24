@@ -21,15 +21,21 @@ public:
     /** Every place that the pointer reports on its way, for drags that draw or erase along it. */
     virtual void pass (const juce::MouseEvent&) {}
 
+    /** The pointer is held but hasn't moved for a moment: time for work that would make it stutter. */
+    virtual void rest() {}
+
     virtual void finish() {}
 
     /** What the hint bar says meanwhile, and the label beside the pointer. */
     virtual juce::String describe() const           { return {}; }
 
+    /** Whether a press alone has done something already that the label can tell. */
+    virtual bool actsAtOnce() const                 { return false; }
+
     virtual juce::MouseCursor cursor() const        { return juce::MouseCursor::NormalCursor; }
 
     /** Which ways the view goes on scrolling while the pointer is held at its edge. */
-    enum class Edges { none, sideways, both };
+    enum class Edges { none, sideways, upright, both };
     virtual Edges edges() const                     { return Edges::both; }
 };
 

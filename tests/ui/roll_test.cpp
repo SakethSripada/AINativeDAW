@@ -88,6 +88,19 @@ TEST_CASE_METHOD (Roll, "a note is there with the press, and follows up and down
     CHECK (notes().size() == 4);
 }
 
+TEST_CASE_METHOD (Roll, "a note that is drawn ends where the pointer is, whatever length the last one had", "[ui][notes][roll][gesture]")
+{
+    state().nextLength = 3 * beat;
+    drag (grid(), at (4 * beat, 65).translated (3, 0), at (5 * beat, 65));
+    REQUIRE (notes().size() == 4);
+    CHECK (notes().back().start == 4 * beat);
+    CHECK (notes().back().length == beat);
+
+    // A click takes that length.
+    click (grid(), at (6 * beat, 67).translated (3, 0));
+    CHECK (notes().back().length == beat);
+}
+
 TEST_CASE_METHOD (Roll, "two quick presses on an empty place add one note and open nothing", "[ui][notes][roll]")
 {
     int opened = 0;
@@ -138,11 +151,11 @@ TEST_CASE_METHOD (Roll, "the editor and the song each have their own tool", "[ui
 
     // The key that chooses the mute tool of the song mutes here at once.
     selection().setNotes ({ { 1, 1, 0, 60 } });
-    view->perform (Action::muteTool);
+    view->perform (Action::muteSelection);
     CHECK (notes()[0].mute);
     CHECK (view->state().tool() == Tool::pointer);
     selection().setNotes ({});
-    view->perform (Action::muteTool);           // nothing, and not everything
+    view->perform (Action::muteSelection);           // nothing, and not everything
     CHECK (notes()[0].mute);
     CHECK_FALSE (notes()[1].mute);
 
@@ -318,6 +331,28 @@ TEST_CASE_METHOD (Roll, "writing behind the end of the clip makes it longer, unl
 }
 
 //==============================================================================
+TEST_CASE_METHOD (Roll, "notes are pasted in the bar of the playhead, also while nothing plays", "[ui][notes][roll]")
+{
+    REQUIRE (session.run ("clip.trim(c1, end=3)", {}));
+    selection().setNotes ({ { 1, 1, 0, 60 } });
+    view->perform (Action::copy);
+    transport.setPosition (bar);
+    CHECK (view->state().positionInPattern (1) == bar);
+    CHECK_FALSE (view->state().playedPosition (1));
+    view->perform (Action::paste);
+    REQUIRE (notes().size() == 4);
+    CHECK (notes().back().start == bar);
+    CHECK (notes().back().pitch == 60);
+
+    // Behind the end the clip becomes longer, in the same step.
+    const auto steps = session.undoableSteps().size();
+    transport.setPosition (2 * bar);
+    view->perform (Action::paste);
+    CHECK (view->state().scene.clip (1)->length == 4 * bar);
+    CHECK (std::ranges::any_of (notes(), [] (auto& n) { return n.start == 2 * bar && n.pitch == 60; }));
+    CHECK (session.undoableSteps().size() == steps + 1);
+}
+
 TEST_CASE_METHOD (Roll, "the velocity lane folds, and opens when a velocity is changed", "[ui][notes][roll]")
 {
     auto& lane = *find<VelocityLane> (pane());
