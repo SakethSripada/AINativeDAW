@@ -14,6 +14,7 @@
 #include "ui/devices/faces/OrganFace.h"
 #include "ui/devices/faces/ResonanceFace.h"
 #include "ui/devices/faces/RotaryFace.h"
+#include "ui/devices/faces/SamplerFace.h"
 #include "ui/devices/faces/StepsFace.h"
 #include "ui/devices/faces/TapeFace.h"
 #include "ui/devices/faces/WavetableFace.h"
@@ -30,7 +31,6 @@
 #include "ui/devices/views/MultibandView.h"
 #include "ui/devices/views/NoteEffectViews.h"
 #include "ui/devices/views/ReverbView.h"
-#include "ui/devices/views/SamplerView.h"
 #include "ui/devices/views/ShifterView.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TimeGateView.h"
@@ -47,7 +47,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
 
     const auto type = item.type;
     if (type == "eq") return std::make_unique<EqView> (std::move (device));
-    if (type == "sampler") return std::make_unique<SamplerView> (std::move (device));
+    if (type == "sampler") return std::make_unique<SamplerFace> (std::move (device));
     if (type == "instrument") return std::make_unique<InstrumentView> (std::move (device));
     if (type == "bass808") return std::make_unique<Bass808Face> (std::move (device));
     if (type == "compressor") return std::make_unique<CompressorFace> (std::move (device));
