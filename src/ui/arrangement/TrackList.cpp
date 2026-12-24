@@ -166,9 +166,8 @@ void TrackList::frame (double)
     for (auto& lane : layout.lanes())
     {
         const auto area = areaOf (lane);
-        const auto* value = area.intersects (visible) ? values.find (lane.key) : nullptr;
-        if (value == nullptr) continue;
-        auto text = value->textFor (value->level());
+        if (! area.intersects (visible)) continue;
+        auto text = textNow (lane.key);
         if (auto& drawn = drawnValues[lane.y]; std::exchange (drawn, text) != text) repaint (area);
     }
 }

@@ -307,6 +307,7 @@ void ArrangementView::toolChanged()
 
 void ArrangementView::selectionChanged()
 {
+    if (! workspace.selection.clips().empty()) canvas.laneEditor().clearSelection();
     canvas.selectionChanged();
     list.repaint();
     sections.repaint();
@@ -342,8 +343,31 @@ void ArrangementView::frame (double seconds)
 }
 
 //==============================================================================
+/** What the keys do to selected points of a lane, which are only there while no clip is selected. */
+bool ArrangementView::performOnPoints (Action a)
+{
+    auto& lanes = canvas.laneEditor();
+    const auto step = juce::jmax<Ticks> (state.step (workspace.scene.bar()), notation::ticksPerBeat / 4);
+    constexpr float up = 0.02f;
+
+    switch (a)
+    {
+        case Action::remove:        lanes.deleteSelected(); return true;
+        case Action::copy:          lanes.copySelected(); return true;
+        case Action::nudgeLeft:     lanes.moveSelected (-step, 0.0f); return true;
+        case Action::nudgeRight:    lanes.moveSelected (step, 0.0f); return true;
+        case Action::nudgeUp:       lanes.moveSelected (0, up); return true;
+        case Action::nudgeDown:     lanes.moveSelected (0, -up); return true;
+        case Action::selectNone:    lanes.clearSelection(); return true;
+        default:                    return false;
+    }
+}
+
 bool ArrangementView::canPerform (Action a) const
 {
+    if (canvas.laneEditor().hasSelection())
+        for (auto wanted : { Action::remove, Action::copy, Action::nudgeLeft, Action::nudgeRight, Action::nudgeUp, Action::nudgeDown, Action::selectNone }) if (a == wanted) return true;
+
     switch (a)
     {
         case Action::zoomIn:
@@ -362,6 +386,8 @@ bool ArrangementView::canPerform (Action a) const
 
 void ArrangementView::performAction (Action a)
 {
+    if (canvas.laneEditor().hasSelection() && performOnPoints (a)) return;
+
     const auto fit = [&] (Ticks start, Ticks end)
     {
         auto axis = state.axis;
@@ -396,6 +422,7 @@ void ArrangementView::performAction (Action a)
 bool ArrangementView::stepBack()
 {
     if (canvas.cancelDrag()) return true;       // or one in the track list, which has the same timeline
+    if (canvas.laneEditor().clearSelection()) return true;
     if (workspace.selection.clips().empty() && ! workspace.selection.range()) return false;
     workspace.selection.clear();
     return true;

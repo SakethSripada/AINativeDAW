@@ -95,6 +95,7 @@ private:
     Hovered find (juce::Point<int>) const;
     juce::Rectangle<int> areaOf (const ArrangementLayout::Lane&) const;
     void paintLane (juce::Graphics&, const ArrangementLayout::Lane&);
+    juce::String textNow (const AutomationKey&) const;          // what a lane is at the playhead
     void paintMaster (juce::Graphics&, const ArrangementLayout::Row&);
     void setHoveredLane (const ArrangementLayout::Lane*);
     void showLaneMenu (const ArrangementLayout::Lane&);

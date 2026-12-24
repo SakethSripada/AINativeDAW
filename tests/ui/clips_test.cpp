@@ -698,6 +698,28 @@ TEST_CASE_METHOD (Loop, "a bar of a longer pattern is opened alone when it is ma
     CHECK (hits() == expected);
 }
 
+TEST_CASE_METHOD (Song, "a note clip is dragged to another track that can play it", "[ui][arrangement][gesture]")
+{
+    REQUIRE (session.run ("other = track.add('Other'); device.add(other, 'wavetable')", {}));
+    constexpr int other = 5;
+    const auto pattern = scene().clip (3)->pattern;
+    const auto steps = session.undoableSteps().size();
+    drag (canvas(), at (bar + beat, lead), at (2 * bar + beat, other), juce::ModifierKeys::leftButtonModifier, false);
+    CHECK (scene().clip (3)->owner == other);               // already while it is held
+    CHECK (scene().pattern (pattern)->owner == other);
+    canvas().mouseUp (event (canvas(), at (2 * bar + beat, other), at (bar + beat, lead)));
+    CHECK (scene().clip (3)->start == 2 * bar);
+    CHECK (canvas().layout.hitTest (canvas().toContent (at (2 * bar + beat, other)), state().axis));
+    CHECK_FALSE (canvas().layout.hitTest (canvas().toContent (at (2 * bar + beat, lead)), state().axis));
+    CHECK (session.undoableSteps().size() == steps + 1);
+    REQUIRE (session.undo());
+    CHECK (scene().clip (3)->owner == lead);
+
+    // The clips of a group stay on it.
+    drag (canvas(), at (beat, group), at (beat, other));
+    CHECK (scene().clip (1)->owner == group);
+}
+
 TEST_CASE_METHOD (test::UiFixture, "many clips that are dragged move as pictures until the pointer rests", "[ui][arrangement][gesture]")
 {
     REQUIRE (session.run ("a = track.add('Keys'); p = pattern.add(a, len=1bar, notes='C4@1'); c = clip.place(p, at=1); clip.copy(c, to=2, times=19)", {}));

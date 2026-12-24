@@ -211,7 +211,8 @@ TEST_CASE_METHOD (Song, "the scene agrees with a fresh one after every kind of e
         }
     };
 
-    for (auto* line : { "t1.vol = -7", "t2.solo = on", "t2.solo = off", "t4.name = 'Synth'", "t3.color = '#112233'", "c1.start = 3", "c2.mute = on",
+    for (auto* line : { "t1.vol = -7", "t2.solo = on", "t2.solo = off", "t4.name = 'Synth'",
+                        "track.add('Other')", "clip.move(c3, to=2, track=t5)", "clip.copy(c3, to=9)", "clip.move(c3, to=5, track=t4)", "t3.color = '#112233'", "c1.start = 3", "c2.mute = on",
                         "clip.unique(c2)", "clip.split(c1, at=4)", "notes.set(pat1, 'Hat: 1 2 3 4')", "pat1.len = 2bar", "track.move(t4, in=t3)",
                         "track.copy(t3)", "clip.delete(c1)", "track.delete(t2)", "pattern.delete(pat2)", "song.meter = '3/4'" })
     {

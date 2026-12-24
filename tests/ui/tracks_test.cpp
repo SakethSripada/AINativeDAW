@@ -148,8 +148,12 @@ TEST_CASE_METHOD (Tracks, "keys and the menu bar act on all selected tracks in o
     CHECK (selection().tracks().size() == 2);           // the copies, so that Delete takes them away again
     view->perform (Action::deleteTrack);
     CHECK (order() == "A G .B .C D E ");
+
+    const auto colors = std::pair (scene().track (a)->color, scene().track (e)->color);
     does (Action::groupTracks, { a, e });
     CHECK (order() == "Group .A .E G .B .C D ");
+    CHECK (std::pair (scene().track (a)->color, scene().track (e)->color) == colors);
+    CHECK (layout().rowOf (selection().track())->height == ArrangementState::trackHeight);      // it has no clips to show
 }
 
 TEST_CASE_METHOD (Tracks, "the menu of a track acts on all that are selected", "[ui][tracks]")

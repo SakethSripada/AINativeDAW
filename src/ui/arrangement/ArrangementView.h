@@ -87,6 +87,7 @@ private:
     void setGrid (Ticks);
     void scrollTo (int y, int bottom);
     void zoom (double factor);
+    bool performOnPoints (Action);
     juce::PopupMenu takesMenu (int clip);
     void addClipChoices (juce::PopupMenu&);
     void showClipMenu (int clip, Ticks at);

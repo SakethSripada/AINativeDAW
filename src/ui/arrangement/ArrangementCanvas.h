@@ -67,6 +67,7 @@ public:
     bool isCarrying() const                                 { return carried.has_value(); }
 
     LaneEditor& laneEditor()                                { return lanes; }
+    const LaneEditor& laneEditor() const                    { return lanes; }
     LinkOffer& linkOffer()                                  { return offer; }
 
     /** After scrolling or zooming. */

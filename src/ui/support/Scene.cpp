@@ -1,6 +1,7 @@
 #include "Scene.h"
 #include "commands/Properties.h"
 #include "devices/DevicePlugin.h"
+#include "model/ClipTakes.h"
 #include "model/Clips.h"
 #include "model/Patterns.h"
 #include "model/Sections.h"
@@ -56,7 +57,12 @@ int Scene::update (const std::vector<commands::Change>& changes)
                 break;
 
             case Kind::clip:
-                (isValue && c.property != "pattern" ? movedClips : otherClips).insert (c.object.number);
+                (isValue && c.property != "pattern" && c.property != "track" ? movedClips : otherClips).insert (c.object.number);
+
+                // Its notes went to the other track with it.
+                if (isValue && c.property == "track")
+                    if (const auto now = daw::clips::find (project, c.object.number); now.number != 0 && now.audio == nullptr)
+                        for (int number : daw::takes::patternsOf (project, now)) editedPatterns.insert (number);
                 break;
 
             case Kind::song:    parts |= song; break;

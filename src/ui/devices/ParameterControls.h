@@ -70,6 +70,7 @@ public:
 private:
     Knob::Size knobSize;
     Knob knob;
+    juce::String shownText;
 
     static bool isLarge (Knob::Size s)          { return s >= Knob::Size::large; }
     juce::Rectangle<int> textArea() const       { return getLocalBounds().withTrimmedTop ((int) knobSize + 2); }

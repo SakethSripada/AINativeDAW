@@ -171,6 +171,7 @@ private:
     std::map<int, motion::Glide> glides;                // the heights of rows on their way
     std::vector<int> lifted;
     std::set<int> foldedGroups;
+    std::set<int> playing;                              // tracks and groups with clips of their own, if there are groups
     std::map<int, int> foldedInto;                      // a hidden track and the group whose row stands for it
     int liftedTop = 0;
     std::vector<std::vector<Block>> blockLists;         // by start

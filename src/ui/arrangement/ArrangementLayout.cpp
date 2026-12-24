@@ -35,7 +35,7 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
 
     fold (scene, state);
 
-    // One row like any other is enough for a group whose own clips show all that it plays.
+    // One row like any other is enough for a group whose own clips show all that it plays, or that has none.
     std::set<int> hidesClips;
     if (! foldedInto.empty())
         for (auto& c : scene.clipList()) if (const auto group = foldedInto.find (c.owner); group != foldedInto.end()) hidesClips.insert (group->second);
@@ -44,8 +44,8 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
     {
         if (foldedInto.count (t.number) > 0) continue;
         const auto own = state.heights.find (t.number);
-        const bool isOneRow = isFolded (t.number) && ! hidesClips.contains (t.number);
-        const int height = own != state.heights.end() ? own->second : t.isGroup && ! isOneRow ? ArrangementState::groupHeight : ArrangementState::trackHeight;
+        const bool isTall = isFolded (t.number) ? hidesClips.contains (t.number) : t.isGroup && playing.contains (t.number);
+        const int height = own != state.heights.end() ? own->second : isTall ? ArrangementState::groupHeight : ArrangementState::trackHeight;
         addRow (scene, state, t.number, height, t.isGroup);
     }
 
@@ -117,10 +117,10 @@ void ArrangementLayout::fold (const Scene& scene, const ArrangementState& state)
 {
     foldedGroups.clear();
     foldedInto.clear();
+    playing.clear();
 
     if (std::none_of (scene.trackList().begin(), scene.trackList().end(), [] (auto& t) { return t.isGroup; })) return;
 
-    std::set<int> playing;
     for (auto& c : scene.clipList()) playing.insert (c.owner);
 
     const auto isDrum = [&] (const TrackItem& t)

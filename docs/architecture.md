@@ -180,6 +180,9 @@ take their automation along and `automation.copy` all use it. While Write is on 
 playhead on and lets the old curve go on when the control is let go. So a control needs nothing of its own
 for it. Faders show `ChannelValues::now`, not the value in the scene, which is where they were set.
 
+Points of a lane have no numbers, so selected ones are known by where they are (`LaneEditor::selectedOn`), and
+a drag or key says where they went.
+
 **Clips that overlap** both play. Commands leave it at that unless they are given `over=cut`, which the
 interface does for clips that are put somewhere by hand (`settleOver` in `ClipEdits.h`). The layout gives
 clips that overlap a share of the row's height each, and those of folded groups a strip, so that nothing
