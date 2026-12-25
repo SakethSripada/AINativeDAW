@@ -14,7 +14,7 @@ img, video, canvas { display: block; max-width: 100% }
 img, video { height: auto }
 a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px }
 h1, h2 { font-family: Funnel, Hanken, sans-serif; font-weight: 560; letter-spacing: -.025em; line-height: 1.03; margin: 0; text-wrap: balance }
-h1 { font-size: clamp(46px, 7vw, 120px); max-width: 15ch }
+h1 { font-size: clamp(42px, 6.3vw, 92px) }
 h2 { font-size: clamp(34px, 4.2vw, 62px); max-width: 17ch }
 p { margin: 0; text-wrap: pretty }
 button { font: inherit; color: inherit; cursor: pointer }
@@ -26,12 +26,13 @@ header img { height: 34px; width: auto }
 nav { display: flex; gap: clamp(16px, 2.2vw, 34px); font-size: 17px }
 nav a { text-decoration: none; padding: 6px 0 }
 nav a:hover { text-decoration: underline }
-.hero { max-width: var(--wide); margin: clamp(48px, 7vw, 110px) auto 0 }
-.hero > p { font-size: clamp(19px, 1.6vw, 23px); max-width: 37em; margin-top: 30px; color: #c9cbc4 }
-.hero .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 34px; color: var(--bone) }
+.hero { max-width: var(--wide); margin: clamp(28px, 3vw, 48px) auto 0 }
+.lead { display: flex; justify-content: space-between; align-items: center; gap: 24px 60px; margin-top: clamp(18px, 1.8vw, 28px) }
+.lead p { font-size: clamp(18px, 1.4vw, 20px); max-width: 43em; color: #c9cbc4 }
+.lead .actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; color: var(--bone) }
 .actions button { background: var(--leaf); color: var(--dark); border: 0; border-radius: 99px; padding: 14px 28px; font-weight: 640 }
 .actions button:hover { background: #aedd61 }
-.shot { margin: clamp(44px, 5vw, 80px) auto 0; width: min(1480px, 100% - var(--side)); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff1f; background: #1c1d20 }
+.shot { margin: clamp(28px, 2.8vw, 44px) auto 0; width: min(1480px, 100% - var(--side)); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff1f; background: #1c1d20 }
 .shot video { width: 100% }
 
 section { padding: clamp(80px, 10vw, 160px) var(--side) 0; max-width: calc(var(--wide) + 2 * var(--side)); margin: auto }
@@ -114,6 +115,7 @@ footer .small { font-size: 16px; color: var(--soft); margin-top: 20px; max-width
   .intro { grid-template-columns: 1fr }
   dl { columns: 1 }
   .three { grid-template-columns: 1fr }
+  .lead { flex-direction: column; align-items: start }
 }
 @media (max-width: 640px) {
   body { font-size: 18px }
