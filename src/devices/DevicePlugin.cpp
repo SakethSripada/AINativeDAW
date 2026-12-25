@@ -286,6 +286,34 @@ void DevicePlugin::prepareDevice()
     rest.prepare (sampleRate, NoteInput::maxEvents);
     silenceDevice();
     latencySamples = device->latencySamples();
+    beforeDevice.setSize (2, device->isInstrument() || changesNotes() ? 0 : maxBlockSize, false, false, true);
+    newFor = 0;
+}
+
+namespace { constexpr double blendSeconds = 0.01; }
+
+bool DevicePlugin::isStillNew() const
+{
+    return beforeDevice.getNumSamples() > 0 && ! edit.isRendering() && newFor < latencySamples + juce::roundToInt (blendSeconds * sampleRate);
+}
+
+void DevicePlugin::blendIn (juce::AudioBuffer<float>& buffer, int start, int num)
+{
+    const auto length = (float) (blendSeconds * sampleRate);
+
+    for (int c = 0; c < 2; ++c)
+    {
+        auto* samples = buffer.getWritePointer (c, start);
+        const auto* before = beforeDevice.getReadPointer (c);
+
+        for (int i = 0; i < num; ++i)
+        {
+            const auto part = juce::jlimit (0.0f, 1.0f, (float) (newFor + i - latencySamples) / length);
+            samples[i] = before[i] + part * (samples[i] - before[i]);
+        }
+    }
+
+    newFor += num;
 }
 
 void DevicePlugin::fixedValueChanged()
@@ -442,7 +470,11 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
     }
 
     if (const int texts = dataLoader != nullptr ? dataLoader->numLoaded() : 0; std::exchange (heardTexts, texts) != texts) rest.wake();
+
+    const bool isNew = isStillNew() && context.bufferNumSamples <= beforeDevice.getNumSamples();
+    if (isNew) for (int c = 0; c < 2; ++c) beforeDevice.copyFrom (c, 0, *context.destBuffer, c, context.bufferStartSample, context.bufferNumSamples);
     processInChunks (context, transport, events, [this] (dsp::Block& block, int) { rest.process (*device, block); });
+    if (isNew) blendIn (*context.destBuffer, context.bufferStartSample, context.bufferNumSamples);
 
     for (int channel = 2; channel < context.destBuffer->getNumChannels(); ++channel)
         context.destBuffer->clear (channel, context.bufferStartSample, context.bufferNumSamples);

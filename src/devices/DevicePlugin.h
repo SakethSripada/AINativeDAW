@@ -157,6 +157,12 @@ private:
     std::atomic<int> latencySamples { 0 };
     std::atomic<bool> resetRequested { false };
 
+    /** An effect that was just added says nothing until its latency has gone by. Until then the sound passes, and is then blended over. */
+    int newFor = 0;                                     // samples since it was prepared; held by deviceLock
+    juce::AudioBuffer<float> beforeDevice;
+    bool isStillNew() const;
+    void blendIn (juce::AudioBuffer<float>&, int start, int num);
+
     std::atomic<bool> isSidechainRouted { false };      // otherwise a device listens to its own input
     std::unique_ptr<SampleLoader> loader;               // after the device, which it writes to
 

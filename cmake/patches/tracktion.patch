@@ -837,7 +837,7 @@ index 8bfb1d8..c25180b 100644
      bool isPrepared = false;
      bool isInitialised = false;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e379bf5..c71914e 100644
+index e379bf5..79f05df 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 @@ -96,7 +96,7 @@ namespace
@@ -993,7 +993,7 @@ index e379bf5..c71914e 100644
          }
          else if (auto returnPlugin = dynamic_cast<AuxReturnPlugin*> (p))
          {
-@@ -1584,6 +1648,16 @@ std::unique_ptr<tracktion::graph::Node> createTrackCompNode (AudioTrack& at, std
+@@ -1584,6 +1648,25 @@ std::unique_ptr<tracktion::graph::Node> createTrackCompNode (AudioTrack& at, std
      return node;
  }
  
@@ -1007,10 +1007,27 @@ index e379bf5..c71914e 100644
 +    return false;
 +}
 +
++/** DAW: keeps the sound of a track or the master going when its devices or their latencies change while playing */
++static std::unique_ptr<Node> makeContinuous (std::unique_ptr<Node> node, EditItemID item, const CreateNodeParams& params)
++{
++    if (node == nullptr || params.forRendering)
++        return node;
++
++    return makeNode<LatencyNode> (std::move (node), hash (size_t (0x5ea21e55), item));
++}
++
  std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at, const CreateNodeParams& params)
  {
      CRASH_TRACER
-@@ -1598,7 +1672,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1591,14 +1674,14 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+     auto& playHeadState = params.processState.playHeadState;
+ 
+     if (! params.forRendering && at.isFrozen (AudioTrack::individualFreeze))
+-        return createNodeForFrozenAudioTrack (at, playHeadState, params);
++        return makeContinuous (createNodeForFrozenAudioTrack (at, playHeadState, params), at.itemID, params);
+ 
+     auto inputTracks = getDirectInputTracks (at);
+     const bool processMidiWhenMuted = at.state.getProperty (IDs::processMidiWhenMuted, false);
      auto clipsMuteState = std::make_unique<TrackMuteState> (at, true, processMidiWhenMuted);
      auto trackMuteState = std::make_unique<TrackMuteState> (at, false, processMidiWhenMuted);
  
@@ -1019,7 +1036,7 @@ index e379bf5..c71914e 100644
      {
          clipsMuteState->setKeepProcessingWhileMuted();
          trackMuteState->setKeepProcessingWhileMuted();
-@@ -1627,15 +1701,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1627,15 +1710,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
      if (node && ! at.getListeners().isEmpty())
          node = makeNode<LiveMidiOutputNode> (at, std::move (node));
  
@@ -1037,7 +1054,7 @@ index e379bf5..c71914e 100644
              {
                  node = makeNode<SilentNode> (2);
                  break;
-@@ -1661,6 +1733,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1661,6 +1742,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
          }
      }
  
@@ -1048,7 +1065,16 @@ index e379bf5..c71914e 100644
      if (! inputTracks.isEmpty())
      {
          auto sumNode = std::make_unique<SummingNode>();
-@@ -1755,11 +1831,15 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
+@@ -1691,7 +1776,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+             node = makeNode<SendNode> (std::move (node), getMidiInputDeviceBusID (at.itemID));
+     }
+ 
+-    return node;
++    return makeContinuous (std::move (node), at.itemID, params);
+ }
+ 
+ //==============================================================================
+@@ -1755,14 +1840,18 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
      std::unique_ptr<Node> node = std::move (sumNode);
      auto trackMuteState = std::make_unique<TrackMuteState> (submixTrack, false, false);
  
@@ -1064,8 +1090,21 @@ index e379bf5..c71914e 100644
 +
      node = makeNode<TrackMutingNode> (std::move (trackMuteState), std::move (node), false);
  
-     return node;
-@@ -2247,6 +2327,18 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
+-    return node;
++    return makeContinuous (std::move (node), submixTrack.itemID, params);
+ }
+ 
+ //==============================================================================
+@@ -1962,7 +2051,7 @@ std::unique_ptr<tracktion::graph::Node> createMasterPluginsNode (Edit& edit,
+     if (auto masterVolPlugin = edit.getMasterVolumePlugin())
+         node = createNodeForPlugin (*masterVolPlugin, nullptr, std::move (node), params);
+ 
+-    return node;
++    return makeContinuous (std::move (node), masterTrack != nullptr ? masterTrack->itemID : EditItemID(), params);
+ }
+ 
+ std::unique_ptr<tracktion::graph::Node> createMasterFadeInOutNode (Edit& edit,
+@@ -2247,6 +2336,18 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
      return makeSummingNode ({ output.release(), generator.release() });
  }
  
@@ -2443,7 +2482,7 @@ index ca7edbc..ee5635c 100644
      DECLARE_ID (STEP)
      DECLARE_ID (ENVELOPEFOLLOWER)
 diff --git a/modules/tracktion_graph/tracktion_graph.h b/modules/tracktion_graph/tracktion_graph.h
-index a71deec..a793635 100644
+index a71deec..87d6683 100644
 --- a/modules/tracktion_graph/tracktion_graph.h
 +++ b/modules/tracktion_graph/tracktion_graph.h
 @@ -77,6 +77,8 @@
@@ -2455,6 +2494,163 @@ index a71deec..a793635 100644
  
  //==============================================================================
  #if __has_include(<choc/audio/choc_SampleBuffers.h>)
+@@ -120,6 +122,7 @@ namespace tracktion_engine = tracktion::engine;
+ #include "utilities/tracktion_Semaphore.h"
+ #include "utilities/tracktion_Threads.h"
+ #include "utilities/tracktion_LatencyProcessor.h"
++#include "utilities/tracktion_ContinuousDelay.h"
+ #include "utilities/tracktion_LockFreeObject.h"
+ 
+ #include "tracktion_graph/tracktion_PlayHead.h"
+diff --git a/modules/tracktion_graph/tracktion_graph/nodes/tracktion_LatencyNode.h b/modules/tracktion_graph/tracktion_graph/nodes/tracktion_LatencyNode.h
+index 6e76253..8460980 100644
+--- a/modules/tracktion_graph/tracktion_graph/nodes/tracktion_LatencyNode.h
++++ b/modules/tracktion_graph/tracktion_graph/nodes/tracktion_LatencyNode.h
+@@ -14,6 +14,7 @@ namespace tracktion::inline graph {
+ 
+ //==============================================================================
+ //==============================================================================
++/** DAW: Delays its input, without a gap when a graph with another delay takes over. */
+ class LatencyNode final : public Node
+ {
+ public:
+@@ -21,37 +22,43 @@ public:
+         : LatencyNode (inputNode.get(), numSamplesToDelay)
+     {
+         ownedInput = std::move (inputNode);
+-
+-        setOptimisations ({ tracktion::graph::ClearBuffers::no,
+-                            tracktion::graph::AllocateAudioBuffer::yes });
+     }
+ 
+     LatencyNode (std::shared_ptr<Node> inputNode, int numSamplesToDelay)
+         : LatencyNode (inputNode.get(), numSamplesToDelay)
+     {
+         sharedInput = std::move (inputNode);
+-
+-        setOptimisations ({ tracktion::graph::ClearBuffers::no,
+-                            tracktion::graph::AllocateAudioBuffer::yes });
+     }
+ 
+     LatencyNode (Node* inputNode, int numSamplesToDelay)
+-        : input (inputNode)
++        : input (inputNode), delay (numSamplesToDelay)
+     {
+-        latencyProcessor->setLatencyNumSamples (numSamplesToDelay);
+-
+         setOptimisations ({ tracktion::graph::ClearBuffers::no,
+                             tracktion::graph::AllocateAudioBuffer::yes });
+     }
+ 
++    /** For a track, or whatever else is still the same when its input has changed. It is then found by this id in
++        the next graph. A SummingNode adds to its delay, instead of putting another Node behind it.
++    */
++    LatencyNode (std::unique_ptr<Node> inputNode, size_t idThatStays)
++        : LatencyNode (std::move (inputNode), 0)
++    {
++        ownID = idThatStays;
++    }
++
++    bool canBeDelayedFurther() const        { return ownID != 0; }
++    void delayFurther (int numSamples)      { delay += numSamples; }
++
+     NodeProperties getNodeProperties() override
+     {
+         auto props = input->getNodeProperties();
+-        props.latencyNumSamples += latencyProcessor->getLatencyNumSamples();
++        props.latencyNumSamples += delay;
+ 
+         constexpr size_t latencyNodeMagicHash = size_t (0x95ab5e9dcc);
+ 
+-        if (props.nodeID != 0)
++        if (ownID != 0)
++            props.nodeID = ownID;
++        else if (props.nodeID != 0)
+             hash_combine (props.nodeID, latencyNodeMagicHash);
+ 
+         return props;
+@@ -69,45 +76,35 @@ public:
+ 
+     void prepareToPlay (const PlaybackInitialisationInfo& info) override
+     {
+-        latencyProcessor->prepareToPlay (info.sampleRate, info.blockSize, getNodeProperties().numberOfChannels);
+-        replaceLatencyProcessorIfPossible (info.nodeGraphToReplace);
++        const auto props = getNodeProperties();
++        const auto numChannels = (choc::buffer::ChannelCount) props.numberOfChannels;
++
++        if (auto oldNode = findNodeWithIDIfNonZero<LatencyNode> (info.nodeGraphToReplace, props.nodeID))
++            if (oldNode->line != nullptr && oldNode->line->fits (numChannels, info.sampleRate, info.blockSize, delay))
++                line = oldNode->line;
++
++        if (line == nullptr)
++            line = std::make_shared<ContinuousDelay> (numChannels, info.sampleRate, info.blockSize, delay);
+     }
+ 
+     void process (ProcessContext& pc) override
+     {
+-        auto inputBuffer = input->getProcessedOutput().audio;
+-        auto& inputMidi = input->getProcessedOutput().midi;
+-        auto numSamples = (int) pc.referenceSampleRange.getLength();
+-        jassert (pc.buffers.audio.getNumChannels() == 0 || numSamples == (int) pc.buffers.audio.getNumFrames());
+-
+-        latencyProcessor->writeAudio (inputBuffer);
+-        latencyProcessor->writeMIDI (inputMidi);
++        const auto source = input->getProcessedOutput();
++        jassert (pc.buffers.audio.getNumChannels() == 0 || pc.referenceSampleRange.getLength() == (int64_t) pc.buffers.audio.getNumFrames());
+ 
+         pc.buffers.midi.clear();
+-        latencyProcessor->readAudioOverwriting (pc.buffers.audio);
+-        latencyProcessor->readMIDI (pc.buffers.midi, numSamples);
++        line->process (source.audio, source.midi, pc.buffers.audio, pc.buffers.midi,
++                       (int) pc.referenceSampleRange.getLength(), delay, ! std::exchange (hasStarted, true));
+     }
+ 
+ private:
+     std::unique_ptr<Node> ownedInput;
+     std::shared_ptr<Node> sharedInput;
+     Node* input = nullptr;
+-    std::shared_ptr<LatencyProcessor> latencyProcessor { std::make_shared<LatencyProcessor>() };
+-
+-    void replaceLatencyProcessorIfPossible (NodeGraph* nodeGraphToReplace)
+-    {
+-        if (nodeGraphToReplace == nullptr)
+-            return;
+-
+-        const auto nodeIDToLookFor = getNodeProperties().nodeID;
+-
+-        if (nodeIDToLookFor == 0)
+-            return;
+-
+-        if (auto oldNode = findNodeWithID<LatencyNode> (*nodeGraphToReplace, nodeIDToLookFor))
+-            if (latencyProcessor->hasSameConfigurationAs (*oldNode->latencyProcessor))
+-                latencyProcessor = oldNode->latencyProcessor;
+-    }
++    int delay = 0;
++    size_t ownID = 0;
++    bool hasStarted = false;
++    std::shared_ptr<ContinuousDelay> line;
+ };
+ 
+ }
+diff --git a/modules/tracktion_graph/tracktion_graph/nodes/tracktion_SummingNode.h b/modules/tracktion_graph/tracktion_graph/nodes/tracktion_SummingNode.h
+index b96ae27..68bae22 100644
+--- a/modules/tracktion_graph/tracktion_graph/nodes/tracktion_SummingNode.h
++++ b/modules/tracktion_graph/tracktion_graph/nodes/tracktion_SummingNode.h
+@@ -282,6 +282,14 @@ private:
+             if (latencyToAdd <= 0)
+                 continue;
+ 
++            if (auto delayed = dynamic_cast<LatencyNode*> (node); delayed != nullptr && delayed->canBeDelayedFurther())
++            {
++                delayed->delayFurther (latencyToAdd);
++                topologyChanged = true;
++                cachedNodeProperties = std::nullopt;
++                continue;
++            }
++
+             auto getOwnedNode = [this] (auto nodeToFind)
+             {
+                 for (auto& ownedN : ownedNodes)
 diff --git a/modules/tracktion_graph/tracktion_graph/tracktion_Node.h b/modules/tracktion_graph/tracktion_graph/tracktion_Node.h
 index a6833bc..5ed35d4 100644
 --- a/modules/tracktion_graph/tracktion_graph/tracktion_Node.h
@@ -2620,3 +2816,182 @@ index 1ed9ce1..603b1c2 100644
  
      return nullptr;
  }
+diff --git a/modules/tracktion_graph/utilities/tracktion_ContinuousDelay.h b/modules/tracktion_graph/utilities/tracktion_ContinuousDelay.h
+new file mode 100644
+index 0000000..392a292
+--- /dev/null
++++ b/modules/tracktion_graph/utilities/tracktion_ContinuousDelay.h
+@@ -0,0 +1,173 @@
++/*
++    ,--.                     ,--.     ,--.  ,--.
++  ,-'  '-.,--.--.,--,--.,---.|  |,-.,-'  '-.`--' ,---. ,--,--,      Copyright 2024
++  '-.  .-'|  .--' ,-.  | .--'|     /'-.  .-',--.| .-. ||      \   Tracktion Software
++    |  |  |  |  \ '-'  \ `--.|  \  \  |  |  |  |' '-' '|  ||  |       Corporation
++    `---' `--'   `--`--'`---'`--'`--' `---' `--' `---' `--''--'    www.tracktion.com
++
++    Tracktion Engine uses a GPL/commercial licence - see LICENCE.md for details.
++*/
++
++#pragma once
++
++namespace tracktion::inline graph {
++
++//==============================================================================
++//==============================================================================
++/**
++    DAW: A delay whose length can change while sound goes through it.
++
++    It keeps what went through it, also while it delays by nothing. A new length is faded to, instead of
++    leaving a gap or skipping a part. The graphs that replace each other while playing share one, and where the
++    sound jumps from one graph to the next, because a device has come or gone, the jump is taken out.
++*/
++struct ContinuousDelay
++{
++    ContinuousDelay (choc::buffer::ChannelCount numChannels, double sampleRateToUse, int blockSize, int longestDelay)
++        : sampleRate (sampleRateToUse),
++          capacity (juce::nextPowerOfTwo (std::max (roomForChanges, longestDelay) + blockSize)),
++          fadeLength (juce::roundToInt (0.01 * sampleRateToUse)),
++          decay ((float) std::exp (-1.0 / (0.003 * sampleRateToUse))),
++          edges (numChannels)
++    {
++        history.resize ({ numChannels, (choc::buffer::FrameCount) capacity });
++        history.clear();
++    }
++
++    /** Whether a graph with these needs can go on with this one. */
++    bool fits (choc::buffer::ChannelCount numChannels, double sampleRateToUse, int blockSize, int delayNeeded) const
++    {
++        return numChannels == history.getNumChannels() && sampleRate == sampleRateToUse && delayNeeded + blockSize <= capacity;
++    }
++
++    /** @param isFirstOfGraph   true in the first block of a graph */
++    void process (choc::buffer::ChannelArrayView<const float> input, const tracktion_engine::MidiMessageArray& notes,
++                  choc::buffer::ChannelArrayView<float> output, tracktion_engine::MidiMessageArray& notesOut,
++                  int numSamples, int delayWanted, bool isFirstOfGraph)
++    {
++        const auto numChannels = std::min (output.getNumChannels(), history.getNumChannels());
++        const int mask = capacity - 1;
++
++        for (choc::buffer::ChannelCount c = 0; c < history.getNumChannels(); ++c)
++            for (int i = 0; i < numSamples; ++i)
++                history.getSample (c, (choc::buffer::FrameCount) ((writeAt + i) & mask)) = c < input.getNumChannels() ? input.getSample (c, (choc::buffer::FrameCount) i) : 0.0f;
++
++        if (delay < 0)
++            delay = target = delayWanted;
++
++        int done = 0;
++
++        while (done < numSamples && numChannels > 0)
++        {
++            if (delay == target && delayWanted != target)
++            {
++                target = delayWanted;
++                faded = 0;
++            }
++
++            const bool isFading = delay != target;
++            const int num = isFading ? std::min (numSamples - done, fadeLength - faded) : numSamples - done;
++
++            for (choc::buffer::ChannelCount c = 0; c < numChannels; ++c)
++            {
++                const auto* line = history.getIterator (c).sample;
++                auto* out = output.getIterator (c).sample + done;
++                const int from = writeAt + done - delay;
++
++                if (! isFading)
++                {
++                    for (int i = 0; i < num; ++i)
++                        out[i] = line[(from + i) & mask];
++                }
++                else
++                {
++                    const int to = writeAt + done - target;
++
++                    for (int i = 0; i < num; ++i)
++                    {
++                        const auto part = (float) (faded + i + 1) / (float) fadeLength;
++                        out[i] = (1.0f - part) * line[(from + i) & mask] + part * line[(to + i) & mask];
++                    }
++                }
++            }
++
++            if (isFading && (faded += num) >= fadeLength)
++                delay = target;
++
++            done += num;
++        }
++
++        for (auto c = numChannels; c < output.getNumChannels(); ++c)
++            output.getChannel (c).clear();
++
++        writeAt = (writeAt + numSamples) & mask;
++
++        for (choc::buffer::ChannelCount c = 0; c < numChannels; ++c)
++            edges[c].process (output.getIterator (c).sample, numSamples, isFirstOfGraph, decay);
++
++        // Notes keep the delay that they came with.
++        waiting.mergeFromWithOffset (notes, sampleToTime (delayWanted, sampleRate));
++        const double length = sampleToTime (numSamples, sampleRate);
++
++        for (int i = waiting.size(); --i >= 0;)
++        {
++            if (waiting[i].getTimeStamp() <= length)
++            {
++                notesOut.add (waiting[i]);
++                waiting.remove (i);
++            }
++        }
++
++        waiting.addToTimestamps (-length);
++    }
++
++private:
++    /** The end of the sound of one graph, to which the next one has to connect. */
++    struct Edge
++    {
++        float last = 0, step = 0, sharpest = 0, offset = 0;
++
++        void process (float* samples, int num, bool isFirstOfGraph, float decay)
++        {
++            if (num <= 0)
++                return;
++
++            // Compared is where the sound was heading, so that a small jump in a smooth sound counts too. What turns
++            // this sharply by itself hides the jump, and a correction would only do harm.
++            if (const auto jump = last + step - samples[0]; isFirstOfGraph && std::abs (jump) > std::max (0.0003f, 2.5f * sharpest))
++                offset = jump;
++
++            if (offset != 0.0f)
++            {
++                for (int i = 0; i < num; ++i)
++                {
++                    samples[i] += offset;
++                    offset *= decay;
++                }
++
++                if (std::abs (offset) < 1.0e-5f)
++                    offset = 0.0f;
++            }
++
++            sharpest = 0.0f;
++
++            for (int i = std::max (2, num - 256); i < num; ++i)
++                sharpest = std::max (sharpest, std::abs (samples[i] - 2.0f * samples[i - 1] + samples[i - 2]));
++
++            step = samples[num - 1] - (num > 1 ? samples[num - 2] : last);
++            last = samples[num - 1];
++        }
++    };
++
++    static constexpr int roomForChanges = 12000;
++
++    const double sampleRate;
++    const int capacity, fadeLength;
++    const float decay;
++    choc::buffer::ChannelArrayBuffer<float> history;
++    std::vector<Edge> edges;
++    tracktion_engine::MidiMessageArray waiting;
++    int writeAt = 0, delay = -1, target = -1, faded = 0;
++};
++
++}

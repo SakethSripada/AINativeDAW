@@ -67,6 +67,32 @@ that can be used.
 - [ ] Sound packs to download
 - [ ] Installers, connecting an agent from inside the application, templates, and MP3
 
+## First release
+
+What is left before the program is announced, in this order.
+
+**Playback without surprises**
+- [x] Tracks keep sounding without a gap while devices with latency are added or taken away
+- [x] No silence when a block takes too long
+- [x] New songs have a limiter on the master, and a song that distorts at the output says so
+- [ ] Starting, stopping, jumping, looping and freezing checked for clicks
+
+**Every interaction**
+- [x] Menus in the system's menu bar on a Mac
+- [x] A clearer transport bar
+- [ ] Dragging, snapping, scrolling and opening gone through view by view, with a song made by hand from nothing
+
+**Plugins**
+- [ ] A plugin that crashes while playing doesn't take the program with it ([plugin-processes.md](plugin-processes.md))
+
+**Sounds**
+- [ ] Drum kits that differ more, patterns in 3/4 and 6/8, a demo song that shows the instruments
+
+**Installing**
+- [ ] A signed and notarized app for Apple and Intel Macs
+- [ ] An installer for Windows, a package for Linux
+- [ ] Releases built from a tag
+
 ## 5. Later
 
 - [ ] Step effects, live grains, spectral effects

@@ -168,6 +168,11 @@ std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)
     (void) DspWorkers::getInstance();
     auto engine = std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behavior>());
     dynamic_cast<Behavior&> (engine->getEngineBehaviour()).stretched = std::make_unique<StretchedClips> (engine->getPropertyStorage().getAppCacheFolder().getChildFile ("Stretched"));
+
+    // Tracktion otherwise answers a block that took too long with silence, cut off without a fade and for several blocks. One
+    // that comes late is heard as a click at most, and often not at all.
+    engine->getDeviceManager().setCpuLimitBeforeMuting (std::numeric_limits<double>::max());
+
     engine->getPluginManager().createBuiltInType<devices::DevicePlugin>();
     engine->getPluginManager().createBuiltInType<TrackTap>();
     engine->getPluginManager().createBuiltInType<PluginOutput>();
