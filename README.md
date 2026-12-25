@@ -1,7 +1,11 @@
 # SpritzDAW
 
-A desktop digital audio workstation in which every operation is available to both
-the person using it and an AI agent, through the same command layer.
+A desktop digital audio workstation for making beats, songs, remixes and mashups. It has a
+timeline, a step sequencer, a piano roll and a mixer, its own synths, samplers and effects,
+and plays VST3, Audio Unit and CLAP plugins.
+
+Everything it can do is also a command, so scripts and [AI agents](docs/agents.md) can work
+on the open song. What they change is in the same history as your own edits.
 
 **Status:** early development. You can make a beat in the application or through commands,
 record into it, mix it with the built-in devices or your own plugins, save it and export it.
