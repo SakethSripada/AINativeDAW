@@ -164,10 +164,15 @@ void StepsView::resized()
     toolRow.setBounds (area.removeFromTop (size::toolbar).reduced (size::inset, 0));
     empty.setBounds (area);
 
-    // Low rows are for when that shows more of them.
+    // Low rows are for when that shows more of them, and high ones for when there is room left.
     int laneSpace = juce::jmin (laneHeight, area.getHeight() / 2);
     layout.rowHeight = StepLayout::usualRow;
     if (canvas.idealHeight() > area.getHeight() - laneSpace - laneGap) layout.rowHeight = StepLayout::lowRow;
+    else if (const int numRows = canvas.idealHeight() / StepLayout::usualRow; numRows > 0)
+    {
+        layout.rowHeight = juce::jmin (StepLayout::highRow, (area.getHeight() - laneSpace - laneGap) / numRows);
+        laneSpace = juce::jmin (highestLane, area.getHeight() - laneGap - canvas.idealHeight());
+    }
 
     // If the rows don't all fit, the lane takes what is left below the last whole one.
     if (const int forRows = area.getHeight() - laneSpace - laneGap; forRows > layout.rowHeight && forRows < canvas.idealHeight()) laneSpace += forRows % layout.rowHeight;

@@ -48,7 +48,7 @@ private:
     EmptyState empty;
     juce::Rectangle<int> laneHeader;
 
-    static constexpr int laneHeight = 66, laneGap = 7, scrollBarSize = 12;      // the gap is under the last row
+    static constexpr int laneHeight = 66, highestLane = 200, laneGap = 7, scrollBarSize = 12;      // the gap is under the last row
 
     void update();
     void updateLimits();

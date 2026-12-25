@@ -96,7 +96,7 @@ TEST_CASE_METHOD (Beat, "a low step editor ends below a whole row", "[ui][steps]
 
 TEST_CASE_METHOD (Beat, "the dot mutes a row", "[ui][steps]")
 {
-    click (rows(), { 10, 45 });
+    click (rows(), { 10, rows().rowHeight() + rows().rowHeight() / 2 });
     CHECK (view->state().scene.track (2)->mute);
 }
 

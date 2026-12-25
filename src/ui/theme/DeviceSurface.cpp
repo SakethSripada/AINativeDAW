@@ -97,15 +97,7 @@ void finishGlass (juce::Graphics& g, juce::Rectangle<int> area, juce::Colour abo
 
 void drawEmblem (juce::Graphics& g, juce::Rectangle<float> area, const DeviceLook& look, bool isOn)
 {
-    const auto glyph = (juce::uint64) reinterpret_cast<std::uintptr_t> (look.glyph);
-    drawCached (g, PixelGrid (g), ImageCache::Kind::emblem, area, { look.accent.getARGB(), isOn, (juce::uint32) glyph, (juce::uint32) (glyph >> 32) }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
-    {
-        const float side = r.getWidth();
-        const Shade lit { look.accent.interpolatedWith (juce::Colours::white, 0.12f), look.accent.interpolatedWith (juce::Colours::black, 0.12f) };
-        drawRaised (to, r, isOn ? lit : Shade (color::control), side * 0.26f);
-        to.setColour (isOn ? color::ink : color::text3);
-        drawGlyph (to, look.glyph, r.getCentre(), side * 0.66f, 2.3f);
-    });
+    drawPill (g, area.withSizeKeepingCentre (4.0f, area.getHeight()), isOn ? look.accent : color::outlineHover);
 }
 
 juce::Colour colorBehind (const juce::Component& c, int y)

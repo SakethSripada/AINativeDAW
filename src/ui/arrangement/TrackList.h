@@ -101,6 +101,7 @@ private:
     void showLaneMenu (const ArrangementLayout::Lane&);
     void paintPlate (juce::Graphics&, juce::Rectangle<int> row) const;
     static void paintMark (juce::Graphics&, juce::Rectangle<int> row, int depth, juce::Colour);
+    int placeOf (const TrackItem&) const;
     void paintSwitches (juce::Graphics&, const TrackItem&, const Places&) const;
     void paintValues (juce::Graphics&, const TrackItem&, const Places&) const;
     bool isUnderPointer (int track, Part part) const           { return hovered == Hovered { track, part } || pressed == Hovered { track, part }; }
@@ -120,5 +121,6 @@ private:
 };
 
 /** A picture for a track, guessed from its name because tracks don't record what they are. */
-Icon iconFor (const TrackItem&);
+/** By what it plays, or by its name while it plays nothing. */
+bool isDrums (const TrackItem&);
 }

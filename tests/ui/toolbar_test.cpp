@@ -156,7 +156,7 @@ TEST_CASE ("a disabled choice says why", "[ui][toolbar]")
     CHECK (ghosts.getTooltip().contains ("Only one track"));
 }
 
-TEST_CASE ("rows of steps are lower only where that is needed to show them", "[ui][toolbar][steps]")
+TEST_CASE ("rows and steps grow with the room there is", "[ui][toolbar][steps]")
 {
     std::string song = "g = track.group('Beat'); ";
     for (int i = 0; i < 6; ++i) song += "a" + std::to_string (i) + " = track.add('Hit " + std::to_string (i) + "', in=g); ";
@@ -169,11 +169,21 @@ TEST_CASE ("rows of steps are lower only where that is needed to show them", "[u
     auto* steps = dynamic_cast<StepsView*> (ui.view->views().pane (View::steps));
     REQUIRE (steps != nullptr);
 
-    steps->setSize (1200, 900);
-    const int tall = steps->rows().idealHeight();
-    steps->setSize (1200, 260);
-    const int low = steps->rows().idealHeight();
-    CHECK (tall * StepLayout::lowRow == low * StepLayout::usualRow);
+    const auto rowHeightAt = [&] (int height) { steps->setSize (1200, height); return steps->rows().rowHeight(); };
+    CHECK (rowHeightAt (900) == StepLayout::highRow);
+    CHECK (rowHeightAt (260) == StepLayout::lowRow);
+
+    // In between, the rows fill what is above the velocities.
+    const int between = rowHeightAt (460);
+    CHECK (between > StepLayout::usualRow);
+    CHECK (between < StepLayout::highRow);
+    CHECK (steps->rows().getHeight() - steps->rows().idealHeight() < 7);
+
+    StepLayout bar;
+    bar.length = bar.bar;
+    bar.fitTo (1200);
+    CHECK (bar.totalWidth() <= 1200);
+    CHECK (bar.totalWidth() > 1200 - bar.count());
 }
 
 TEST_CASE ("the tools of an editor stay on show, and each that can do nothing says why", "[ui][toolbar]")

@@ -67,13 +67,13 @@ void MixerStrip::paintSlot (juce::Graphics& g, juce::Rectangle<int> box, const D
     if (isChosen)       drawRaised (g, box.reduced (1, 0).toFloat(), shade::onFace, size::radiusItem);
     else if (isOver)    fillRounded (g, box.reduced (1).toFloat(), color::controlHover, size::radiusItem);
 
-    // The glyph is the switch, and says so under the pointer.
+    // The mark in the color of the device is the switch, and says so under the pointer.
     const auto ink = isChosen ? color::ink : isOff ? color::text3 : color::text;
     const auto& look = DeviceLook::of (d.type);
     const bool isPower = isOver && ! (isNarrow() && hovered.part != Part::power);
     const auto glyph = isNarrow() && ! isPower ? box : box.withWidth (18);
     g.setColour (isChosen || isOff || isPower ? ink : look.accent);
-    if (isPower) drawIcon (g, Icon::power, glyph.toFloat(), 11.0f); else drawGlyph (g, look.glyph, glyph.toFloat().getCentre(), 12.0f);
+    if (isPower) drawIcon (g, Icon::power, glyph.toFloat(), 11.0f); else drawPill (g, glyph.toFloat().withSizeKeepingCentre (3.0f, 11.0f), isChosen || isOff ? ink : look.accent);
 
     const auto* source = workspace.scene.track (d.listensTo);
     const auto mark = box.withLeft (box.getRight() - (isNarrow() ? 9 : 12));

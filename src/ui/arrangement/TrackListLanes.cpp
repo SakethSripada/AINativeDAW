@@ -27,7 +27,7 @@ void TrackList::paintLane (juce::Graphics& g, const ArrangementLayout::Lane& lan
     area.removeFromBottom (1);
     paintMark (g, area, depth, tint);
 
-    area.removeFromLeft (44 + juce::jmin (depth, 4) * 10);
+    area.removeFromLeft (38 + juce::jmin (depth, 4) * 10);
     const auto menu = area.removeFromRight (24);
     if (isHovered)
     {
@@ -57,12 +57,10 @@ void TrackList::paintMaster (juce::Graphics& g, const ArrangementLayout::Row& ro
     const juce::Rectangle<int> area (0, row.y - state.top(), getWidth(), row.height - 1);
     const bool isCurrent = workspace.selection.hasTrack (masterChannel);
     if (isCurrent) paintPlate (g, area);
-    const auto tile = area.withX (6).withWidth (30).reduced (0, 3).toFloat();
-    drawRaised (g, tile, shade::onFace, size::radiusControl);
-    g.setColour (color::ink);
-    drawIcon (g, Icon::mixer, tile, 15.0f);
+    g.setColour (color::on);
+    g.fillRect (area.withWidth (28));
     g.setColour (color::text);
-    drawText (g, "Master", TextStyle::strong, area.withTrimmedLeft (44));
+    drawText (g, "Master", TextStyle::strong, area.withTrimmedLeft (38));
     drawGroove (g, area.withBottom (area.getBottom() + 1), 14);
 }
 

@@ -9,14 +9,14 @@ std::span<const KindLook> kindLooks()
 {
     // Colors of the track palette, so that a track in the color of its kind looks chosen from there.
     static const std::array<KindLook, 8> kinds {{
-        { "drums",    "Drums",               juce::Colour (0xffdb6f5e), Icon::drum },
-        { "bass",     "Bass",                juce::Colour (0xff62b0c4), Icon::bassWave },
-        { "keys",     "Keys",                juce::Colour (0xffd8b353), Icon::piano },
-        { "synth",    "Synth",               juce::Colour (0xff9294dc), Icon::pulse },
-        { "strings",  "Guitar and strings",  juce::Colour (0xff80b46c), Icon::guitar },
-        { "brass",    "Brass and winds",     juce::Colour (0xffe2965c), Icon::wind },
-        { "voice",    "Voice and choir",     juce::Colour (0xffdc86a7), Icon::singer },
-        { "textures", "Textures and FX",     juce::Colour (0xffbb87cb), Icon::sparkles }
+        { "drums",    "Drums",               juce::Colour (0xffdb6f5e), Icon::swatch },
+        { "bass",     "Bass",                juce::Colour (0xff62b0c4), Icon::swatch },
+        { "keys",     "Keys",                juce::Colour (0xffd8b353), Icon::swatch },
+        { "synth",    "Synth",               juce::Colour (0xff9294dc), Icon::swatch },
+        { "strings",  "Guitar and strings",  juce::Colour (0xff80b46c), Icon::swatch },
+        { "brass",    "Brass and winds",     juce::Colour (0xffe2965c), Icon::swatch },
+        { "voice",    "Voice and choir",     juce::Colour (0xffdc86a7), Icon::swatch },
+        { "textures", "Textures and FX",     juce::Colour (0xffbb87cb), Icon::swatch }
     }};
 
     return kinds;
@@ -38,7 +38,7 @@ std::span<const KindLook> placeLooks()
 
 const KindLook& kindLook (std::string_view id)
 {
-    static const KindLook unknown { "", "", color::text2, Icon::music };
+    static const KindLook unknown { "", "", color::text2, Icon::swatch };
     for (const auto list : { kindLooks(), placeLooks() })
         if (const auto found = std::ranges::find (list, id, &KindLook::id); found != list.end()) return *found;
     return unknown;

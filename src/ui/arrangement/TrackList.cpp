@@ -12,7 +12,7 @@ namespace daw::ui
 namespace
 {
 constexpr int meterBar = 3, meterWidth = 2 * meterBar + 1;
-constexpr int tileWidth = 30, lineHeight = 20, switchWidth = 22, switchHeight = 18, knobSize = 24;
+constexpr int tileWidth = 28, lineHeight = 20, switchWidth = 22, switchHeight = 18, knobSize = 24;
 constexpr int indent = 10;                          // of tracks inside a group
 constexpr int thirdLine = 62;                       // rows from this height on have room for one
 
@@ -33,19 +33,25 @@ juce::String panText (double pan)
 }
 }
 
-Icon iconFor (const TrackItem& t)
+/** Its place from the top among the tracks beside it: those of the song, or of its group. */
+int TrackList::placeOf (const TrackItem& t) const
 {
-    if (! t.soundKind.empty()) return kindLook (t.soundKind).icon;
+    int place = 1;
+    for (auto& other : workspace.scene.trackList())
+    {
+        if (other.number == t.number) break;
+        if (other.parent == t.parent) ++place;
+    }
+
+    return place;
+}
+
+bool isDrums (const TrackItem& t)
+{
+    if (! t.soundKind.empty()) return t.soundKind == "drums";
     const auto name = t.name.toLowerCase();
-    const auto has = [&] (std::initializer_list<const char*> words) { return std::any_of (words.begin(), words.end(), [&] (auto* w) { return name.contains (w); }); };
-    if (has ({ "beat", "drum", "kick", "snare", "clap", "hat", "perc", "rim", "tom", "crash", "ride" })) return kindLook ("drums").icon;
-    if (has ({ "vox", "vocal", "voice", "adlib", "ad-lib", "double", "choir" }))                         return kindLook ("voice").icon;
-    if (has ({ "808", "bass", "sub" }))                                                                  return kindLook ("bass").icon;
-    if (has ({ "guitar", "string", "violin", "cello" }))                                                 return kindLook ("strings").icon;
-    if (has ({ "brass", "trumpet", "sax", "flute", "horn" }))                                            return kindLook ("brass").icon;
-    if (has ({ "piano", "keys", "chord", "rhodes", "organ" }))                                           return kindLook ("keys").icon;
-    if (has ({ "lead", "synth", "arp", "pluck", "pad" }))                                                return kindLook ("synth").icon;
-    return t.isGroup ? Icon::folder : Icon::music;
+    const auto words = { "beat", "drum", "kick", "snare", "clap", "hat", "perc", "rim", "tom", "crash", "ride" };
+    return std::any_of (words.begin(), words.end(), [&] (auto* w) { return name.contains (w); });
 }
 
 juce::Rectangle<int> TrackList::Places::meterOf (juce::Rectangle<int> row)
@@ -61,9 +67,9 @@ TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, 
     auto content = row;
     meter = meterOf (row);
     content.setRight (meter.getX() - 6);
-    content.removeFromLeft (6 + juce::jmin (t.depth, 4) * indent);
-    tile = content.removeFromLeft (tileWidth).reduced (0, isShort ? 3 : 6);
-    content.removeFromLeft (8);
+    content.removeFromLeft (juce::jmin (t.depth, 4) * indent);
+    tile = content.removeFromLeft (tileWidth);
+    content.removeFromLeft (10);
 
     const auto placeSwitch = [] (juce::Rectangle<int>& line) { return line.removeFromLeft (switchWidth).withSizeKeepingCentre (switchWidth, switchHeight); };
 
@@ -284,10 +290,10 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
 
     if (g.clipRegionIntersects (p.row.withRight (p.meter.getX())))
     {
-        drawRaised (g, p.tile.toFloat(), shade::of (t.color), size::radiusControl);
-        if (isUnderPointer (t.number, Part::tile)) fillRounded (g, p.tile.toFloat(), juce::Colours::white.withAlpha (0.14f), size::radiusControl);
+        g.setColour (isUnderPointer (t.number, Part::tile) ? t.color.brighter (0.25f) : t.color);
+        g.fillRect (p.tile);
         g.setColour (color::ink);
-        drawIcon (g, iconFor (t), p.tile.toFloat(), 16.0f);
+        drawText (g, juce::String (placeOf (t)), TextStyle::strong, p.tile, juce::Justification::centred);
         paintSwitches (g, t, p);
         paintValues (g, t, p);
 

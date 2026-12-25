@@ -126,7 +126,7 @@ void ArrangementLayout::fold (const Scene& scene, const ArrangementState& state)
     const auto isDrum = [&] (const TrackItem& t)
     {
         const auto& devices = scene.devicesOn (t.number);
-        return std::any_of (devices.begin(), devices.end(), [] (auto& d) { return d.type == "drum"; }) || iconFor (t) == Icon::drum;
+        return std::any_of (devices.begin(), devices.end(), [] (auto& d) { return d.type == "drum"; }) || isDrums (t);
     };
 
     std::map<int, bool> isBeat;         // by group: only drums in it, and none with clips of its own

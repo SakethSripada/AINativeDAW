@@ -108,22 +108,20 @@ TEST_CASE ("signs and icons stay inside of their grid", "[ui][look]")
     }
 }
 
-TEST_CASE ("kinds of sounds differ in color and icon, and unknown ones have a neutral look", "[ui][look]")
+TEST_CASE ("kinds of sounds differ in color, and unknown ones have a neutral look", "[ui][look]")
 {
     std::set<juce::uint32> colors;
-    std::set<Icon> icons;
 
     for (auto& kind : kindLooks())
     {
         INFO (kind.id);
         CHECK (colors.insert (kind.color.getARGB()).second);
-        CHECK (icons.insert (kind.icon).second);
         CHECK (&kindLook (kind.id) == &kind);
         CHECK (std::ranges::any_of (trackPalette(), [&] (auto& c) { return c.color == kind.color; }));     // so that a track can have it
     }
 
     CHECK (kindLook ("record").color == color::record);
-    CHECK (kindLook ("something new").icon == Icon::music);
+    CHECK (kindLook ("something new").icon == Icon::swatch);
 }
 
 TEST_CASE ("sharps, flats and naturals are drawn although the typeface has none", "[ui][look][text]")

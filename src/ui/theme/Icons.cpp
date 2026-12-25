@@ -25,8 +25,6 @@ Source sourceOf (Icon icon)
         case Icon::chevronLeft:     return { lucide::chevronLeft, 24 };
         case Icon::folder:          return { lucide::folder, 24 };
         case Icon::waveform:        return { lucide::audioWaveform, 24 };
-        case Icon::piano:           return { lucide::piano, 24 };
-        case Icon::drum:            return { lucide::drum, 24 };
         case Icon::mic:             return { lucide::mic, 24 };
         case Icon::brush:           return { lucide::brush, 24 };
         case Icon::pencil:          return { lucide::pencil, 24 };
@@ -42,7 +40,6 @@ Source sourceOf (Icon icon)
         case Icon::panelLeft:       return { lucide::panelLeft, 24 };
         case Icon::panelRight:      return { lucide::panelRight, 24 };
         case Icon::magnet:          return { lucide::magnet, 24 };
-        case Icon::music:           return { lucide::music, 24 };
         case Icon::bin:             return { lucide::bin, 24 };
         case Icon::zoomIn:          return { lucide::zoomIn, 24 };
         case Icon::zoomOut:         return { lucide::zoomOut, 24 };
@@ -64,11 +61,6 @@ Source sourceOf (Icon icon)
         case Icon::plug:            return { lucide::plug, 24 };
         case Icon::audioFile:       return { lucide::fileHeadphone, 24 };
         case Icon::emptyTrack:      return { lucide::squareDashed, 24 };
-        case Icon::pulse:           return { lucide::activity, 24 };
-        case Icon::guitar:          return { lucide::guitar, 24 };
-        case Icon::wind:            return { lucide::wind, 24 };
-        case Icon::singer:          return { lucide::micVocal, 24 };
-        case Icon::sparkles:        return { lucide::sparkles, 24 };
         case Icon::pause:           return { lucide::pause, 24 };
         case Icon::volume:          return { lucide::volume, 24 };
 
@@ -80,8 +72,8 @@ Source sourceOf (Icon icon)
         case Icon::metronome:       return { "M5.5 2.5h5l2.5 11H3zM8 10.5l4.5-6", 16 };
         case Icon::save:            return { "M2.5 2.5h8.5l2.5 2.5v8.5h-11zM5 2.5v3.5h5v-3.5M5 13.5v-4.5h6v4.5", 16 };
         case Icon::automation:      return { "M1.5 11.5h3l5-7h5M4 10h2v2h-2zM8.5 3.5h2v2h-2z", 16 };
-        case Icon::bassWave:        return { "M1 8c1.2-6.5 3-6.5 4.7 0s3 6.5 4.7 0 2.9-6 4.6-1.5", 16 };
         case Icon::more:            return { "M3 5l3 3-3 3M8 5l3 3-3 3", 16 };
+        case Icon::swatch:
         case Icon::none:            break;
     }
 
@@ -119,6 +111,7 @@ const juce::Path& outlineOf (Icon icon, float size, bool filled)
 void drawIcon (juce::Graphics& g, Icon icon, juce::Rectangle<float> area, float size, bool filled)
 {
     if (icon == Icon::none) return;
+    if (icon == Icon::swatch) return g.fillRect (juce::Rectangle<float> (8.0f, 8.0f).withCentre (area.getCentre()));
     const auto corner = area.getCentre() - juce::Point (size / 2.0f, size / 2.0f);
     g.fillPath (outlineOf (icon, size, filled), juce::AffineTransform::translation (corner));
 }
