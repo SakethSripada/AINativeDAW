@@ -219,11 +219,27 @@ void ArrangementLayout::lift (std::vector<int> tracks, int top)
     place();
 }
 
-/** Clips that overlap share the height of their row, so that everything that plays can be seen. Returns
-    the most that lie over each other. */
+/** Whether their fades cover just what they have in common, up to what rounding between seconds and beats does. */
+bool ArrangementLayout::areCrossfaded (const Block& block, const Block& next)
+{
+    const auto overlap = block.end - next.start;
+    if (! block.isAudio || ! next.isAudio || block.mute || next.mute || block.start >= next.start || block.end >= next.end || overlap < clips::touching) return false;
+    const auto covers = [&] (Ticks fade) { return std::abs (fade - overlap) <= std::max (clips::touching, overlap / 50); };
+    return covers (block.fadeOut) && covers (next.fadeIn);
+}
+
+const ArrangementLayout::Block* ArrangementLayout::fadedInto (const std::vector<Block>& list, const Block& block)
+{
+    if (block.fadesFrom == 0) return nullptr;
+    const auto found = std::find_if (list.begin(), list.end(), [&] (auto& b) { return b.clip == block.fadesFrom && b.type == block.type; });
+    return found != list.end() ? &*found : nullptr;
+}
+
+/** Clips that overlap share the height of their row, so that everything that plays can be seen. Only audio that is
+    crossfaded lies in one line. Returns the most that lie over each other. */
 int ArrangementLayout::layer (std::vector<Block*>& blocks)
 {
-    std::vector<Ticks> ends;            // of each layer
+    std::vector<const Block*> ends;     // of each layer
     std::vector<Block*> together;       // that overlap, directly or through others
     Ticks lastEnd = 0;
     int most = 1;
@@ -239,9 +255,11 @@ int ArrangementLayout::layer (std::vector<Block*>& blocks)
     for (auto* b : blocks)
     {
         if (b->start > lastEnd - clips::touching) share();
-        auto free = std::find_if (ends.begin(), ends.end(), [&] (Ticks end) { return b->start > end - clips::touching; });
-        if (free == ends.end()) free = ends.insert (free, 0);
-        *free = b->end;
+        auto free = std::find_if (ends.begin(), ends.end(), [&] (auto* last) { return areCrossfaded (*last, *b); });
+        b->fadesFrom = free != ends.end() ? (*free)->clip : 0;
+        if (free == ends.end()) free = std::find_if (ends.begin(), ends.end(), [&] (auto* last) { return b->start > last->end - clips::touching; });
+        if (free == ends.end()) free = ends.insert (free, nullptr);
+        *free = b;
         b->slot = (float) (free - ends.begin());
         lastEnd = std::max (lastEnd, b->end);
         together.push_back (b);
@@ -336,6 +354,15 @@ ArrangementLayout::Hit ArrangementLayout::hitTest (juce::Point<int> p, const Tim
         if (! control || p.y < top || p.y - top >= clipBandHeight + 2 || p.x < control->first || p.x >= control->second) return {};
         return { &b, p.x < control->first + takeArrow ? Zone::previousTake : p.x >= control->second - takeArrow ? Zone::nextTake : Zone::takes };
     };
+
+    // Where two are crossfaded each keeps its own edge, also the one that lies below.
+    for (auto& next : list)
+        if (const auto* b = fadedInto (list, next); b != nullptr && next.type != Block::Type::summary)
+        {
+            const auto [top, bottom] = heightsOf (*row, *b);
+            const double right = axis.toX (b->end), edge = std::min (6.0, axis.pixels (b->end - next.start) / 3.0);
+            if (p.x >= right - edge && p.x < right && (b->slots <= 1.0f || (p.y >= top && p.y <= bottom))) return { b, Zone::end };
+        }
 
     // The last one is drawn on top.
     for (auto b = list.rbegin(); b != list.rend(); ++b)

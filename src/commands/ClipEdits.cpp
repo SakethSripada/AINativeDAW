@@ -162,10 +162,27 @@ Status settleOver (Transaction& t, const std::vector<ClipRef>& refs, const std::
     for (auto& w : winners) covered[clips::ownerOf (t.project, w)].push_back ({ w.start, w.end() });
     for (auto& [owner, parts] : covered) std::sort (parts.begin(), parts.end(), [] (auto& a, auto& b) { return a.start < b.start; });
 
-    for (auto& clip : clips::find (t.project, clips::playingWith (t.project, winners)))
+    // What is crossfaded stays so while its clips are trimmed or moved against each other.
+    const auto areCrossfaded = [] (const clips::Clip& a, const clips::Clip& b)
+    {
+        const auto& first = a.start < b.start ? a : b;
+        const auto& second = a.start < b.start ? b : a;
+        return a.audio != nullptr && b.audio != nullptr && first.audio->state.hasProperty (ids::fadesOutOver) && second.audio->state.hasProperty (ids::fadesInOver)
+                 && first.start < second.start && first.end() < second.end() && first.end() - second.start >= clips::touching;
+    };
+
+    const auto isFaded = [] (const clips::Clip& c) { return c.audio != nullptr && (c.audio->state.hasProperty (ids::fadesInOver) || c.audio->state.hasProperty (ids::fadesOutOver)); };
+    const auto others = clips::find (t.project, clips::playingWith (t.project, winners));
+    const bool haveFades = std::ranges::any_of (winners, isFaded) || std::ranges::any_of (others, isFaded);
+
+    for (auto& clip : others)
+    {
+        if (std::ranges::any_of (winners, [&] (auto& w) { return clips::ownerOf (t.project, w) == clips::ownerOf (t.project, clip) && areCrossfaded (w, clip); })) continue;
         if (const auto parts = covered.find (clips::ownerOf (t.project, clip)); parts != covered.end())
             if (auto status = cutOut (t, clip, parts->second); ! status) return status;
+    }
 
+    if (haveFades) crossfade (t, {});           // they follow their clips, and end where those no longer overlap
     return Ok {};
 }
 }

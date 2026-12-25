@@ -299,6 +299,29 @@ TEST_CASE ("a clip of audio is split and cut into pads from its menu in the song
     REQUIRE (choose (1, "Cut into pads"));
     CHECK (tracks() == 3);
     CHECK_FALSE (choose (2, "Cut into pads"));          // it has notes
+
+    // Alone there is nothing to fade into.
+    REQUIRE (f.session.undo());
+    CHECK_FALSE (choose (1, "Crossfade with its neighbors"));
+    REQUIRE (f.session.run ("clip.split(c1, at=2)", {}));
+    REQUIRE (choose (1, "Crossfade with its neighbors"));
+    const auto& scene = f.view->state().scene;
+    CHECK (scene.clip (1)->end() > 4 * notation::ticksPerBeat);
+    CHECK (scene.clip (1)->audio->fadeOut > 0);
+
+    // They lie in one line at full height, and both edges in what they have in common can be held.
+    const auto& layout = f.view->song().timeline().layout;
+    const auto* row = layout.rowOf (1);
+    const auto& blocks = layout.blocks (layout.indexOf (*row));
+    REQUIRE (blocks.size() == 2);
+    CHECK (blocks[0].slots == 1.0f);
+    CHECK (blocks[1].fadesFrom == blocks[0].clip);
+    const TimeAxis axis { 24.0, 0.0 };
+    const auto over = [&] (double x) { return layout.hitTest ({ (int) x, row->y + row->height / 2 }, axis); };
+    CHECK (over (axis.toX (blocks[0].end) - 2).block->clip == blocks[0].clip);
+    CHECK (over (axis.toX (blocks[0].end) - 2).zone == ArrangementLayout::Zone::end);
+    CHECK (over (axis.toX (blocks[1].start) + 2).block->clip == blocks[1].clip);
+    CHECK (over (axis.toX (blocks[1].start) + 2).zone == ArrangementLayout::Zone::start);
 }
 
 TEST_CASE ("a song is matched, leads and is chopped with one click each", "[ui][audio]")

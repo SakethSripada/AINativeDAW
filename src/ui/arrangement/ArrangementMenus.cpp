@@ -1,5 +1,6 @@
 #include "ArrangementView.h"
 #include "Blade.h"
+#include "model/Clips.h"
 #include "ui/support/BusyCursor.h"
 #include "ui/support/PointerMenu.h"
 #include "ui/support/Prompt.h"
@@ -86,6 +87,10 @@ juce::PopupMenu ArrangementView::clipMenu (int clip, Ticks at)
         const auto toggle = [this, clip] (const char* property, bool isOn) { return [=, this] { workspace.setProperty ({ Kind::clip, clip }, property, isOn ? "off" : "on"); }; };
         add (item->audio->reversed ? "Play forward" : "Play backward", {}, Icon::none, toggle ("reverse", item->audio->reversed));
         add (item->audio->loops ? "Play the sound once" : "Repeat the sound to fill the clip", {}, Icon::waveform, toggle ("loop", item->audio->loops));
+        const auto touches = [&] (const ClipItem& c) { return c.audio && c.number != clip && c.owner == item->owner && c.start <= item->end() + clips::touching && c.end() >= item->start - clips::touching; };
+        const auto& all = workspace.scene.clipList();
+        if (std::any_of (all.begin(), all.end(), touches))
+            add ("Crossfade with its neighbors", {}, Icon::none, [this, clip] { workspace.run ("Crossfade", "clip.crossfade([" + toJuce (Ref { Kind::clip, clip }.toString()) + "], len=1/2)"); });
         add ("Rename clip", {}, Icon::pencil, [this, clip, name = item->audio->name]
         {
             askForText (*this, "Rename clip", name, [this, clip] (juce::String text) { workspace.setProperty ({ Kind::clip, clip }, "name", text); });

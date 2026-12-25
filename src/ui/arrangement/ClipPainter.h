@@ -40,6 +40,9 @@ public:
 
     void paint (juce::Graphics&, const Scene&, const ArrangementLayout::Block&, juce::Rectangle<float>, const TimeAxis&, juce::Rectangle<int> visible, Style);
 
+    /** The end of a clip over the start of the next, which was painted over it. */
+    void paintFadedInto (juce::Graphics&, const Scene&, const ArrangementLayout::Block&, juce::Rectangle<float>, const ArrangementLayout::Block& next, const TimeAxis&, juce::Rectangle<int> visible, Style);
+
 private:
     /** The chain of linked clips, which would take longer to draw than the rest of a clip. By pixels of the screen for one of ours. */
     std::map<std::pair<float, juce::uint32>, juce::Image> chains;

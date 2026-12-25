@@ -148,7 +148,7 @@ void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, cons
         waveBottoms[(std::size_t) i] = half - juce::jmax (-half, (float) peak.low * scale) + thinnest;
     }
 
-    auto picture = ImageCache::blank (g, width, height, true);
+    auto picture = ImageCache::blank (g, width, height, body.isOpaque());
 
     {
         // How much of each pixel the wave covers, in steps that nobody can tell apart.
@@ -348,5 +348,29 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
     paintTakes (g, block, area, band, axis);
     if (style.isSelected)      drawSolidRing (g, area, size::radiusItem);
     else if (style.isLinked)   drawSelectRing (g, area, size::radiusItem);
+}
+
+void ClipPainter::paintFadedInto (juce::Graphics& g, const Scene& scene, const ArrangementLayout::Block& block, juce::Rectangle<float> area, const ArrangementLayout::Block& next,
+                                  const TimeAxis& axis, juce::Rectangle<int> visible, Style style)
+{
+    const auto* track = scene.track (block.colorOf);
+    const auto* clip = scene.clip (block.clip);
+    if (track == nullptr || clip == nullptr || ! clip->audio || area.getWidth() < 6.0f) return;
+    const auto common = area.withLeft ((float) axis.toX (next.start));
+    const juce::Graphics::ScopedSaveState state (g);
+    if (! g.reduceClipRegion (common.getSmallestIntegerContainer())) return;
+
+    if (area.getHeight() >= (float) clipHeightForBody)
+    {
+        const auto& colors = TrackColors::of (track->color);
+        const auto mark = style.isSelected ? colors.markSelected : colors.mark;
+        const auto content = area.withTrimmedTop ((float) clipBandHeight + 3.0f).withTrimmedBottom (3.0f);
+        if (const auto entry = waveforms.get (clip->audio->file); entry.waveform != nullptr)
+            paintWaveform (g, *clip->audio, *entry.waveform, block, content, axis, visible, juce::Colours::transparentBlack, mark);
+        g.setColour (mark);
+        if (area.getHeight() >= 32.0f) paintFades (g, *clip->audio, block, area, content, axis, false);
+    }
+
+    if (style.isSelected) drawSolidRing (g, area, size::radiusItem);
 }
 }

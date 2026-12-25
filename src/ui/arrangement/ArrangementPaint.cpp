@@ -118,7 +118,8 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
     for (auto& block : layout.blocks (layout.indexOf (row)))
     {
         if (std::min (block.start, block.takesIn.start) >= to) continue;
-        const bool isOverlapping = block.slots <= 1.0f && block.start < lastEnd;
+        const auto* faded = ArrangementLayout::fadedInto (layout.blocks (layout.indexOf (row)), block);
+        const bool isOverlapping = block.slots <= 1.0f && block.start < lastEnd && faded == nullptr;
         lastEnd = std::max (lastEnd, block.end);
         if (std::max (block.end, block.takesIn.end) <= from || motion.find (block) != nullptr || isCarriedAway (block)) continue;
 
@@ -135,6 +136,8 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
         }
 
         painter.paint (g, workspace.scene, block, area, state.axis, visible, styleOf (block));
+        if (faded != nullptr && motion.find (*faded) == nullptr && ! isCarriedAway (*faded))
+            painter.paintFadedInto (g, workspace.scene, *faded, areaOf (row, *faded), block, state.axis, visible, styleOf (*faded));
     }
 
     if (! workspace.scene.isHeard (row.track))

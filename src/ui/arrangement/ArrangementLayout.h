@@ -98,6 +98,7 @@ public:
         daw::takes::Choice take;
         daw::takes::Window takesIn;
         int edition = 0;                                // of what is drawn in it
+        int fadesFrom = 0;                              // the clip before it that is crossfaded into it, and lies in the same share
 
         auto operator<=> (const Block&) const = default;
     };
@@ -154,6 +155,8 @@ public:
     static std::pair<int, int> heightsOf (const Row&, const Block&);
 
     /** Where a clip's fades are dragged from. They follow the ends of the fades. */
+    /** The clip that is crossfaded into this one. */
+    static const Block* fadedInto (const std::vector<Block>&, const Block&);
     static std::pair<double, double> fadeHandles (const Block&, const TimeAxis&);
 
     /** Where a clip says which of its takes plays, from left to right with an arrow at both ends.
@@ -182,6 +185,7 @@ private:
     void fold (const Scene&, const ArrangementState&);
     void placeSummaries();
     static int layer (std::vector<Block*>&);
+    static bool areCrossfaded (const Block&, const Block& next);
     void addRow (const Scene&, const ArrangementState&, int channel, int height, bool isGroup);
 };
 }

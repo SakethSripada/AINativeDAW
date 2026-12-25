@@ -156,6 +156,17 @@ TEST_CASE_METHOD (test::SessionFixture, "audio that overlaps is crossfaded at eq
     REQUIRE (session.undo());
     CHECK (valueOf ("c1.fadeOut") == "1000ms");
 
+    // Nothing is cut from a clip that is crossfaded already, and no fade is left behind where the two are taken apart.
+    run ("clip.trim(c1, end=5.3, over=cut)");
+    CHECK (valueOf ("c1.fadeOut") == valueOf ("c2.fadeIn"));
+    CHECK (valueOf ("c1.fadeOut") != "0ms");
+    CHECK (valueOf ("c2.start") == "4.3");
+    run ("clip.move(c2, to=9, over=cut)");
+    CHECK (valueOf ("c1.fadeOut") == "0ms");
+    CHECK (valueOf ("c2.fadeIn") == "0ms");
+    REQUIRE (session.undo());
+    REQUIRE (session.undo());
+
     // Clips that touch are made to overlap.
     run ("clip.delete(c2); clip.split(c1, at=3); clip.crossfade(c1, len=1)");
     CHECK (valueOf ("c1.fadeOut") == "500ms");
