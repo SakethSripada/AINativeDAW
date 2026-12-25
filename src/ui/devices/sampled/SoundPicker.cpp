@@ -1,4 +1,5 @@
 #include "SoundPicker.h"
+#include "base/AudioFileTypes.h"
 #include "commands/SoundCommands.h"
 #include "model/MusicalKey.h"
 #include "sampled/InstrumentDevice.h"
@@ -9,7 +10,7 @@ using sampled::InstrumentDevice;
 
 namespace
 {
-constexpr auto importable = "*.sf2;*.sf3;*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3";
+const auto importable = juce::String ("*.sf2;*.sf3;") + audiofiles::patterns;
 
 bool isSfz (const juce::String& path)                   { return juce::File (path).hasFileExtension ("sfz"); }
 
@@ -166,7 +167,7 @@ bool SoundPicker::isInterestedInFileDrag (const juce::StringArray& files)
 {
     if (files.size() == 1 && isSfz (files[0])) return true;
     const bool isFont = files.size() == 1 && juce::File (files[0]).hasFileExtension ("sf2;sf3");
-    return isFont || (! files.isEmpty() && std::all_of (files.begin(), files.end(), [] (auto& f) { return juce::File (f).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3"); }));
+    return isFont || (! files.isEmpty() && std::all_of (files.begin(), files.end(), [] (auto& f) { return audiofiles::canOpen (f); }));
 }
 
 //==============================================================================

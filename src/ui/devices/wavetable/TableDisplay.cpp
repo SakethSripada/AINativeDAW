@@ -1,4 +1,5 @@
 #include "TableDisplay.h"
+#include "base/AudioFileTypes.h"
 #include "commands/SynthCommands.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "dsp/synth/FactoryTables.h"
@@ -95,7 +96,7 @@ void TableDisplay::showMenu()
 
 bool TableDisplay::isInterestedInFileDrag (const juce::StringArray& files)
 {
-    return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3");
+    return files.size() == 1 && audiofiles::canOpen (files[0]);
 }
 
 void TableDisplay::filesDropped (const juce::StringArray& files, int, int)

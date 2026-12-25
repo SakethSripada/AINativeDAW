@@ -43,9 +43,13 @@ Plan plan (const Workspace&, const LibraryItems&, const Place&);
 /** The plan where a view shows it: on the row, in the gap below it, or as the clip that lands. */
 Drop toDrop (const Plan&, juce::Rectangle<int> row, juce::Rectangle<int> gap, juce::Rectangle<int> clip = {});
 
-/** Files as items, as far as they are audio or MIDI files. */
+/** Files as items, as far as they have to do with sound. Those that can't be used say why. */
 LibraryItems itemsFrom (const juce::StringArray& paths);
 bool canPlace (const juce::String& path);
+bool isRecognized (const juce::String& path);           // also sound in a form that isn't read here
+
+/** What to tell people about the items that can't be used. Empty if all can. */
+juce::String problemWith (const LibraryItems&);
 
 /** How long the clip of an audio file will be. While its beats aren't found yet, what its name and length tell. */
 Ticks clipLength (const Workspace&, const LibraryItem&, Ticks at);

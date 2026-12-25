@@ -1,4 +1,5 @@
 #include "Placing.h"
+#include "base/AudioFileTypes.h"
 #include "commands/AudioCommands.h"
 #include "commands/WarpCommands.h"
 #include "model/MidiFiles.h"
@@ -222,9 +223,11 @@ int drumsFor (const Workspace& w)
     return all.size() == 1 ? all.front() : 0;
 }
 
-Plan plan (const Workspace& w, const LibraryItems& items, const Place& place)
+Plan plan (const Workspace& w, const LibraryItems& all, const Place& place)
 {
-    if (items.empty()) return {};
+    LibraryItems items;
+    std::ranges::copy_if (all, std::back_inserter (items), [] (auto& item) { return item.problem.isEmpty(); });
+    if (items.empty()) return { problemWith (all), {}, {} };
     auto first = Planner { w, items.front(), place }.answer();
     if (! first.isPossible() || items.size() == 1) return first;
 
@@ -251,10 +254,17 @@ Drop toDrop (const Plan& p, juce::Rectangle<int> row, juce::Rectangle<int> gap, 
     return { p.isPossible() ? isLine ? gap : isClip ? clip : row : juce::Rectangle<int>(), p.words, p.label, p.script, isLine };
 }
 
-bool canPlace (const juce::String& path)
+bool canPlace (const juce::String& path)        { return audiofiles::canOpen (path) || midifiles::isMidiFile (path); }
+bool isRecognized (const juce::String& path)    { return canPlace (path) || audiofiles::isOtherAudio (path); }
+
+juce::String problemWith (const LibraryItems& items)
 {
-    const juce::File file (path);
-    return file.hasFileExtension ("wav;wave;aif;aiff;flac;ogg;mp3") || midifiles::isMidiFile (file);
+    const auto isBad = [] (auto& item) { return item.problem.isNotEmpty(); };
+    const auto first = std::ranges::find_if (items, isBad);
+    const auto count = (int) std::ranges::count_if (items, isBad);
+    if (count == 0) return {};
+    if (count == 1) return first->problem;
+    return juce::String (count) + " files can't be used. " + first->problem;
 }
 
 LibraryItems itemsFrom (const juce::StringArray& paths)
@@ -264,12 +274,21 @@ LibraryItems itemsFrom (const juce::StringArray& paths)
     formats.registerBasicFormats();
 
     for (auto& path : paths)
-        if (canPlace (path))
+        if (isRecognized (path))
         {
             auto item = LibraryItem::of (juce::File (path));
-            if (item.kind == LibraryItem::Kind::audio)
-                if (const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (item.file)); reader != nullptr && reader->sampleRate > 0)
-                    item.seconds = (double) reader->lengthInSamples / reader->sampleRate;
+            const auto name = item.file.getFileName();
+
+            if (! canPlace (path)) item.problem = name + " can't be opened. " + audiofiles::names + " files can.";
+            else if (item.kind == LibraryItem::Kind::audio)
+            {
+                const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (item.file));
+                if (reader == nullptr || reader->sampleRate <= 0)   item.problem = name + " is damaged, or isn't really an audio file";
+                else if (reader->lengthInSamples <= 0)              item.problem = name + " has no sound in it";
+                else if (reader->numChannels > 2)                   item.problem = name + " has more than two channels";
+                else item.seconds = (double) reader->lengthInSamples / reader->sampleRate;
+            }
+
             items.push_back (std::move (item));
         }
 

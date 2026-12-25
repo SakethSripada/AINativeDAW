@@ -1,5 +1,7 @@
 #include "LibraryFixture.h"
 #include "PendingMessages.h"
+#include "audio/Mp3Format.h"
+#include "base/AudioFileTypes.h"
 #include "library/PresetFacts.h"
 #include "sampled/Packs.h"
 #include "ui/support/Actions.h"
@@ -234,6 +236,115 @@ TEST_CASE ("files from outside can be dropped, and folders join the library", "[
     f.view->filesDropped ({ other.getFullPathName() }, 40, 400);
     REQUIRE (f.sounds.folders().size() == 2);
     CHECK_FALSE (f.sounds.folders().back().mayAgentsUse);        // not until the user says so
+}
+
+TEST_CASE ("files of every kind that is offered land on the timeline", "[ui][library]")
+{
+    LibraryFixture f;
+    f.run ("song.tempo = 120");
+    auto& lanes = f.in<ArrangementCanvas>();
+    juce::AudioBuffer<float> sound (2, 88200);
+    for (int c = 0; c < 2; ++c) for (int i = 0; i < sound.getNumSamples(); ++i) sound.setSample (c, i, 0.5f * std::sin ((float) i * 0.03f));
+
+    const auto write = [&] (juce::AudioFormat& format, const juce::File& file)
+    {
+        std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+        const auto writer = format.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (2).withBitsPerSample (16));
+        REQUIRE (writer != nullptr);
+        REQUIRE (writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples()));
+    };
+
+    for (auto& ending : juce::StringArray::fromTokens (audiofiles::extensions, ";", {}))
+    {
+        INFO (ending);
+        const auto file = f.root.getChildFile ("Loop 120bpm." + ending);
+        if (ending.startsWith ("aif") && ending != "aifc")          { juce::AiffAudioFormat format; write (format, file); }
+        else if (ending == "flac")                                  { juce::FlacAudioFormat format; write (format, file); }
+        else if (ending == "ogg")                                   { juce::OggVorbisAudioFormat format; write (format, file); }
+        else if (ending == "mp3")                                   { Mp3Format format; write (format, file); }
+        else if (ending == "wav" || ending == "bwf")                { juce::WavAudioFormat format; write (format, file); }
+        else
+        {
+            // macOS makes the ones that only it can read.
+            const auto source = f.root.getChildFile ("source.wav");
+            if (! source.existsAsFile()) { juce::WavAudioFormat format; write (format, source); }
+            const auto type = ending == "m4a" ? "m4af" : ending == "aac" ? "adts" : ending == "caf" ? "caff" : "AIFC";
+            juce::ChildProcess convert;
+            REQUIRE (convert.start (juce::StringArray { "/usr/bin/afconvert", "-f", type, "-d", ending == "aifc" ? "BEI16" : "aac", source.getFullPathName(), file.getFullPathName() }));
+            REQUIRE (convert.waitForProcessToFinish (20000));
+        }
+
+        const auto path = file.getFullPathName();
+        const auto at = f.view->getLocalPoint (&lanes, juce::Point<int> (4, lanes.newTrackStrip().getCentreY()));
+        const auto before = f.w().scene.clipList().size();
+        REQUIRE (f.view->isInterestedInFileDrag ({ path }));
+        f.view->fileDragMove ({ path }, at.x, at.y);
+        CHECK (f.view->guide().target());
+        f.view->filesDropped ({ path }, at.x, at.y);
+        REQUIRE (f.w().scene.clipList().size() == before + 1);
+        const auto& clip = *std::ranges::max_element (f.w().scene.clipList(), {}, &ClipItem::number);
+        CHECK (std::abs (clip.end() - clip.start - 4 * notation::ticksPerBeat) < notation::ticksPerBeat / 4);
+    }
+}
+
+TEST_CASE ("files that can't be used say why before and after they are dropped", "[ui][library]")
+{
+    LibraryFixture f;
+    auto& lanes = f.in<ArrangementCanvas>();
+    const auto at = f.view->getLocalPoint (&lanes, juce::Point<int> (4, 20));
+    const auto good = f.folder.getChildFile ("Snares/snare_tight.wav");
+    const auto make = [&] (const char* name, const void* content, std::size_t size) { const auto file = f.root.getChildFile (name); REQUIRE (file.replaceWithData (content, size)); return file.getFullPathName(); };
+    juce::MemoryBlock whole;
+    REQUIRE (good.loadFileAsData (whole));
+
+    const auto damaged = make ("damaged.wav", "not a sound at all", 18), empty = make ("empty.mp3", "", 0), other = make ("take.wma", "x", 1), called = make ("called.flac", whole.getData(), whole.getSize());
+    const auto six = f.root.getChildFile ("six.wav");
+    {
+        std::unique_ptr<juce::OutputStream> stream = six.createOutputStream();
+        const auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withChannelLayout (juce::AudioChannelSet::create5point1()).withBitsPerSample (16));
+        REQUIRE (writer != nullptr);
+        REQUIRE (writer->writeFromAudioSampleBuffer (juce::AudioBuffer<float> (6, 4410), 0, 4410));
+    }
+
+    const auto before = f.clipsOn (1);
+    for (auto& [path, words] : std::initializer_list<std::pair<juce::String, const char*>> { { damaged, "damaged.wav is damaged" }, { empty, "empty.mp3 is damaged" }, { called, "called.flac is damaged" },
+                                                                                              { other, "take.wma can't be opened. WAV, AIFF" }, { six.getFullPathName(), "six.wav has more than two channels" } })
+    {
+        INFO (path);
+        REQUIRE (f.view->isInterestedInFileDrag ({ path }));
+        f.view->fileDragMove ({ path }, at.x, at.y);
+        CHECK (f.view->guide().words().startsWith (words));
+        CHECK_FALSE (f.view->guide().target());
+        f.view->filesDropped ({ path }, at.x, at.y);
+        CHECK (f.clipsOn (1) == before);
+    }
+
+    // The others come in all the same.
+    f.view->filesDropped ({ damaged, good.getFullPathName() }, at.x, at.y);
+    CHECK (f.clipsOn (1) == before + 1);
+}
+
+TEST_CASE ("samples that came with a sound pack are listed as included, and stay", "[ui][library]")
+{
+    LibraryFixture f;
+    f.sounds.setFolders ({ { f.root.getChildFile ("Pack"), true, "Starter drums" } });
+    f.library().show (Page::samples);
+    CHECK (f.lists ("Included"));
+    CHECK (f.lists ("Starter drums"));
+    CHECK_FALSE (f.lists ("Your folders"));
+    CHECK_FALSE (f.lists ("No folders"));
+
+    f.sounds.setFolders ({ { f.root.getChildFile ("Pack"), true, "Starter drums" }, { f.root.getChildFile ("Mine") } });
+    f.sounds.waitUntilRead();
+    CHECK (f.rowOf ("Included") < f.rowOf ("Your folders"));
+    CHECK (f.rowOf ("Mine") > f.rowOf ("Your folders"));
+
+    // The tempo is beside the name, so it isn't said twice.
+    f.addSound ("Loops/House Beat 120bpm.wav");
+    f.sounds.readAgain();
+    f.sounds.waitUntilRead();
+    f.open ("Loops");
+    CHECK (f.library().contents().rows()[(std::size_t) f.rowOf ("House Beat")].detail == "1 bar  120 BPM");
 }
 
 TEST_CASE ("a project that is dropped on the window is opened, wherever it lands", "[ui][library]")

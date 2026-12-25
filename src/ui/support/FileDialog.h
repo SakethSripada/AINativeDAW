@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/AudioFileTypes.h"
 #include "ui/support/LastFolders.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -13,7 +14,7 @@ public:
     using Kind = LastFolders::Kind;
     using Chosen = std::function<void (juce::File)>;        // nothing happens if the user cancels
 
-    static constexpr const char* audioFiles = "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3";
+    static constexpr const char* audioFiles = audiofiles::patterns;
 
     FileDialog() = default;
     ~FileDialog() override;

@@ -35,7 +35,7 @@ void WindowRoot::FocusWatcher::mouseDown (const juce::MouseEvent& e)
 bool WindowRoot::isInterestedInFileDrag (const juce::StringArray& files)
 {
     if (files.size() == 1 && projectfile::isProject (files[0]) && projectReceiver()) return true;
-    return std::any_of (files.begin(), files.end(), placing::canPlace) || (folderReceiver() && std::any_of (files.begin(), files.end(), [] (auto& f) { return juce::File (f).isDirectory(); }));
+    return std::any_of (files.begin(), files.end(), placing::isRecognized) || (folderReceiver() && std::any_of (files.begin(), files.end(), [] (auto& f) { return juce::File (f).isDirectory(); }));
 }
 
 void WindowRoot::itemDropped (const SourceDetails& d)

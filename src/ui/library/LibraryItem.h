@@ -17,8 +17,9 @@ struct LibraryItem
     juce::String name;
     library::SoundEntry entry;                  // of the catalog: a sound, an effect or a plugin
 
-    // Of a file. A MIDI file has only the first.
+    // Of a file. A MIDI file has only the first two.
     juce::File file;
+    juce::String problem;                       // why it can't be used, if it is known
     library::SoundFacts facts;
     double seconds = 0;                         // 0 if it isn't known yet
     juce::Range<double> part;                   // seconds; empty for the whole file

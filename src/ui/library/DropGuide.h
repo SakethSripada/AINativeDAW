@@ -15,6 +15,9 @@ public:
     /** Puts what was dropped into the project. False if it couldn't be done. */
     std::function<bool (const Drop&)> onDrop;
 
+    /** Files that were dropped can't be used, all or some of them. */
+    std::function<void (const juce::String&)> onProblem;
+
     /** The position is within the window. */
     void move (juce::Point<int>, const LibraryItems&);
     void end();

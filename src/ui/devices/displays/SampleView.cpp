@@ -1,4 +1,5 @@
 #include "SampleView.h"
+#include "base/AudioFileTypes.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -70,7 +71,7 @@ void SampleView::paintOverChildren (juce::Graphics& g)
 
 bool SampleView::isInterestedInFileDrag (const juce::StringArray& files)
 {
-    return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3");
+    return files.size() == 1 && audiofiles::canOpen (files[0]);
 }
 
 void SampleView::filesDropped (const juce::StringArray& files, int, int)

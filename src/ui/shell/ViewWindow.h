@@ -13,6 +13,7 @@ struct ViewWindowHost
     WindowServices& main;
     std::function<void (View)> focused;                 // the view was clicked, or its window came to the front
     std::function<bool (const Drop&)> onDrop;
+    std::function<void (const juce::String&)> onProblem;
     std::function<void (const LibraryItems&)> placed;
     std::vector<juce::KeyListener*> keys;               // the last one is asked first
 };

@@ -50,7 +50,11 @@ void remember (const juce::File& file, juce::int64 changed, std::shared_ptr<cons
 /** What the name says counts for more than what is heard. */
 std::optional<dsp::Material> materialNamed (const juce::String& name)
 {
-    const auto words = juce::StringArray::fromTokens (name.toLowerCase(), " _-.()[]", {});
+    auto words = juce::StringArray::fromTokens (name.toLowerCase(), " _-.()[]", {});
+    words.removeEmptyStrings();
+    for (int i = words.size() - 2; --i >= 0;)                   // the style, whatever plays
+        if (words[i] == "drum" && (words[i + 1] == "and" || words[i + 1] == "n" || words[i + 1] == "&") && words[i + 2] == "bass") words.removeRange (i, 3);
+
     const auto has = [&] (std::initializer_list<const char*> list) { return std::ranges::any_of (list, [&] (auto* word) { return words.contains (word); }); };
     if (has ({ "vocal", "vocals", "vox", "voice", "acapella", "acappella", "acapellas", "rap", "singer" }))  return dsp::Material::voice;
     if (has ({ "drum", "drums", "break", "breakbeat", "drumloop", "percussion", "perc", "hats", "hihat" }))   return dsp::Material::drums;

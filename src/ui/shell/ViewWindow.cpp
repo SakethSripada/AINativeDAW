@@ -12,6 +12,7 @@ public:
         dock.setTooltip ("Dock\t" + shortcutText (Action::ownWindow));
         dock.onClick = [this] { views.dock (view); };
         dropGuide.onDrop = host.onDrop;
+        dropGuide.onProblem = host.onProblem;
         for (auto* k : host.keys) addKeyListener (k);
         for (auto* c : std::initializer_list<juce::Component*> { &dock, &hints, &pane }) addAndMakeVisible (c);
         pane.onCaptionChanged = [this] { repaint (row()); };

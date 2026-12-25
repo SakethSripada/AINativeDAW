@@ -145,7 +145,8 @@ TEST_CASE ("a loop dropped on the timeline comes in the song's tempo, and in its
         CHECK (f.get ("c1.len") == "4");            // two seconds at 120
 
         // Another one on its second half cuts it, in the same step.
-        const auto& state = f.view->song().viewState();
+        auto& state = f.view->song().viewState();
+        state.grid = notation::ticksPerBeat;
         f.dropOn (lanes, { state.axis.pixelAt (2 * notation::ticksPerBeat) + 1, 20 }, { loop });
         CHECK (f.clipsOn (1) == 2);
         CHECK (f.get ("c1.len") == "2");
@@ -186,6 +187,32 @@ TEST_CASE ("a loop dropped on the timeline comes in the song's tempo, and in its
         CHECK (f.get ("c1.offset") == "1s");
         CHECK (f.get ("c1.len") == "2");
     }
+}
+
+TEST_CASE ("whole bars land on a bar, unless the view is close enough to aim at a beat", "[ui][library][placing]")
+{
+    LibraryFixture f;
+    f.run ("song.tempo = 120");
+    auto& lanes = f.in<ArrangementCanvas>();
+    auto& state = f.view->song().viewState();
+    const auto loop = f.item ("keys_loop");         // one bar
+    const auto bar = f.w().scene.bar();
+
+    const auto dropAtBeat = [&] (double pixelsPerBar, int beat)
+    {
+        state.axis.ticksPerPixel = (double) bar / pixelsPerBar;
+        f.dropOn (lanes, { state.axis.pixelAt (bar + beat * notation::ticksPerBeat) + 1, 20 }, { loop });
+        return std::ranges::max_element (f.w().scene.clipList(), {}, &ClipItem::number)->start;
+    };
+
+    CHECK (dropAtBeat (60, 1) == bar);
+    REQUIRE (f.session.undo());
+    CHECK (dropAtBeat (60, 3) == 2 * bar);
+    REQUIRE (f.session.undo());
+    CHECK (dropAtBeat (240, 1) == bar + notation::ticksPerBeat);
+    REQUIRE (f.session.undo());
+    state.grid = notation::ticksPerBeat;
+    CHECK (dropAtBeat (60, 1) == bar + notation::ticksPerBeat);
 }
 
 TEST_CASE ("a file dropped on a row of Steps replaces what it plays, and below the rows it becomes one", "[ui][library][placing]")

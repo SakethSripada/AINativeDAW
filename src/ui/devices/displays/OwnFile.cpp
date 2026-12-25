@@ -1,4 +1,5 @@
 #include "OwnFile.h"
+#include "base/AudioFileTypes.h"
 #include "devices/DevicePlugin.h"
 #include "ui/support/PointerMenu.h"
 
@@ -25,6 +26,6 @@ void OwnFile::showMenu (juce::Component& owner)
 
 bool OwnFile::canRead (const juce::StringArray& files)
 {
-    return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3");
+    return files.size() == 1 && audiofiles::canOpen (files[0]);
 }
 }

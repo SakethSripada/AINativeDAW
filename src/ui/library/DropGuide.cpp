@@ -60,7 +60,8 @@ void DropGuide::move (juce::Point<int> p, const LibraryItems& items)
     const auto before = labelArea();
     found = find (p, items);
     pointer = p;
-    text = found ? found->hint : items.size() == 1 ? items.front().name : juce::String (items.size()) + " files";
+    const auto problem = found ? juce::String() : placing::problemWith (items);
+    text = found ? found->hint : problem.isNotEmpty() ? problem : items.size() == 1 ? items.front().name : juce::String (items.size()) + " files";
     if (before != labelArea() || found) repaint();
 }
 
@@ -97,7 +98,10 @@ void DropGuide::moveFiles (juce::Point<int> p, const juce::StringArray& files)  
 bool DropGuide::dropFiles (juce::Point<int> p, const juce::StringArray& files)
 {
     const auto items = itemsOf (files);
-    return ! items.empty() && drop (p, items);
+    if (items.empty()) return false;
+    const bool isDone = drop (p, items);
+    if (const auto problem = placing::problemWith (items); problem.isNotEmpty() && onProblem) onProblem (problem);
+    return isDone;
 }
 
 //==============================================================================

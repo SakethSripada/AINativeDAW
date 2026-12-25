@@ -9,6 +9,7 @@ namespace daw::ui
 namespace
 {
 constexpr int edgeHeight = 6, stripHeight = 30;
+constexpr double wideBar = 160;             // pixels from which on a beat is easy to aim at
 
 /** Under the last row, or over the bottom of the view if the rows go on below it. */
 juce::Rectangle<int> stripFor (const ArrangementLayout& layout, int scrollY, juce::Rectangle<int> view)
@@ -58,6 +59,17 @@ std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const Library
         for (auto& item : dropped) item.isSynced = true;
 
     auto plan = placing::plan (workspace, dropped, spot.place);
+
+    // Whole bars belong on a bar. Where the grid follows the zoom, closer views and Alt still place them anywhere.
+    const auto& bars = workspace.scene.bars();
+    const auto end = plan.start + plan.length;
+    const auto bar = bars.snap (spot.place.at, workspace.scene.bar());
+    const bool isWholeBars = plan.length > 0 && bars.barAt (end) > bars.barAt (plan.start) && end - bars.startOf (bars.barAt (end)) == plan.start - bars.startOf (bars.barAt (plan.start));
+    if (isWholeBars && bar != spot.place.at && state.grid == adaptiveGrid && ! juce::ModifierKeys::getCurrentModifiers().isAltDown() && state.axis.pixels (workspace.scene.bar()) < wideBar)
+    {
+        spot.place.at = bar;
+        plan = placing::plan (workspace, dropped, spot.place);
+    }
     const bool isOnRow = ! plan.script.contains ("track1");
 
     // The first is the one that lands on a track with other clips. A MIDI file brings any number, which have no names.

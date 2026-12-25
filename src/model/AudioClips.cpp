@@ -196,6 +196,8 @@ Result<FileInfo> examine (te::Engine& engine, const juce::File& file)
     const te::AudioFile audio (engine, file);
     if (! audio.isValid() || audio.getLength() <= 0) return Error { name + " is not an audio file that can be read" };
 
+    if (audio.getNumChannels() > 2) return Error { name + " has more than two channels" };
+
     FileInfo info { audio.getLength(), {} };
     const te::LoopInfo loop (engine, file);
     if (loop.isLoopable() && loop.getNumBeats() > 0) info.tempo = loop.getNumBeats() * 60.0 / info.seconds;

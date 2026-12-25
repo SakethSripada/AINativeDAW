@@ -27,8 +27,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseUp (const juce::MouseEvent&) override;
-    bool isInterestedInFileDrag (const juce::StringArray&) override     { return true; }
-    void filesDropped (const juce::StringArray& paths, int, int) override       { for (auto& p : paths) add (juce::File (p)); }
+    bool isInterestedInFileDrag (const juce::StringArray& files) override    { return std::any_of (files.begin(), files.end(), [] (auto& f) { return audiofiles::canOpen (f); }); }
+    void filesDropped (const juce::StringArray& paths, int, int) override       { for (auto& p : paths) if (audiofiles::canOpen (p)) add (juce::File (p)); }
 
     // For tests.
     Button& makeButton()                        { return make; }

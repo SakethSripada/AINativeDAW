@@ -1,4 +1,5 @@
 #include "SoundScan.h"
+#include "base/AudioFileTypes.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <unordered_map>
 
@@ -85,7 +86,6 @@ Sound describe (const juce::File& file, const juce::File& folder, int folderNumb
 SoundIndexPtr scan (std::vector<juce::File> folders, const juce::File& cacheFile, const ScanControl& control)
 {
     constexpr int progressEvery = 2000;                     // milliseconds
-    constexpr const char* patterns = "*.wav;*.wave;*.aif;*.aiff;*.flac;*.ogg;*.mp3";
     const auto isStopped = [&] { return control.shouldStop && control.shouldStop(); };
 
     SoundIndex index;
@@ -107,7 +107,7 @@ SoundIndexPtr scan (std::vector<juce::File> folders, const juce::File& cacheFile
         const auto& folder = index.folders[f];
         const auto first = index.sounds.size();
 
-        for (const auto& entry : juce::RangedDirectoryIterator (folder, true, patterns, juce::File::findFiles | juce::File::ignoreHiddenFiles, juce::File::FollowSymlinks::noCycles))
+        for (const auto& entry : juce::RangedDirectoryIterator (folder, true, audiofiles::patterns, juce::File::findFiles | juce::File::ignoreHiddenFiles, juce::File::FollowSymlinks::noCycles))
         {
             if (isStopped()) return nullptr;
 
