@@ -336,6 +336,10 @@ follow from the table, so a new device needs a line in `Catalog.cpp` and nothing
 its folder except, if it wants one, a custom view. The tests that every device must pass are
 in `tests/dsp/DeviceTests.h`.
 
+Work that takes longer than the audio thread may wait, such as making a table or the response of a room, goes to a
+`BackgroundWorker`. All of them end with JUCE, before `main` returns: on Windows a thread that still works while
+statics are destroyed can keep the program from ending.
+
 Slides, per-note pan and fine pitch have no standard MIDI form. For the built-in
 instruments they travel as controllers that MIDI leaves undefined (`NoteExpression.h`).
 

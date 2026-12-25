@@ -1,5 +1,6 @@
 #include "EngineHost.h"
 #include "devices/DevicePlugin.h"
+#include "dsp/core/BackgroundWorker.h"
 #include "engine/OutputNodes.h"
 #include "engine/StretchedClips.h"
 #include "engine/TrackTap.h"
@@ -152,8 +153,19 @@ juce::File recordingFolder (const te::Edit& edit)
     return parent.getChildFile ("Recordings");
 }
 
+namespace
+{
+/** Ends with JUCE, and so before main() does. */
+struct DspWorkers final : private juce::DeletedAtShutdown
+{
+    ~DspWorkers() override      { dsp::BackgroundWorker::endAll(); clearSingletonInstance(); }
+    JUCE_DECLARE_SINGLETON_INLINE (DspWorkers, false)
+};
+}
+
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)
 {
+    (void) DspWorkers::getInstance();
     auto engine = std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behavior>());
     dynamic_cast<Behavior&> (engine->getEngineBehaviour()).stretched = std::make_unique<StretchedClips> (engine->getPropertyStorage().getAppCacheFolder().getChildFile ("Stretched"));
     engine->getPluginManager().createBuiltInType<devices::DevicePlugin>();

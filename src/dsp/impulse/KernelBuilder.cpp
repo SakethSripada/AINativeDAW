@@ -1,23 +1,13 @@
 #include "KernelBuilder.h"
+#include "dsp/core/BackgroundWorker.h"
 #include "dsp/impulse/SpaceLibrary.h"
-#include <semaphore>
-#include <thread>
 
 namespace daw::dsp
 {
-/** A thread of its own, because the audio thread asks it and may not wait. */
+/** Shared by all, because the audio thread asks it and may not wait. */
 class KernelBuilder::Worker
 {
 public:
-    Worker() : thread ([this] { run(); }) {}
-
-    ~Worker()
-    {
-        isStopping = true;
-        wake.release();
-        thread.join();
-    }
-
     void add (std::shared_ptr<State> s)
     {
         const std::scoped_lock hold (mutex);
@@ -30,27 +20,23 @@ public:
         std::erase (states, s);
     }
 
-    void ask()                          { if (! isAsked.exchange (true)) wake.release(); }
+    void ask()                          { if (! isAsked.exchange (true)) worker.wake(); }
 
 private:
     std::mutex mutex;
     std::vector<std::shared_ptr<State>> states;
-    std::counting_semaphore<> wake { 0 };
-    std::atomic<bool> isAsked { false }, isStopping { false };
-    std::thread thread;                 // last, as it uses the others
+    std::atomic<bool> isAsked { false };
+    BackgroundWorker worker { [this] { buildAll(); } };         // last, as it uses the others
 
-    void run()
+    void buildAll()
     {
-        for (wake.acquire(); ! isStopping; wake.acquire())
+        isAsked = false;
+        std::vector<std::shared_ptr<State>> list;
         {
-            isAsked = false;
-            std::vector<std::shared_ptr<State>> list;
-            {
-                const std::scoped_lock hold (mutex);
-                list = states;
-            }
-            for (auto& s : list) if (! isStopping && s->build() && s->isOutdated()) ask();       // each has its turn, however often one changes
+            const std::scoped_lock hold (mutex);
+            list = states;
         }
+        for (auto& s : list) if (! worker.isEnding() && s->build() && s->isOutdated()) ask();        // each has its turn, however often one changes
     }
 };
 
