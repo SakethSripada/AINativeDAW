@@ -1,24 +1,28 @@
-# SpritzDAW
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+  <img src="docs/images/logo-light.svg" alt="Spritz" height="56">
+</picture>
 
-A desktop digital audio workstation for making beats, songs, remixes and mashups. It has a
-timeline, a step sequencer, a piano roll and a mixer, its own synths, samplers and effects,
-and plays VST3, Audio Unit and CLAP plugins.
+A desktop studio for making beats, songs, remixes and mashups.
 
-Everything it can do is also a command, so scripts and [AI agents](docs/agents.md) can work
-on the open song. What they change is in the same history as your own edits.
+[![The mixer under the demo song](docs/images/window.png)](https://sakethsripada.github.io/SpritzDAW/)
+
+**[Hear the instruments, tap in a beat and take the demo song apart](https://sakethsripada.github.io/SpritzDAW/)**
+
+- **Write**: a timeline, a step sequencer and a piano roll with scales, swing and grooves
+- **Play**: wavetable and FM synths, an 808, drum kits, a sampler and a slicer, and an electric piano, organ, mallets and
+  strings that are modeled instead of recorded
+- **Record**: audio and MIDI in takes, with warping, pitch correction and slicing afterwards
+- **Mix**: groups, sends, sidechains and automation, with equalizers, compressors, delays and reverbs that show what they do
+- **Plugins**: VST3, CLAP, Audio Units and LV2
+- **Export**: WAV, AIFF or FLAC, as a mix or a file per track, at the loudness you ask for
+
+Everything it can do is also a command, so scripts and [AI agents](docs/agents.md) can work on the open song. What they
+change is in the same history as your own edits.
 
 **Status:** early development. You can make a beat in the application or through commands,
 record into it, mix it with the built-in devices or your own plugins, save it and export it.
 There are no releases, so it has to be built from source.
-
-It is built on [JUCE](https://github.com/juce-framework/JUCE) and
-[Tracktion Engine](https://github.com/Tracktion/tracktion_engine).
-
-See [docs/architecture.md](docs/architecture.md) for how it fits together,
-[docs/devices.md](docs/devices.md) for the instruments and effects,
-[docs/plugins.md](docs/plugins.md) for plugins of others, and
-[docs/roadmap.md](docs/roadmap.md) for what is planned. Recorded instruments need
-[sound packs](docs/sounds.md), which are not in this repository.
 
 ## Building
 
@@ -53,3 +57,17 @@ sudo apt install build-essential cmake ninja-build libasound2-dev libjack-jackd2
   libfreetype-dev libfontconfig1-dev libgl1-mesa-dev libx11-dev libxcomposite-dev \
   libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev
 ```
+
+## Documentation
+
+- [Instruments and effects](docs/devices.md)
+- [Plugins](docs/plugins.md)
+- [Recorded instruments](docs/sounds.md), which need sound packs that aren't in this repository
+- [Working with AI agents](docs/agents.md)
+- [Architecture](docs/architecture.md)
+- [Roadmap](docs/roadmap.md)
+- [Contributing](CONTRIBUTING.md)
+
+Built on [JUCE](https://github.com/juce-framework/JUCE) and [Tracktion Engine](https://github.com/Tracktion/tracktion_engine).
+
+Playing out? [Spritz DJ](https://github.com/SakethSripada/SpritzDJ) is the DJ software from the same workshop.
