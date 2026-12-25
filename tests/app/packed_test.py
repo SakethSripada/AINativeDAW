@@ -2,7 +2,7 @@
 
     packed_test.py <SpritzDAW> <daw-mcp> [folder for screenshots]
 
-The home folder is empty and DAW_SOUNDS isn't set. Skipped if the application was built without sounds.
+The home folder is empty and DAW_SOUNDS isn't set. Skipped if the application was built without recorded sounds.
 """
 
 import os
@@ -14,8 +14,8 @@ import tempfile
 
 from desk import APPLICATION, SKIPPED, Desk
 
-if not (pathlib.Path(APPLICATION).parent / "Sounds").is_dir():
-    print("skipped: the application was built without sounds")
+if not (pathlib.Path(APPLICATION).parent / "Sounds" / "core-piano").is_dir():
+    print("skipped: the application was built without recorded sounds")
     sys.exit(SKIPPED)
 
 os.environ.pop("DAW_SOUNDS", None)
