@@ -1,3 +1,4 @@
+#include "PendingMessages.h"
 #include "recording/Studio.h"
 
 using namespace daw;
@@ -178,4 +179,26 @@ TEST_CASE ("audio doesn't click where the song starts, jumps or goes around its 
     after ("unmute", [&] { song.run ("Tone.mute = false"); });
     after ("another level", [&] { song.run ("c1.gain = -12dB"); });
     after ("a plugin comes", [&] { song.edit ("device.add(Tone, 'eq')"); });
+}
+
+TEST_CASE ("a setting that needs a device prepared again is changed without a click", "[engine][playing]")
+{
+    for (const auto& [effect, setting] : { std::pair ("limiter", "lookahead = 5"), std::pair ("eq", "phase = 'Linear phase'"), std::pair ("tune", "range = 'High Voice'"), std::pair ("modulation", "throughZero = on") })
+    {
+        INFO (effect << " " << setting);
+        Listening song (sine);
+        song.edit ("e = device.add(Keys, '" + std::string (effect) + "')");
+        song.hear (0.4);
+        const auto before = song.heard.size();
+        song.edit ("d2." + std::string (setting));
+
+        for (int i = 0; i < 20; ++i)
+        {
+            song.hear (0.02);
+            test::handleMessagesFor (6);
+            song.settle();
+        }
+
+        CHECK (song.bend (before - 10, song.heard.size()) < 0.05f * song.peak());
+    }
 }

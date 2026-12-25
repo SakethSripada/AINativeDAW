@@ -288,13 +288,25 @@ void DevicePlugin::prepareDevice()
     latencySamples = device->latencySamples();
     beforeDevice.setSize (2, device->isInstrument() || changesNotes() ? 0 : maxBlockSize, false, false, true);
     newFor = 0;
+    leftFor = 0;
+    leaving = Leaving::no;
 }
 
 namespace { constexpr double blendSeconds = 0.01; }
 
 bool DevicePlugin::isStillNew() const
 {
-    return beforeDevice.getNumSamples() > 0 && ! edit.isRendering() && newFor < latencySamples + juce::roundToInt (blendSeconds * sampleRate);
+    return beforeDevice.getNumSamples() > 0 && ! edit.isRendering() && newFor < latencySamples + 2 * juce::roundToInt (blendSeconds * sampleRate);
+}
+
+/** What begins at once would be heard again later as a click, from delays inside the device. */
+void DevicePlugin::easeInput (juce::AudioBuffer<float>& buffer, int start, int num) const
+{
+    const auto length = (float) (blendSeconds * sampleRate);
+
+    for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < num && (float) (newFor + i) < length; ++i)
+            buffer.getWritePointer (c, start)[i] *= (float) (newFor + i) / length;
 }
 
 void DevicePlugin::blendIn (juce::AudioBuffer<float>& buffer, int start, int num)
@@ -308,7 +320,7 @@ void DevicePlugin::blendIn (juce::AudioBuffer<float>& buffer, int start, int num
 
         for (int i = 0; i < num; ++i)
         {
-            const auto part = juce::jlimit (0.0f, 1.0f, (float) (newFor + i - latencySamples) / length);
+            const auto part = juce::jlimit (0.0f, 1.0f, ((float) (newFor + i - latencySamples) - length) / length);
             samples[i] = before[i] + part * (samples[i] - before[i]);
         }
     }
@@ -316,10 +328,52 @@ void DevicePlugin::blendIn (juce::AudioBuffer<float>& buffer, int start, int num
     newFor += num;
 }
 
+void DevicePlugin::blendOut (juce::AudioBuffer<float>& buffer, int start, int num)
+{
+    const auto length = (float) (blendSeconds * sampleRate);
+    const bool hasInput = beforeDevice.getNumSamples() >= num;
+
+    for (int c = 0; c < 2; ++c)
+    {
+        auto* samples = buffer.getWritePointer (c, start);
+        const auto* before = hasInput ? beforeDevice.getReadPointer (c) : nullptr;
+
+        for (int i = 0; i < num; ++i)
+        {
+            const auto part = juce::jlimit (0.0f, 1.0f, (float) (leftFor + i) / length), input = before != nullptr ? before[i] : 0.0f;
+            samples[i] += part * (input - samples[i]);
+        }
+    }
+
+    leftFor += num;
+    if ((float) leftFor >= length) leaving = Leaving::done;
+}
+
+/** Whether the audio thread has been here just now. */
+bool DevicePlugin::isPlaying() const
+{
+    constexpr juce::uint32 recently = 100;
+    const auto last = lastHeard.load();
+    return last != 0 && juce::Time::getMillisecondCounter() - last < recently;
+}
+
 void DevicePlugin::fixedValueChanged()
 {
     if (baseClassNeedsInitialising()) return;           // it will be prepared before it plays
+    if (changesNotes() || edit.isRendering() || ! isPlaying()) return prepareAgain();
+    if (leaving == Leaving::no) leaving = Leaving::blending;
+    startTimer (5);
+}
 
+void DevicePlugin::timerCallback()
+{
+    if (leaving == Leaving::blending && isPlaying()) return;
+    prepareAgain();
+}
+
+void DevicePlugin::prepareAgain()
+{
+    stopTimer();
     const int before = latencySamples;
     prepareDevice();
 
@@ -471,10 +525,14 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
 
     if (const int texts = dataLoader != nullptr ? dataLoader->numLoaded() : 0; std::exchange (heardTexts, texts) != texts) rest.wake();
 
-    const bool isNew = isStillNew() && context.bufferNumSamples <= beforeDevice.getNumSamples();
-    if (isNew) for (int c = 0; c < 2; ++c) beforeDevice.copyFrom (c, 0, *context.destBuffer, c, context.bufferStartSample, context.bufferNumSamples);
+    lastHeard = juce::Time::getMillisecondCounter();
+    const bool isLeaving = leaving != Leaving::no, isNew = isStillNew() && context.bufferNumSamples <= beforeDevice.getNumSamples();
+    if (isNew || (isLeaving && context.bufferNumSamples <= beforeDevice.getNumSamples()))
+        for (int c = 0; c < 2; ++c) beforeDevice.copyFrom (c, 0, *context.destBuffer, c, context.bufferStartSample, context.bufferNumSamples);
+    if (isNew) easeInput (*context.destBuffer, context.bufferStartSample, context.bufferNumSamples);
     processInChunks (context, transport, events, [this] (dsp::Block& block, int) { rest.process (*device, block); });
     if (isNew) blendIn (*context.destBuffer, context.bufferStartSample, context.bufferNumSamples);
+    if (isLeaving) blendOut (*context.destBuffer, context.bufferStartSample, context.bufferNumSamples);
 
     for (int channel = 2; channel < context.destBuffer->getNumChannels(); ++channel)
         context.destBuffer->clear (channel, context.bufferStartSample, context.bufferNumSamples);

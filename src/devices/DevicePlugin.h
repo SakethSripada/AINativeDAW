@@ -55,7 +55,7 @@ void waitForSamples (te::Edit&);
 /** Hosts any dsp::Processor in Tracktion. Which one is a property of its state, so there
     is one plugin type for all of them. A type this version doesn't know passes audio
     through and keeps its settings. */
-class DevicePlugin final : public te::Plugin
+class DevicePlugin final : public te::Plugin, private juce::Timer
 {
 public:
     static const char* xmlTypeName;
@@ -157,11 +157,23 @@ private:
     std::atomic<int> latencySamples { 0 };
     std::atomic<bool> resetRequested { false };
 
-    /** An effect that was just added says nothing until its latency has gone by. Until then the sound passes, and is then blended over. */
+    /** An effect that was just added says nothing until its latency has gone by. Until then the sound passes, and is then blended over.
+        So it is each time that it has been prepared again. */
     int newFor = 0;                                     // samples since it was prepared; held by deviceLock
     juce::AudioBuffer<float> beforeDevice;
     bool isStillNew() const;
+    void easeInput (juce::AudioBuffer<float>&, int start, int num) const;
     void blendIn (juce::AudioBuffer<float>&, int start, int num);
+
+    /** Before it is prepared again while it plays, its sound is blended back to what comes in: for an instrument, silence. */
+    enum class Leaving { no, blending, done };
+    std::atomic<Leaving> leaving { Leaving::no };
+    int leftFor = 0;                                    // audio thread: samples since it began to
+    std::atomic<juce::uint32> lastHeard { 0 };          // when a block was last processed, in milliseconds
+    void blendOut (juce::AudioBuffer<float>&, int start, int num);
+    bool isPlaying() const;
+    void prepareAgain();
+    void timerCallback() override;
 
     std::atomic<bool> isSidechainRouted { false };      // otherwise a device listens to its own input
     std::unique_ptr<SampleLoader> loader;               // after the device, which it writes to

@@ -75,7 +75,8 @@ What is left before the program is announced, in this order.
 - [x] Tracks keep sounding without a gap while devices with latency are added or taken away
 - [x] No silence when a block takes too long
 - [x] New songs have a limiter on the master, and a song that distorts at the output says so
-- [ ] Starting, stopping, jumping, looping and freezing checked for clicks
+- [x] Starting, stopping, jumping and looping without clicks, and changing settings that need a device prepared again
+- [ ] Changes of tempo, and freezing, checked for clicks
 
 **Every interaction**
 - [x] Menus in the system's menu bar on a Mac
