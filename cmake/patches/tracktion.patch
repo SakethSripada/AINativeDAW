@@ -837,7 +837,7 @@ index 8bfb1d8..c25180b 100644
      bool isPrepared = false;
      bool isInitialised = false;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e379bf5..79f05df 100644
+index e379bf5..804994f 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 @@ -96,7 +96,7 @@ namespace
@@ -925,7 +925,87 @@ index e379bf5..79f05df 100644
                  timeSigs.push_back ({ 0_bp, li.getNumerator(), li.getDenominator(), false });
                  syncTempo = WaveNodeRealTime::SyncTempo::yes;
              }
-@@ -1297,6 +1335,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
+@@ -1082,6 +1120,71 @@ std::vector<std::unique_ptr<SlotControlNode>> createNodeForLauncherClips (const
+ }
+ 
+ 
++//==============================================================================
++/** DAW: keeps the clips of a track from clicking where the song jumps, goes around its loop, starts in the middle of
++    a clip, or gets another graph */
++class JumpSmoothingNode final : public tracktion::graph::Node,
++                                public TracktionEngineNode
++{
++public:
++    JumpSmoothingNode (std::unique_ptr<Node> inputNode, EditItemID track, ProcessState& state)
++        : TracktionEngineNode (state), input (std::move (inputNode)), nodeID (hash (size_t (0x1a3c71e9), track))
++    {
++        setOptimisations ({ tracktion::graph::ClearBuffers::no, tracktion::graph::AllocateAudioBuffer::yes });
++    }
++
++    tracktion::graph::NodeProperties getNodeProperties() override
++    {
++        auto props = input->getNodeProperties();
++        props.nodeID = nodeID;
++        return props;
++    }
++
++    std::vector<Node*> getDirectInputNodes() override       { return { input.get() }; }
++    bool isReadyToProcess() override                        { return input->hasProcessed(); }
++
++    void prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info) override
++    {
++        const auto numChannels = (size_t) getNodeProperties().numberOfChannels;
++
++        if (auto old = findNodeWithIDIfNonZero<JumpSmoothingNode> (info.nodeGraphToReplace, nodeID))
++            if (old->channels != nullptr && old->channels->size() == numChannels)
++                channels = old->channels;
++
++        if (channels == nullptr)
++            channels = std::make_shared<std::vector<tracktion::graph::JumpSmoother>> (numChannels);
++
++        decay = tracktion::graph::JumpSmoother::getDecay (info.sampleRate);
++    }
++
++    void process (ProcessContext& pc) override
++    {
++        const auto source = input->getProcessedOutput();
++        pc.buffers.midi.copyFrom (source.midi);
++        choc::buffer::copy (pc.buffers.audio, source.audio);
++
++        const bool mayJump = ! std::exchange (hasStarted, true) || ! getPlayHeadState().isContiguousWithPreviousBlock();
++
++        for (choc::buffer::ChannelCount c = 0; c < pc.buffers.audio.getNumChannels(); ++c)
++            (*channels)[c].process (pc.buffers.audio.getIterator (c).sample, (int) pc.buffers.audio.getNumFrames(), mayJump, decay);
++    }
++
++private:
++    std::unique_ptr<Node> input;
++    const size_t nodeID;
++    std::shared_ptr<std::vector<tracktion::graph::JumpSmoother>> channels;
++    float decay = 0;
++    bool hasStarted = false;
++};
++
++static std::unique_ptr<Node> smoothJumps (std::unique_ptr<Node> node, EditItemID track, const CreateNodeParams& params)
++{
++    if (node == nullptr || params.forRendering)
++        return node;
++
++    return makeNode<JumpSmoothingNode> (std::move (node), track, params.processState);
++}
++
+ //==============================================================================
+ std::unique_ptr<tracktion::graph::Node> createNodeForFrozenAudioTrack (AudioTrack& track, tracktion::graph::PlayHeadState& playHeadState, const CreateNodeParams& params)
+ {
+@@ -1096,6 +1199,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForFrozenAudioTrack (AudioTrac
+                                                      params.processState,
+                                                      track.itemID,
+                                                      params.forRendering);
++    node = smoothJumps (std::move (node), track.itemID, params);
+ 
+     // Plugins
+     if (params.includePlugins)
+@@ -1297,6 +1401,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
      return sumNode;
  }
  
@@ -946,7 +1026,7 @@ index e379bf5..79f05df 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, const TrackMuteState* trackMuteState, std::unique_ptr<Node> node,
                                                               const CreateNodeParams& params)
  {
-@@ -1334,7 +1386,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+@@ -1334,7 +1452,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
      int maxNumChannels = -1;
      const bool usesSidechain = plugin.getSidechainSourceID().isValid();
  
@@ -958,7 +1038,7 @@ index e379bf5..79f05df 100644
          if (plugin.getOwnerTrack() != nullptr || plugin.getOwnerClip() != nullptr)
              maxNumChannels = effectivePluginChannels;
  
-@@ -1350,6 +1405,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+@@ -1350,6 +1471,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
                                                                   ChannelMap::conversion (incomingChannels, pluginInputChannels));
      }
  
@@ -967,7 +1047,7 @@ index e379bf5..79f05df 100644
      node = createSidechainInputNodeForPlugin (plugin, std::move (node));
  
      // Create the PluginNode
-@@ -1360,6 +1417,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+@@ -1360,6 +1483,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
                                                                params.forRendering, params.includeBypassedPlugins,
                                                                maxNumChannels);
  
@@ -978,7 +1058,7 @@ index e379bf5..79f05df 100644
      // If input has more channels than the plugin handles, wrap output in passthrough mode
      // so extra channels pass through unprocessed
      if (incomingChannels > effectivePluginChannels
-@@ -1458,11 +1519,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
+@@ -1458,11 +1585,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
          else if (auto sendPlugin = dynamic_cast<AuxSendPlugin*> (p))
          {
              if (sendPlugin->isEnabled())
@@ -993,7 +1073,7 @@ index e379bf5..79f05df 100644
          }
          else if (auto returnPlugin = dynamic_cast<AuxReturnPlugin*> (p))
          {
-@@ -1584,6 +1648,25 @@ std::unique_ptr<tracktion::graph::Node> createTrackCompNode (AudioTrack& at, std
+@@ -1584,6 +1714,25 @@ std::unique_ptr<tracktion::graph::Node> createTrackCompNode (AudioTrack& at, std
      return node;
  }
  
@@ -1019,7 +1099,7 @@ index e379bf5..79f05df 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at, const CreateNodeParams& params)
  {
      CRASH_TRACER
-@@ -1591,14 +1674,14 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1591,20 +1740,20 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
      auto& playHeadState = params.processState.playHeadState;
  
      if (! params.forRendering && at.isFrozen (AudioTrack::individualFreeze))
@@ -1036,7 +1116,14 @@ index e379bf5..79f05df 100644
      {
          clipsMuteState->setKeepProcessingWhileMuted();
          trackMuteState->setKeepProcessingWhileMuted();
-@@ -1627,15 +1710,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+     }
+ 
+-    std::unique_ptr<Node> node = createClipsNode (at, *clipsMuteState, params);
++    std::unique_ptr<Node> node = smoothJumps (createClipsNode (at, *clipsMuteState, params), at.itemID, params);
+     if (node)
+     {
+         // When recording, clips should be muted but the plugin should still be audible so use two muting Nodes
+@@ -1627,15 +1776,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
      if (node && ! at.getListeners().isEmpty())
          node = makeNode<LiveMidiOutputNode> (at, std::move (node));
  
@@ -1054,7 +1141,7 @@ index e379bf5..79f05df 100644
              {
                  node = makeNode<SilentNode> (2);
                  break;
-@@ -1661,6 +1742,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1661,6 +1808,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
          }
      }
  
@@ -1065,7 +1152,7 @@ index e379bf5..79f05df 100644
      if (! inputTracks.isEmpty())
      {
          auto sumNode = std::make_unique<SummingNode>();
-@@ -1691,7 +1776,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1691,7 +1842,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
              node = makeNode<SendNode> (std::move (node), getMidiInputDeviceBusID (at.itemID));
      }
  
@@ -1074,7 +1161,7 @@ index e379bf5..79f05df 100644
  }
  
  //==============================================================================
-@@ -1755,14 +1840,18 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
+@@ -1755,14 +1906,18 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
      std::unique_ptr<Node> node = std::move (sumNode);
      auto trackMuteState = std::make_unique<TrackMuteState> (submixTrack, false, false);
  
@@ -1095,7 +1182,7 @@ index e379bf5..79f05df 100644
  }
  
  //==============================================================================
-@@ -1962,7 +2051,7 @@ std::unique_ptr<tracktion::graph::Node> createMasterPluginsNode (Edit& edit,
+@@ -1962,7 +2117,7 @@ std::unique_ptr<tracktion::graph::Node> createMasterPluginsNode (Edit& edit,
      if (auto masterVolPlugin = edit.getMasterVolumePlugin())
          node = createNodeForPlugin (*masterVolPlugin, nullptr, std::move (node), params);
  
@@ -1104,7 +1191,7 @@ index e379bf5..79f05df 100644
  }
  
  std::unique_ptr<tracktion::graph::Node> createMasterFadeInOutNode (Edit& edit,
-@@ -2247,6 +2336,18 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
+@@ -2247,6 +2402,18 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
      return makeSummingNode ({ output.release(), generator.release() });
  }
  
@@ -1205,10 +1292,67 @@ index 2f55d8c..aef71fd 100644
              numSamplesDone += numSamplesThisBlock;
              numSamplesLeft -= numSamplesThisBlock;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
-index 1993f02..d32e90e 100644
+index 1993f02..c8c600e 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
-@@ -255,47 +255,43 @@ public:
+@@ -250,52 +250,98 @@ public:
+     /** Sets a ratio to increase or decrease playback speed. */
+     virtual void setSpeedRatio (double newSpeedRatio) = 0;
+ 
+-    /** Sets a l/r gain to apply to channels. */
+-    virtual void setGains (float leftGain, float rightGain) = 0;
++    /** Sets a l/r gain to apply to channels. DAW: what is heard goes there within a few milliseconds. */
++    void setGains (float leftGain, float rightGain)
++    {
++        const float wanted[] { leftGain, rightGain };
++
++        for (int i = 0; i < 2; ++i)
++        {
++            if (! hasGains)
++                gains[i] = wanted[i];
++
++            if (targetGains[i] != wanted[i])
++            {
++                targetGains[i] = wanted[i];
++                gainSteps[i] = (wanted[i] - gains[i]) / (float) std::max (1.0, 0.005 * getSampleRate());
++            }
++        }
++
++        hasGains = true;
++    }
++
++protected:
++    void applyGain (float* samples, int numSamples, choc::buffer::ChannelCount channel)
++    {
++        // Only the first two channels move the gains on, and the others have the same as these.
++        const auto side = channel & 1;
++        auto gain = gains[side];
++        int i = 0;
++
++        for (; i < numSamples && gain != targetGains[side]; ++i)
++        {
++            const auto next = gain + gainSteps[side];
++            gain = (gainSteps[side] > 0) == (next < targetGains[side]) ? next : targetGains[side];
++            samples[i] *= gain;
++        }
++
++        if (gain != 1.0f)
++            for (; i < numSamples; ++i)
++                samples[i] *= gain;
++
++        lastGains[side] = gain;
++    }
++
++    /** To be called when all channels have got their gain. */
++    void finishGains (choc::buffer::ChannelCount numChannels)
++    {
++        for (choc::buffer::ChannelCount i = 0; i < 2; ++i)
++            gains[i] = i < numChannels ? lastGains[i] : targetGains[i];
++    }
++
++private:
++    bool hasGains = false;
++    float gains[2] = { 1.0f, 1.0f }, lastGains[2] = { 1.0f, 1.0f }, targetGains[2] = { 1.0f, 1.0f }, gainSteps[2] = {};
  };
  
  
@@ -1268,7 +1412,21 @@ index 1993f02..d32e90e 100644
      }
  
      /** Sets a ratio to increase or decrease playback speed. */
-@@ -319,79 +315,95 @@ public:
+@@ -305,13 +351,6 @@ public:
+         speedRatio = newSpeedRatio;
+     }
+ 
+-    /** Sets a l/r gain to apply to channels. */
+-    void setGains (float leftGain, float rightGain) override
+-    {
+-        gains[0] = leftGain;
+-        gains[1] = rightGain;
+-    }
+-
+     double getSampleRate() override
+     {
+         return destSampleRate;
+@@ -319,79 +358,96 @@ public:
  
      bool readSamples (choc::buffer::ChannelArrayView<float>& destBuffer) override
      {
@@ -1288,11 +1446,11 @@ index 1993f02..d32e90e 100644
 +        constexpr int latency = static_cast<int> (juce::LagrangeInterpolator::getBaseLatency());
 +        const int numToPrime = std::exchange (hasBeenReset, false) ? latency : 0;
 +        bool ok = true;
-+
-+        // One more than needed, as a scratch buffer can't be empty
-+        AudioScratchBuffer fileData ((int) numChannels, numToPrime + numUsed + 1);
  
 -        if (std::exchange (hasBeenReset, false))
++        // One more than needed, as a scratch buffer can't be empty
++        AudioScratchBuffer fileData ((int) numChannels, numToPrime + numUsed + 1);
++
 +        if (const int numToRead = numToPrime + numUsed; numToRead > 0)
          {
 -            constexpr auto baseLatencyNumSamples = static_cast<FrameCount> (juce::LagrangeInterpolator::getBaseLatency());
@@ -1328,7 +1486,8 @@ index 1993f02..d32e90e 100644
 +                    resampler.process (1.0, src, discarded, latency);
 +                }
 +
-+                [[ maybe_unused ]] const int used = resampler.processAdding (ratio, src + numToPrime, dest, numDestFrames, gains[channel & 1]);
++                [[ maybe_unused ]] const int used = resampler.processAdding (ratio, src + numToPrime, dest, numDestFrames, 1.0f);
++                applyGain (dest, numDestFrames, channel);
 +                assert (used == numUsed);
 +            }
 +            else
@@ -1339,6 +1498,7 @@ index 1993f02..d32e90e 100644
  
 -        return readResampling (destBuffer, *source, numSourceFramesToRead,
 -                               resamplers, std::to_array (gains));
++        finishGains (numChannels);
 +        framesUntilNext = untilNext;
 +        readPosition += numDestFrames * speedRatio;
 +        return ok;
@@ -1350,7 +1510,7 @@ index 1993f02..d32e90e 100644
      const double sampleRatio { sourceSampleRate / destSampleRate  };
      double speedRatio = 1.0;
      std::vector<juce::LagrangeInterpolator> resamplers;
-     float gains[2] = { 1.0f, 1.0f };
+-    float gains[2] = { 1.0f, 1.0f };
 -    TimeDuration timeSourceIsAheadDueToLatency;
 +
 +    double readPosition = 0.0;          // in frames at the output's rate
@@ -1410,7 +1570,46 @@ index 1993f02..d32e90e 100644
      }
  };
  
-@@ -605,12 +617,7 @@ public:
+@@ -462,13 +518,6 @@ public:
+         speedRatio = newSpeedRatio;
+     }
+ 
+-    /** Sets a l/r gain to apply to channels. */
+-    void setGains (float leftGain, float rightGain) override
+-    {
+-        gains[0] = leftGain;
+-        gains[1] = rightGain;
+-    }
+-
+     void reset() override
+     {
+     }
+@@ -493,13 +542,10 @@ public:
+                 break;
+         }
+ 
+-        if (gains[0] != 1.0f || gains[1] != 1.0f)
+-        {
+-            choc::buffer::applyGain (destBuffer.getChannel (0), gains[0]);
++        for (choc::buffer::ChannelCount channel = 0; channel < std::min (2u, destBuffer.getNumChannels()); ++channel)
++            applyGain (destBuffer.getChannel (channel).data.data, (int) numFramesToDo, channel);
+ 
+-            if (destBuffer.getNumChannels() > 1)
+-                choc::buffer::applyGain (destBuffer.getChannel (1), gains[1]);
+-        }
++        finishGains (destBuffer.getNumChannels());
+ 
+         return true;
+     }
+@@ -517,7 +563,6 @@ public:
+     choc::buffer::InterleavedBuffer<float> interleavedOutputScratchBuffer   { interleavedInputScratchBuffer };
+ 
+     double speedRatio = 1.0, readPosition = 0.0;
+-    float gains[2] = { 1.0f, 1.0f };
+     bool failedToRead = false;
+ 
+     SampleCount getReadPosition() const
+@@ -605,12 +650,7 @@ public:
          inputFifo.setSize (numChannels, timeStretcher.getMaxFramesNeeded() + 1);
          outputFifo.setSize (numChannels, timeStretcher.getMaxFramesNeeded() + 1);
  
@@ -1424,7 +1623,7 @@ index 1993f02..d32e90e 100644
      }
  
      SampleCount getPosition() override
-@@ -625,12 +632,7 @@ public:
+@@ -625,12 +665,7 @@ public:
  
          readPosition = (double) t;
  
@@ -1438,7 +1637,7 @@ index 1993f02..d32e90e 100644
      }
  
      void setPosition (TimePosition t) override
-@@ -649,6 +651,10 @@ public:
+@@ -649,6 +684,10 @@ public:
  
          playbackSpeedRatio = speedRatio;
          setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
@@ -1449,7 +1648,7 @@ index 1993f02..d32e90e 100644
      }
  
      void setPitch (double semitones) override
-@@ -660,6 +666,18 @@ public:
+@@ -660,6 +699,18 @@ public:
          setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
      }
  
@@ -1468,7 +1667,7 @@ index 1993f02..d32e90e 100644
      void setSpeedAndPitch (double speedRatio, double semitones)
      {
          playbackSpeedRatio = speedRatio;
-@@ -672,6 +690,7 @@ public:
+@@ -672,6 +723,7 @@ public:
      bool readSamples (choc::buffer::ChannelArrayView<float>& destBuffer) override
      {
          assert (numChannels == (int) destBuffer.getNumChannels());
@@ -1476,7 +1675,7 @@ index 1993f02..d32e90e 100644
          const auto numFramesToDo = destBuffer.getNumFrames();
  
          for (;;)
-@@ -699,6 +718,7 @@ public:
+@@ -699,6 +751,7 @@ public:
      TimeStretcher timeStretcher;
      AudioFifo inputFifo { numChannels, chunkSize }, outputFifo { numChannels, chunkSize };
      double playbackSpeedRatio = 1.0, semitonesShift = 0.0, readPosition = 0.0;
@@ -1484,7 +1683,7 @@ index 1993f02..d32e90e 100644
  
      SampleCount getReadPosition() const
      {
-@@ -735,7 +755,7 @@ public:
+@@ -735,7 +788,7 @@ public:
      // to handle the stretcher's startup latency locally
      void primeStretcher()
      {
@@ -1493,7 +1692,7 @@ index 1993f02..d32e90e 100644
              return;
  
          // Back up the source to provide real audio context for the warmup
-@@ -743,10 +763,9 @@ public:
+@@ -743,10 +796,9 @@ public:
          const auto backupPos = std::max (SampleCount (0), position - latencySamples);
          source->setPosition (backupPos);
  
@@ -1507,7 +1706,7 @@ index 1993f02..d32e90e 100644
          int outputDiscarded = 0;
  
          while (outputDiscarded < numToDiscard)
-@@ -781,10 +800,7 @@ public:
+@@ -781,10 +833,7 @@ public:
                                    mode, elastiqueProOptions, true);
          latencySamples = timeStretcher.getLatencySamples();
  
@@ -1519,7 +1718,7 @@ index 1993f02..d32e90e 100644
      }
  
      SampleCount getPosition() override
-@@ -799,10 +815,7 @@ public:
+@@ -799,10 +848,7 @@ public:
  
          readPosition = (double) t;
  
@@ -1531,7 +1730,7 @@ index 1993f02..d32e90e 100644
      }
  
      void setPosition (TimePosition t) override
-@@ -821,6 +834,10 @@ public:
+@@ -821,6 +867,10 @@ public:
  
          playbackSpeedRatio = speedRatio;
          setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
@@ -1542,7 +1741,7 @@ index 1993f02..d32e90e 100644
      }
  
      void setPitch (double semitones) override
-@@ -832,6 +849,16 @@ public:
+@@ -832,6 +882,16 @@ public:
          setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
      }
  
@@ -1559,7 +1758,7 @@ index 1993f02..d32e90e 100644
      void setSpeedAndPitch (double speedRatio, double semitones)
      {
          playbackSpeedRatio = speedRatio;
-@@ -844,6 +871,7 @@ public:
+@@ -844,6 +904,7 @@ public:
      bool readSamples (choc::buffer::ChannelArrayView<float>& destBuffer) override
      {
          assert (numChannels == (int) destBuffer.getNumChannels());
@@ -1567,7 +1766,7 @@ index 1993f02..d32e90e 100644
          const auto numFramesToDo = static_cast<int> (destBuffer.getNumFrames());
          int startFrame = 0;
  
-@@ -886,6 +914,7 @@ public:
+@@ -886,6 +947,7 @@ public:
      int latencySamples = 0;
      ReadAheadTimeStretcher timeStretcher { 3 };
      double playbackSpeedRatio = 1.0, semitonesShift = 0.0, readPosition = 0.0;
@@ -1575,7 +1774,7 @@ index 1993f02..d32e90e 100644
  
      SampleCount getReadPosition() const
      {
-@@ -912,17 +941,16 @@ public:
+@@ -912,17 +974,16 @@ public:
      // to handle the stretcher's startup latency locally
      void primeStretcher()
      {
@@ -1597,6 +1796,36 @@ index 1993f02..d32e90e 100644
          int outputDiscarded = 0;
  
          while (outputDiscarded < numToDiscard)
+@@ -1812,7 +1873,7 @@ void WaveNode::processSection (ProcessContext& pc, juce::Range<int64_t> timeline
+                                  sourceChannels,
+                                  isOfflineRender ? 5000 : 3))
+         {
+-            if (! getPlayHeadState().isContiguousWithPreviousBlock() && ! getPlayHeadState().isFirstBlockOfLoop())
++            if (isOfflineRender && ! getPlayHeadState().isContiguousWithPreviousBlock() && ! getPlayHeadState().isFirstBlockOfLoop())
+                 lastSampleFadeLength = std::min (numFrames, 40u);
+         }
+         else
+@@ -2310,10 +2371,7 @@ bool WaveNodeRealTime::buildAudioReaderGraph()
+             channelState->emplace_back (0.0f);
+     }
+ 
+-    // If we've just created a new reader, this will be the first
+-    // block with it in so we need to fade the block in (unless we're rendering)
+-    isFirstBlock = ! isOfflineRender;
+-
++    // DAW: a new reader isn't faded in here. The JumpSmoothingNode behind the clips connects it to what was heard before.
+     return true;
+ }
+ 
+@@ -2447,7 +2505,7 @@ void WaveNodeRealTime::processSection (ProcessContext& pc)
+ 
+     if (editReader->read (sectionEditBeats, sectionEditTime, pc.buffers.audio, isContiguous, getPlaybackSpeedRatio()))
+     {
+-        if (! isContiguous && (! getPlayHeadState().isFirstBlockOfLoop()) && (! sectionContainsStartOfClip))
++        if (isOfflineRender && ! isContiguous && (! getPlayHeadState().isFirstBlockOfLoop()) && (! sectionContainsStartOfClip))
+             lastSampleFadeLength = std::min (numFrames, 40u);
+     }
+     else
 diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
 index a75ca78..96236d0 100644
 --- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
@@ -2818,10 +3047,10 @@ index 1ed9ce1..603b1c2 100644
  }
 diff --git a/modules/tracktion_graph/utilities/tracktion_ContinuousDelay.h b/modules/tracktion_graph/utilities/tracktion_ContinuousDelay.h
 new file mode 100644
-index 0000000..392a292
+index 0000000..990dc59
 --- /dev/null
 +++ b/modules/tracktion_graph/utilities/tracktion_ContinuousDelay.h
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,183 @@
 +/*
 +    ,--.                     ,--.     ,--.  ,--.
 +  ,-'  '-.,--.--.,--,--.,---.|  |,-.,-'  '-.`--' ,---. ,--,--,      Copyright 2024
@@ -2839,6 +3068,53 @@ index 0000000..392a292
 +//==============================================================================
 +//==============================================================================
 +/**
++    DAW: Takes the click out of a sound that goes on somewhere else, because another graph took over or the song
++    jumped. It connects what comes to where the sound was heading, and lets go of the difference within a few
++    milliseconds. Unlike a fade, that leaves the attack of a drum as it is.
++*/
++struct JumpSmoother
++{
++    float last = 0, step = 0, sharpest = 0, offset = 0;
++
++    /** What is left of the difference after each sample. */
++    static float getDecay (double sampleRate)       { return (float) std::exp (-1.0 / (0.003 * sampleRate)); }
++
++    /** @param mayJump   true in the first block that comes from somewhere else */
++    void process (float* samples, int num, bool mayJump, float decay)
++    {
++        if (num <= 0)
++            return;
++
++        // Compared is where the sound was heading, so that a small jump in a smooth sound counts too. What turns
++        // this sharply by itself hides the jump, and a correction would only do harm.
++        if (const auto jump = last + step - samples[0]; mayJump && std::abs (jump) > std::max (0.0003f, 2.5f * sharpest))
++            offset = jump;
++
++        if (offset != 0.0f)
++        {
++            for (int i = 0; i < num; ++i)
++            {
++                samples[i] += offset;
++                offset *= decay;
++            }
++
++            if (std::abs (offset) < 1.0e-5f)
++                offset = 0.0f;
++        }
++
++        sharpest = 0.0f;
++
++        for (int i = std::max (2, num - 256); i < num; ++i)
++            sharpest = std::max (sharpest, std::abs (samples[i] - 2.0f * samples[i - 1] + samples[i - 2]));
++
++        step = samples[num - 1] - (num > 1 ? samples[num - 2] : last);
++        last = samples[num - 1];
++    }
++};
++
++//==============================================================================
++//==============================================================================
++/**
 +    DAW: A delay whose length can change while sound goes through it.
 +
 +    It keeps what went through it, also while it delays by nothing. A new length is faded to, instead of
@@ -2851,7 +3127,7 @@ index 0000000..392a292
 +        : sampleRate (sampleRateToUse),
 +          capacity (juce::nextPowerOfTwo (std::max (roomForChanges, longestDelay) + blockSize)),
 +          fadeLength (juce::roundToInt (0.01 * sampleRateToUse)),
-+          decay ((float) std::exp (-1.0 / (0.003 * sampleRateToUse))),
++          decay (JumpSmoother::getDecay (sampleRateToUse)),
 +          edges (numChannels)
 +    {
 +        history.resize ({ numChannels, (choc::buffer::FrameCount) capacity });
@@ -2946,50 +3222,13 @@ index 0000000..392a292
 +    }
 +
 +private:
-+    /** The end of the sound of one graph, to which the next one has to connect. */
-+    struct Edge
-+    {
-+        float last = 0, step = 0, sharpest = 0, offset = 0;
-+
-+        void process (float* samples, int num, bool isFirstOfGraph, float decay)
-+        {
-+            if (num <= 0)
-+                return;
-+
-+            // Compared is where the sound was heading, so that a small jump in a smooth sound counts too. What turns
-+            // this sharply by itself hides the jump, and a correction would only do harm.
-+            if (const auto jump = last + step - samples[0]; isFirstOfGraph && std::abs (jump) > std::max (0.0003f, 2.5f * sharpest))
-+                offset = jump;
-+
-+            if (offset != 0.0f)
-+            {
-+                for (int i = 0; i < num; ++i)
-+                {
-+                    samples[i] += offset;
-+                    offset *= decay;
-+                }
-+
-+                if (std::abs (offset) < 1.0e-5f)
-+                    offset = 0.0f;
-+            }
-+
-+            sharpest = 0.0f;
-+
-+            for (int i = std::max (2, num - 256); i < num; ++i)
-+                sharpest = std::max (sharpest, std::abs (samples[i] - 2.0f * samples[i - 1] + samples[i - 2]));
-+
-+            step = samples[num - 1] - (num > 1 ? samples[num - 2] : last);
-+            last = samples[num - 1];
-+        }
-+    };
-+
 +    static constexpr int roomForChanges = 12000;
 +
 +    const double sampleRate;
 +    const int capacity, fadeLength;
 +    const float decay;
 +    choc::buffer::ChannelArrayBuffer<float> history;
-+    std::vector<Edge> edges;
++    std::vector<JumpSmoother> edges;
 +    tracktion_engine::MidiMessageArray waiting;
 +    int writeAt = 0, delay = -1, target = -1, faded = 0;
 +};

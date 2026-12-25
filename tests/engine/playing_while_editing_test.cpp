@@ -38,7 +38,7 @@ struct Listening : test::Studio
         settle();
     }
 
-    float peak() const              { return *std::max_element (heard.begin(), heard.end()); }
+    float peak() const              { return heard.empty() ? 0.0f : *std::max_element (heard.begin(), heard.end()); }
 
     /** How sharply it bends anywhere from this sample on. A smooth sound hardly does, a click does. */
     float bend (std::size_t from, std::size_t to) const
@@ -135,4 +135,47 @@ TEST_CASE ("an effect is put into a track that plays, and taken out, without a c
         CHECK (song.bend (before - 10, before + 9000) < 0.05f * song.peak());
         CHECK (song.bend (after - 10, after + 9000) < 0.05f * song.peak());
     }
+}
+
+TEST_CASE ("audio doesn't click where the song starts, jumps or goes around its loop", "[engine][playing]")
+{
+    juce::TemporaryFile file (".wav");
+    {
+        juce::AudioBuffer<float> tone (2, 44100 * 10);
+        for (int i = 0; i < tone.getNumSamples(); ++i) for (int c = 0; c < 2; ++c) tone.setSample (c, i, 0.5f * std::sin ((float) i * 0.0157f));
+        std::unique_ptr<juce::OutputStream> out = file.getFile().createOutputStream();
+        juce::WavAudioFormat format;
+        auto writer = format.createWriterFor (out, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (2).withBitsPerSample (24));
+        REQUIRE (writer->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples()));
+    }
+
+    using test::beat;
+    const auto path = file.getFile().getFullPathName().toStdString();
+    Listening song ("t = track.add('Tone'); c = audio.add(t, '" + path + "', at=2); c.follow = off");
+
+    // The file is opened on another thread.
+    song.transport.setPosition (4 * beat);
+    for (int i = 0; i < 100 && song.peak() < 0.3f; ++i) { song.hear (0.05); juce::Thread::sleep (10); }
+    REQUIRE (song.peak() > 0.3f);
+
+    const auto after = [&] (const char* what, const std::function<void()>& change)
+    {
+        INFO (what);
+        const auto at = song.heard.size();
+        change();
+        song.settle();
+        song.hear (0.4);
+        CHECK (song.bend (at, song.heard.size()) < 0.05f * song.peak());     // a cut would bend it by several times its height
+    };
+
+    after ("into the clip", [&] { song.transport.setPosition (4 * beat + 333); });
+    after ("to another place", [&] { song.transport.setPosition (7 * beat + 777); });
+    after ("stop", [&] { song.transport.stop(); });
+    after ("start", [&] { song.transport.play(); });
+    after ("a loop within the clip", [&] { song.transport.setLoopRange ({ 5 * beat, 5 * beat + beat / 2 }); song.transport.setLooping (true); song.transport.setPosition (5 * beat); });
+    after ("a loop that leaves the clip", [&] { song.transport.setLoopRange ({ 4 * beat - beat / 4, 4 * beat + beat / 3 }); song.transport.setPosition (4 * beat); });
+    after ("mute", [&] { song.run ("Tone.mute = true"); });
+    after ("unmute", [&] { song.run ("Tone.mute = false"); });
+    after ("another level", [&] { song.run ("c1.gain = -12dB"); });
+    after ("a plugin comes", [&] { song.edit ("device.add(Tone, 'eq')"); });
 }
