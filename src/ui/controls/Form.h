@@ -28,10 +28,23 @@ public:
         repaint();
     }
 
+    /** Rows that have nothing to choose now leave no gap. */
+    void setShown (int row, bool isShown)
+    {
+        rows[(std::size_t) row].control->setVisible (isShown);
+        resized();
+        repaint();
+    }
+
+    void setHeight (int row, int height)
+    {
+        if (std::exchange (rows[(std::size_t) row].height, height) != height) resized();
+    }
+
     int idealHeight() const
     {
         int height = -rowGap;
-        for (auto& row : rows) height += row.totalHeight() + rowGap;
+        for (auto& row : rows) if (row.isShown()) height += row.totalHeight() + rowGap;
         return height;
     }
 
@@ -39,6 +52,7 @@ public:
     {
         for (int y = 0; auto& row : rows)
         {
+            if (! row.isShown()) continue;
             g.setColour (color::text2);
             drawText (g, row.label, TextStyle::body, { 0, y, labelWidth - size::inset, juce::jmin (row.height, size::controlHeight) });
 
@@ -54,6 +68,7 @@ public:
     {
         for (int y = 0; auto& row : rows)
         {
+            if (! row.isShown()) continue;
             row.control->setBounds (labelWidth, y, row.width > 0 ? row.width : getWidth() - labelWidth, row.height);
             y += row.totalHeight() + rowGap;
         }
@@ -66,6 +81,7 @@ private:
         juce::Component* control;
         int width, height;
 
+        bool isShown() const                    { return control->isVisible(); }
         juce::StringArray noteLines() const     { return note.isEmpty() ? juce::StringArray() : juce::StringArray::fromLines (note); }
         int totalHeight() const                 { return height + (note.isEmpty() ? 0 : 2 + noteHeight * noteLines().size()); }
     };

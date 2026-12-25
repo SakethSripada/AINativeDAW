@@ -77,7 +77,7 @@ public:
 
     enum Page { audio, agents, playback, general };
 
-    /** The device page is JUCE's, made by the application. */
+    /** The page of the sound card is made by the application, which has the engine. */
     SettingsPanel (const Settings&, Host, std::unique_ptr<juce::Component> devicePage);
 
     void showPage (Page);

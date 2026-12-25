@@ -1,6 +1,8 @@
+#include "../PretendCards.h"
 #include "UiFixture.h"
 #include "app/SettingsStore.h"
 #include "sampled/TestSounds.h"
+#include "ui/shell/AudioSettings.h"
 #include "ui/shell/CreditsPanel.h"
 #include <catch2/catch_test_macros.hpp>
 
@@ -90,4 +92,56 @@ TEST_CASE ("the window with the credits names who made each sound", "[ui][sounds
     const auto* action = findAction (Action::soundCredits);
     REQUIRE (action != nullptr);
     CHECK (juce::String (action->menu) == "Help");
+}
+
+TEST_CASE ("the audio page offers what the sound card has, and changes it at once", "[ui][settings]")
+{
+    const auto engine = test::createTestEngine();
+    auto& devices = engine->getDeviceManager().deviceManager;
+    devices.addAudioDeviceType (std::make_unique<test::Cards>());
+    devices.setCurrentAudioDeviceType ("Pretend", true);
+    juce::AudioDeviceManager::AudioDeviceSetup setup;
+    setup.outputDeviceName = "Speakers";
+    REQUIRE (devices.initialise (0, 2, nullptr, false, {}, &setup).isEmpty());
+
+    LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    {
+        AudioSettings page (*engine);
+        page.setSize (528, 420);
+        const std::function<Dropdown* (juce::Component&, const juce::String&)> find = [&] (juce::Component& parent, const juce::String& title) -> Dropdown*
+        {
+            for (auto* child : parent.getChildren())
+            {
+                auto* d = dynamic_cast<Dropdown*> (child);
+                if (d != nullptr && d->getTitle() == title) return d;
+                if (auto* inside = find (*child, title)) return inside;
+            }
+            return nullptr;
+        };
+        const auto choice = [&] (const char* title) -> Dropdown& { auto* d = find (page, title); REQUIRE (d != nullptr); return *d; };
+        const auto choose = [&] (const char* title, int id) { choice (title).onChange (id); };
+
+        CHECK (choice ("Output").shownText() == "Speakers");
+        CHECK (choice ("Input").shownText() == "System default");
+        CHECK_FALSE (choice ("Output channels").isVisible());           // two are all it has
+
+        choose ("Sample rate", 48000);
+        choose ("Buffer size", 128);
+        CHECK (devices.getCurrentAudioDevice()->getCurrentSampleRate() == 48000.0);
+        CHECK (choice ("Buffer size").shownText() == "128 (2.7 ms)");
+
+        choose ("Output", 2);
+        CHECK (devices.getCurrentAudioDevice()->getName() == "Studio card");
+        CHECK (choice ("Output channels").isVisible());
+        choose ("Output channels", 2);
+        CHECK (devices.getCurrentAudioDevice()->getActiveOutputChannels().toInteger() == 12);
+        CHECK (choice ("Output channels").shownText() == "3 and 4");
+
+        choose ("Input", 2);
+        CHECK (devices.getAudioDeviceSetup().inputDeviceName == "Desk microphone");
+        choose ("Input", 1);
+        CHECK (devices.getAudioDeviceSetup().inputDeviceName.isEmpty());
+    }
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

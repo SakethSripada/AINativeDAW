@@ -4,11 +4,11 @@
 #include "engine/Backups.h"
 #include "engine/ProjectFile.h"
 #include "ui/shell/AboutPanel.h"
+#include "ui/shell/AudioSettings.h"
 #include "ui/shell/CreditsPanel.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/ShortcutsPanel.h"
 #include "ui/theme/Logo.h"
-#include <juce_audio_utils/juce_audio_utils.h>
 
 namespace daw::app
 {
@@ -255,7 +255,7 @@ void MainWindow::showSettings()
         return agents.connected();
     };
 
-    auto devices = std::make_unique<juce::AudioDeviceSelectorComponent> (engine.getDeviceManager().deviceManager, 0, 2, 2, 2, true, false, true, false);
+    auto devices = std::make_unique<ui::AudioSettings> (engine);
     settingsWindow = std::make_unique<ToolWindow> ("Settings", std::make_unique<ui::SettingsPanel> (settings, std::move (host), std::move (devices)),
                                                    this, [this] { settingsWindow.reset(); });
 }
