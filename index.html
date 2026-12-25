@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spritz: a studio for making music</title>
-<meta name="description" content="A music production studio with its own synths, drums, keys and effects, for recording, arranging and mixing whole songs.">
+<meta name="description" content="A music production studio with its own synths, drums, keys and effects, for recording, arranging and mixing whole songs. Designed for humans and AI agents.">
 <meta property="og:title" content="Spritz">
-<meta property="og:description" content="A music production studio with its own synths, drums, keys and effects, for recording, arranging and mixing whole songs.">
+<meta property="og:description" content="A music production studio with its own synths, drums, keys and effects, for recording, arranging and mixing whole songs. Designed for humans and AI agents.">
 <meta property="og:image" content="https://sakethsripada.github.io/SpritzDAW/img/card.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#134a31">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div class="green">
+<div class="top">
   <header>
     <a href="#top"><img src="img/logo.svg" alt="Spritz" height="34"></a>
     <nav>
@@ -24,13 +24,14 @@
       <a href="#beat">Beats</a>
       <a href="#song">Demo song</a>
       <a href="#mix">Mixing</a>
+      <a href="#agents">Agents</a>
       <a href="https://github.com/SakethSripada/SpritzDAW">GitHub</a>
     </nav>
   </header>
   <section class="hero" id="top">
     <h1>A whole studio for your&nbsp;songs</h1>
     <p>Write the beat, play the keys, record the voice, mix it and send it out. The instruments and effects are inside, so
-    you can start with nothing but a laptop.</p>
+    you can start with nothing but a laptop. Do it all by hand, or let an AI agent work on the song with you.</p>
     <p class="actions"><button type="button" id="playFilm">Play with sound</button> <a href="#build">Get Spritz</a></p>
   </section>
 </div>
@@ -60,6 +61,7 @@
     <div class="tools"><button type="button" class="go" aria-label="Play the beat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><div class="tries"></div>
       <label>Tempo <input type="range" min="80" max="160" value="124"><output>124</output></label></div>
     <div class="grid" role="group" aria-label="Steps"></div>
+    <p class="text"><span>The same beat, as an AI agent reads and writes it</span><code></code></p>
   </div>
 </section>
 
@@ -89,6 +91,39 @@
   </div>
 </section>
 
+<section id="agents" class="wide">
+  <div class="intro">
+    <h2>Designed for humans and&nbsp;agents</h2>
+    <p>Everything you can do in Spritz with a mouse is also a command, and the whole song can be read as text. So an AI agent
+    doesn't guess from screenshots or hand you a finished file. It works on the same tracks, notes and knobs as you do.</p>
+  </div>
+  <figure class="ask">
+    <blockquote>Lift the last chorus</blockquote>
+    <img class="desk" src="img/proposal.webp" width="1600" height="462" alt="The song with Claude's proposal: a ride and a bass line are marked in green, and a panel lists three changes to accept or reject" loading="lazy">
+    <figcaption><b>What you see</b> New clips in green, and a list you can play, tick and accept</figcaption>
+  </figure>
+  <figure class="script">
+<pre>## A ride for the last four bars
+clip.add(t1, at=49, len=4bar, loop=1bar, name='Ride', notes='ride(v72): 1..4.5/.5')
+
+## Bass under the whole break
+clip.add(t3, at=37, len=4bar, name='Bass break start', notes='D2@1:3.8v36 | E2@1:3.8v36 | F2@1:3.8v40 | G2@1:3.8v42')
+
+## Pull the piano back
+t4.vol = 2.3dB</pre>
+    <figcaption><b>What the agent wrote</b> The whole change, in the language every part of Spritz understands</figcaption>
+  </figure>
+  <div class="three">
+    <p><b>You have the last word</b> Switch between the original and the proposal while the song plays, then take the parts you like.
+    Or let the agent work directly, and undo what you don't want.</p>
+    <p><b>It checks its own work</b> An agent can render any bars and measure them: loudness, balance, stereo width, and which
+    tracks cover each other.</p>
+    <p><b>Nothing happens behind your back</b> Every change is in the history with the name of who made it, you or the agent.</p>
+  </div>
+  <p class="after">Bring the agent you already use, such as Claude or anything else that speaks <a href="https://modelcontextprotocol.io">MCP</a>.
+  Without one, nothing is missing. <a href="https://github.com/SakethSripada/SpritzDAW/blob/main/docs/agents.md">How to connect it</a></p>
+</section>
+
 <section id="rest">
   <h2>Everything a song needs</h2>
   <dl>
@@ -98,8 +133,6 @@
     <div><dt>Movement</dt><dd>Draw automation, or let LFOs and envelopes move any knob</dd></div>
     <div><dt>To start from</dt><dd>Beats, bass lines, chords and melodies in 14 styles, and templates for whole songs</dd></div>
     <div><dt>Export</dt><dd>WAV, AIFF or FLAC, as a mix or one file per track, at the loudness you ask for</dd></div>
-    <div><dt>Agents</dt><dd>If you like, Claude, ChatGPT or another AI agent can work in the project with you over MCP. You see and undo whatever it
-    changes. <a href="https://github.com/SakethSripada/SpritzDAW/blob/main/docs/agents.md">How that works</a></dd></div>
   </dl>
 </section>
 

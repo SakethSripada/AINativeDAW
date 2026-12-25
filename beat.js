@@ -48,10 +48,17 @@ export function beatView(box) {
   }
 
   const show = (b, d, i) => { const now = steps[d][i]; b.className = now === '.' ? '' : now === 'x' ? 'on' : 'on soft'; b.ariaLabel = `${drums[d]}, step ${i + 1}, ${said[now]}` }
+  // Beats count from 1, a sixteenth is .25
+  function write() {
+    const at = (d, l) => steps[d].flatMap((s, i) => s === l ? 1 + i / 4 : []).join(' ')
+    const lanes = names.flatMap(d => [[d, at(d, 'x')], [`${d}(v45)`, at(d, 'o')]]).filter(l => l[1])
+    box.querySelector('code').textContent = lanes.map(l => l.join(': ')).join('; ')
+  }
+
   function set(name) {
     const { bpm, ...lanes } = beats[name]
     steps = Object.fromEntries(names.map(d => [d, [...(lanes[d] ?? '................')]]))
-    tempo.value = bpm; tempo.oninput()
+    tempo.value = bpm; tempo.oninput(); write()
     for (const b of grid.querySelectorAll('button')) show(b, b.dataset.drum, +b.dataset.step)
     for (const b of box.querySelectorAll('.tries button')) b.ariaPressed = b.textContent === name
   }
@@ -64,7 +71,7 @@ export function beatView(box) {
       b.type = 'button'; b.dataset.drum = d; b.dataset.step = i
       b.onclick = () => {
         steps[d][i] = { '.': 'x', x: 'o', o: '.' }[steps[d][i]]
-        show(b, d, i)
+        show(b, d, i); write()
         if (!timer && steps[d][i] !== '.') hear(d, level[steps[d][i]])
       }
       grid.append(b)

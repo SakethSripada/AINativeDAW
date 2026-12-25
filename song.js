@@ -54,10 +54,10 @@ export function songView(box) {
   function draw(canvas, row) {
     const scale = devicePixelRatio, w = canvas.clientWidth, h = canvas.clientHeight, g = canvas.getContext('2d'), beats = song.bars * 4
     canvas.width = w * scale; canvas.height = h * scale; g.scale(scale, scale)
-    for (let bar = 1; bar < song.bars; ++bar) { g.fillStyle = '#e4e9e1'; g.fillRect(Math.round(bar / song.bars * w), 0, 1, h) }
+    for (let bar = 1; bar < song.bars; ++bar) { g.fillStyle = '#262926'; g.fillRect(Math.round(bar / song.bars * w), 0, 1, h) }
     for (const clip of row.clips) {
       const x = clip.at / beats * w + 1, cw = clip.len / beats * w - 2, low = Math.min(...clip.notes.map(n => n[2])), high = Math.max(...clip.notes.map(n => n[2]))
-      g.fillStyle = row.color + '2e'; g.beginPath(); g.roundRect(x, 5, cw, h - 10, 5); g.fill()
+      g.fillStyle = row.color + '33'; g.beginPath(); g.roundRect(x, 5, cw, h - 10, 5); g.fill()
       g.fillStyle = row.color
       const one = Math.min(6, (h - 26) / Math.max(3, high - low + 1))
       for (const [at, len, key] of clip.notes)
