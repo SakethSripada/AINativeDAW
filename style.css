@@ -93,10 +93,9 @@ figcaption { margin-top: 14px; color: var(--soft); font-size: 18px }
 .text span { display: block; font-size: 16px; color: var(--soft); margin-bottom: 8px }
 code { font: 16px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; display: block; min-height: 3.2em }
 
-#agents figure { margin: 0 }
-blockquote { margin: 0 0 18px auto; width: fit-content; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 18px 18px 4px 18px; padding: 12px 22px; font-size: 20px }
-.script { margin-top: 34px !important }
-.script pre { margin: 0; font-size: 15px }
+.works { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--line); gap: 1px }
+.works li { display: grid; justify-items: center; gap: 16px; padding: clamp(24px, 3vw, 44px) 8px; background: var(--panel); font-size: 17px; text-align: center }
+.works svg { width: clamp(36px, 3.6vw, 52px); fill: currentColor }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px clamp(24px, 4vw, 64px); margin-top: clamp(40px, 5vw, 72px); color: var(--soft); font-size: 18px }
 .three b { display: block; color: var(--ink); font-weight: 640; margin-bottom: 6px }
 
@@ -128,8 +127,7 @@ footer .small { font-size: 16px; color: var(--soft); margin-top: 20px; max-width
   .grid span { grid-column: 1 / -1; font-size: 14px; margin: 6px 0 -1px }
   .grid button { height: 34px; border-radius: 3px }
   .beat label { margin-left: 0 } .desk { object-fit: cover; object-position: 0 0; height: 230px }
-  #agents .desk { object-position: 100% 0 }
-  .script pre { font-size: 13px }
+  .works { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   dl > div { grid-template-columns: 1fr; gap: 2px }
   pre { font-size: 14px; padding: 20px }
 }
