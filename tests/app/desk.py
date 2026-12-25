@@ -44,7 +44,8 @@ class Desk:
         self.socket = str(self.home / "socket")
         self.environment = os.environ | {"DISPLAY": display, "HOME": home, "XDG_CONFIG_HOME": str(self.home / ".config"),
                                          "DAW_MCP_SOCKET": self.socket,
-                                         "ALSA_CONFIG_PATH": "/dev/null"}      # the bar about missing sound moves the buttons
+                                         "ALSA_CONFIG_PATH": "/dev/null",      # the bar about missing sound moves the buttons
+                                         "JACK_DEFAULT_SERVER": os.environ.get("DAW_TEST_JACK", "none")}
         self.settings = self.home / ".config/SpritzDAW"
         self.settings.mkdir(parents=True)
         (self.settings / "SpritzDAW.settings").write_text(
