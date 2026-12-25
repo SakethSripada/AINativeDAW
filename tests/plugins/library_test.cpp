@@ -262,12 +262,16 @@ TEST_CASE_METHOD (Fixture, "a song that is opened without its plugins says which
     REQUIRE (session.run ("device.add(t1, 'Test Echo')", {}));
     const auto both = save();
 
-    REQUIRE (folder.getChildFile ("good.clap").deleteRecursively());
+    // Windows lets nobody delete a plugin that is loaded, only move it.
+    const auto elsewhere = folder.getSiblingFile (folder.getFileName() + " elsewhere");
+    REQUIRE (elsewhere.createDirectory());
+    REQUIRE (folder.getChildFile ("good.clap").moveFileTo (elsewhere.getChildFile ("good.clap")));
     scan();
     const auto said = [&] (const juce::ValueTree& state) { return commands::whatIsNotLoaded (*openProject (*engine, state)); };
     CHECK (said (one) == "Test Tone isn't loaded; it may not be installed. Its settings are kept");
     CHECK (said (twice) == "Test Tone isn't loaded; it may not be installed. Its settings are kept");
     CHECK (said (both) == "Test Tone and Test Echo aren't loaded; they may not be installed. Their settings are kept");
+    elsewhere.deleteRecursively();
 }
 
 TEST_CASE_METHOD (Fixture, "plugins are listed by maker, kind and format", "[plugins]")

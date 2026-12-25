@@ -20,6 +20,7 @@ struct Fixture : test::SessionFixture
     Fixture()
     {
         REQUIRE (folder.createDirectory());
+        engine->getDeviceManager().deviceManager.closeAudioDevice();       // or recordings would have its rate, and not the one these tests compare at
         session.project().edit().editFileRetriever = [file = folder.getChildFile ("Song.song")] { return file; };
         std::vector<float> samples (2 * 44100);
         for (std::size_t i = 0; i < samples.size(); ++i) samples[i] = 0.3f * std::sin ((float) i * 0.05f);

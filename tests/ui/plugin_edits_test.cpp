@@ -147,7 +147,9 @@ TEST_CASE_METHOD (Hosted, "a knob turned in a plugin's window while the song pla
 
     const auto reaches = [&] (float level) { const auto all = points(); return std::any_of (all.begin(), all.end(), [=] (auto& p) { return std::abs (p.level - level) < 0.01f; }); };
 
+    wait (300);                                 // a sound card that is still being set up stops the song
     transport.play();
+    wait (100);
     REQUIRE (transport.isPlaying());
     turn ("Gain", { 0.5f, 0.4f });
     wait (700);

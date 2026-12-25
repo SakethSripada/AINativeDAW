@@ -166,6 +166,7 @@ TEST_CASE ("the picker isn't covered by a plugin's window, and the window of wha
     auto& library = plugins::PluginLibrary::of (*f.engine);
     library.forgetAll();
     REQUIRE (library.scanNow ({ juce::FileSearchPath (DAW_TEST_PLUGIN_FOLDER), false }).blocked.isEmpty());
+    test::handlePendingMessages();              // the catalog hears of it
     REQUIRE (f.session.run ("device.add(t1, 'test plug')", {}));
     openDevice (f.w(), 1);
     auto* window = f.session.project().device (1)->windowState->pluginWindow.get();
