@@ -14,8 +14,8 @@ img, video, canvas { display: block; max-width: 100% }
 img, video { height: auto }
 a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px }
 h1, h2 { font-family: Funnel, Hanken, sans-serif; font-weight: 560; letter-spacing: -.025em; line-height: 1.03; margin: 0; text-wrap: balance }
-h1 { font-size: clamp(44px, 5.7vw, 110px); letter-spacing: -.04em; line-height: .98 }
-h2 { font-size: clamp(34px, 4.2vw, 62px); max-width: 17ch }
+h1 { font-size: clamp(36px, 4.2vw, 76px); letter-spacing: -.04em; line-height: .98 }
+h2 { font-size: clamp(29px, 3.2vw, 50px); max-width: 17ch }
 p { margin: 0; text-wrap: pretty }
 button { font: inherit; color: inherit; cursor: pointer }
 :focus-visible { outline: 3px solid var(--leaf); outline-offset: 3px }
@@ -27,7 +27,7 @@ nav { display: flex; gap: clamp(16px, 2.2vw, 34px); font-size: 17px }
 nav a { text-decoration: none; padding: 6px 0 }
 nav a:hover { text-decoration: underline }
 .hero { max-width: none; text-align: center; padding-top: clamp(14px, 2vw, 40px) }
-.hero p { font-size: clamp(18px, 1.5vw, 23px); color: #c9cbc4; margin-top: clamp(12px, 1.2vw, 20px) }
+.hero p { font-size: clamp(17px, 1.3vw, 20px); color: #c9cbc4; margin-top: clamp(12px, 1.2vw, 20px) }
 .get { background: var(--leaf); color: var(--dark); border-radius: 99px; padding: 9px 20px !important; margin: -3px 0; font-weight: 640 }
 .get:hover { background: #aedd61; text-decoration: none !important }
 
