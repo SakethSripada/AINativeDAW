@@ -80,6 +80,14 @@ juce::PopupMenu NoteActions::toolsMenu()
     menu.addSeparator();
     menu.addSubMenu ("Chop", chop);
     menu.addSubMenu ("Flam", flam);
+
+    juce::PopupMenu::Item slide (findAction (Action::slideNotes)->name);
+    slide.shortcutKeyDescription = shortcutText (Action::slideNotes);
+    slide.isEnabled = canPerform (Action::slideNotes);
+    slide.isTicked = slide.isEnabled && std::ranges::all_of (edits::take (notes(), selected()).chosen, &Note::slide);
+    slide.action = [this] { perform (Action::slideNotes); };
+    menu.addSeparator();
+    menu.addItem (std::move (slide));
     return menu;
 }
 
@@ -97,7 +105,7 @@ juce::PopupMenu NoteActions::menu()
 
     for (const auto a : { Action::cut, Action::copy, Action::paste, Action::duplicate, Action::remove }) add (a);
     menu.addSeparator();
-    for (const auto a : { Action::muteSelection, Action::quantize }) add (a);
+    for (const auto a : { Action::muteSelection, Action::slideNotes, Action::quantize }) add (a);
     menu.addSubMenu ("Note tools", toolsMenu(), ! notes().empty());
     menu.addSeparator();
     for (const auto a : { Action::selectAll, Action::selectNone }) add (a);

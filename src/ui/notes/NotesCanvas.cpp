@@ -369,7 +369,7 @@ Hint NotesCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
         return { place, { { "Click", "Add note" }, { "Drag", "Set length" }, { "Shift drag", "Paint" }, { select, "Select" }, { "Right drag", "Delete" } } };
     }
 
-    const auto subject = pitchName (hit.note->pitch, state.key) + ", velocity " + juce::String (hit.note->velocity) + ", " + lengthText (shown().bars(), hit.note->length);
+    const auto subject = (hit.note->slide ? "Slide to " : "") + pitchName (hit.note->pitch, state.key) + ", velocity " + juce::String (hit.note->velocity) + ", " + lengthText (shown().bars(), hit.note->length);
     if (state.tool == NoteTool::slice)  return { subject, { { "Click", "Cut" }, { "Drag down", "Cut several" }, { offGrid, "Ignore grid" } } };
     if (mods.isShiftDown())             return { subject, { { "Drag", "Copy" } } };
     if (ignoresGrid (mods))             return { subject, { { "Drag up or down", "Velocity" }, { "Drag sideways", "Ignore grid" } } };

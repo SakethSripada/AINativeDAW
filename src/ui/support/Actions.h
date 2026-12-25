@@ -19,7 +19,7 @@ enum class Action : int
     addTrack = 0x1501, addGroup, groupTracks, duplicateTrack, deleteTrack, renameTrack, muteTrack, soloTrack, previousTrack, nextTrack, addDevice, newSection, armTrack, showAutomation, freezeTrack, renderTrack, showTouched, writeAutomation,
     newPattern = 0x1601, duplicatePattern, renamePattern, deletePattern, makeUnique, split, muteSelection,
     nudgeLeft = 0x1701, nudgeRight, nudgeUp, nudgeDown, octaveUp, octaveDown, shorter, longer,
-    quantize, foldToScale, finerGrid, coarserGrid,
+    quantize, foldToScale, finerGrid, coarserGrid, slideNotes,
     acceptProposal = 0x1801, rejectProposal, hearProposal, nextChange, previousChange,
     motionPace = 0x1902, openDemo
 };

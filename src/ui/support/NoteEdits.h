@@ -33,6 +33,13 @@ void resize (NoteList& chosen, Ticks by, bool isEnd, Ticks shortest, Ticks patte
 
 void quantize (NoteList& chosen, Ticks grid, Ticks patternLength);
 
+/** Makes notes slides, or notes again. A slide bends what sounds at its start and is silent by itself, so the note before
+    it is held until it ends, and is as long as before when the slide is taken away. Returns how many had nothing to bend. */
+int setSlide (NoteList& all, std::span<const NoteKey>, bool shouldSlide);
+
+/** The pitches from which a slide bends what sounds at its start. */
+std::vector<int> bentBy (const NoteList&, const Note& slide);
+
 /** Where a note is cut that was hit at a time: the closest grid line inside it, or without one exactly there. */
 Ticks cutPlace (const Note&, Ticks at, Ticks grid);
 

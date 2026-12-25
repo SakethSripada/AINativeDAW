@@ -197,17 +197,40 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
         auto c = isSelected ? colors.selected : n.mute ? color::mutedClip : hovered == key ? colors.hover : colors.forVelocity (n.velocity);
         if (look) c = c.interpolatedWith (juce::Colours::white, 0.5f * inSteps (look->light));
         if (look && look->alpha < 1.0) { drawFading (area, c, look->alpha); continue; }
-        drawNote (g, area, c, isSelected);
+        if (n.slide) drawSlide (g, area, c, isSelected); else drawNote (g, area, c, isSelected);
 
         if (area.getWidth() >= 28.0f && area.getHeight() >= 10.0f)
         {
             // The name stays in view while a long note scrolls past the edge.
-            g.setColour (n.mute && ! isSelected ? color::mutedName : color::ink);
+            g.setColour (n.slide ? color::text : n.mute && ! isSelected ? color::mutedName : color::ink);
             auto name = area.toNearestInt().withTrimmedBottom (1).reduced (5, 0);
             name.setLeft (juce::jlimit (name.getX(), juce::jmax (name.getX(), name.getRight() - 24), 4));
             drawText (g, pitchName (n.pitch, state.key), TextStyle::smallStrong, name);
         }
     }
+
+    // The way of the pitch lies on top of the notes that are held under it.
+    for (auto& n : notes())
+        if (n.slide && ! n.mute && state.rows.isShown (n.pitch) && ! (state.motion.isMoving() && state.motion.of (placeOf (n))))
+            for (int from : edits::bentBy (notes(), n))
+            {
+                const auto to = areaOf (n);
+                const float y = state.rows.isShown (from) ? areaOf (Note { .start = n.start, .pitch = from }).getCentreY() : to.getCentreY();
+                if (! juce::Rectangle<float> ({ to.getX(), y }, { to.getRight(), to.getCentreY() }).expanded (3.0f).intersects (clip)) continue;
+                g.setColour (workspace.selection.hasNote (shown().keyOf (n)) ? color::select : colors.hover);
+                g.drawLine (to.getX(), y, to.getRight(), to.getCentreY(), 2.0f);
+                g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre ({ to.getX(), y }));
+            }
+}
+
+/** It makes no sound of its own, so it isn't as solid as a note. */
+void NotesCanvas::drawSlide (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour c, bool isSelected)
+{
+    const auto body = area.withTrimmedBottom (1.0f);
+    const float radius = cornerRadius (body.getWidth(), body.getHeight(), size::radiusNote);
+    fillRounded (g, body, c.withMultipliedAlpha (0.3f), radius);
+    g.setColour (isSelected ? color::select : c);
+    g.drawRoundedRectangle (body.reduced (0.75f), radius, 1.5f);
 }
 
 /** Only an outline that is filled a little, so that it isn't taken for a note. */
@@ -351,6 +374,7 @@ juce::Range<int> NotesCanvas::notesChanged()
     else if (before.notes != drawn.notes) state.motion.change (before.notes, drawn.notes, state.rows, workspace.session.isInGesture());
 
     if (! isSame || before.length != drawn.length || before.playedTo != drawn.playedTo || before.others != drawn.others || before.notes.empty() != drawn.notes.empty()
+         || (before.notes != drawn.notes && (std::ranges::any_of (before.notes, &Note::slide) || std::ranges::any_of (drawn.notes, &Note::slide)))
          || (wasMoving && ! state.motion.isMoving()))
     {
         repaint();

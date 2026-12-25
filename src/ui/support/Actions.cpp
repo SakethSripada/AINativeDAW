@@ -47,6 +47,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::split,             "Slice at playhead",    "Edit",    { key ('e', ctrl) }, true },
         { Action::muteSelection,     "Mute clips or notes",  "Edit",    { key ('0'), key ('x') } },
         { Action::quantize,          "Quantize notes",       "Edit",    { key ('q') } },
+        { Action::slideNotes,        "Slide notes",          "Edit",    { key ('s', shift) } },
 
         { Action::addTrack,          "Add sound...",         "Track",   { key ('t', ctrl | shift) } },
         { Action::addGroup,          "New group",            "Track",   {} },

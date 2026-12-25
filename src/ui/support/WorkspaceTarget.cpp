@@ -42,6 +42,17 @@ EditorTarget Workspace::targetOn (int track) const
     // An older project may have a pattern that no clip plays.
     EditorTarget none { .track = track };
     for (auto& p : scene.patternList()) if (none.pattern == 0 && playsTrack (p, track)) none.pattern = p.number;
+    if (none.pattern != 0) return none;
+
+    // A group that plays nothing of its own leaves the editors on one of its tracks.
+    const auto isInside = [&] (int number)
+    {
+        const auto* t = scene.track (number);
+        while (t != nullptr && t->number != track) t = scene.track (t->parent);
+        return t != nullptr && number != track;
+    };
+    if (isInside (shown.track)) return shown;
+    if (const auto* c = nearestClip (scene, transport.position(), [&] (auto& c) { return isInside (c.owner); })) return targetOf (*c, c->owner);
     return none;
 }
 

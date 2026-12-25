@@ -133,6 +133,8 @@ private:
 
     std::vector<Ghost> ghosts;
 
+    static void drawSlide (juce::Graphics&, juce::Rectangle<float>, juce::Colour, bool isSelected);
+
     /** What the pointer would do here: add a note, or cut one. */
     struct Aim
     {

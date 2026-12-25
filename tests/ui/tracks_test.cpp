@@ -381,3 +381,17 @@ TEST_CASE_METHOD (test::UiFixture, "a group doesn't fold while something is drag
     for (auto& t : view->state().scene.trackList()) order.push_back (t.number);
     CHECK (order == std::vector { 3, 1, 4, 2, 5 });
 }
+
+TEST_CASE_METHOD (Tracks, "a group leaves the editors on the track of it that they showed, or on one that plays", "[ui][tracks]")
+{
+    view->state().selectTrack (b);
+    const auto shown = view->state().target();
+    REQUIRE (shown.pattern != 0);
+    view->state().selectTrack (g);
+    CHECK (view->state().target() == shown);
+
+    view->state().selectTrack (a);
+    CHECK (view->state().target().track == a);
+    view->state().selectTrack (g);
+    CHECK (view->state().target() == shown);
+}

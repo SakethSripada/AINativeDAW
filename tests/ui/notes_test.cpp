@@ -150,3 +150,33 @@ TEST_CASE_METHOD (Keys, "a marquee selects what it touches", "[ui][notes]")
     drag (grid(), at (3 * beat + 300, 69), at (100, 58));
     CHECK (selection().notes().size() == 3);
 }
+
+TEST_CASE_METHOD (Keys, "a note becomes a slide of the one before it, which is held until its end", "[ui][notes]")
+{
+    selection().setNotes ({ { 1, 1, beat, 64 } });
+    view->perform (Action::slideNotes);
+    CHECK (notes()[1].slide);
+    CHECK (notes()[0].length == 2 * beat);
+    CHECK (edits::bentBy (notes(), notes()[1]) == std::vector { 60 });
+    CHECK (selection().notes().size() == 1);
+
+    // The next one goes on from where this one went.
+    selection().setNotes ({ { 1, 1, 2 * beat, 67 } });
+    view->perform (Action::slideNotes);
+    CHECK (notes()[0].length == 3 * beat);
+    CHECK (edits::bentBy (notes(), notes()[2]) == std::vector { 64 });
+
+    // Both together go back to what they were.
+    view->perform (Action::selectAll);
+    selection().setNotes ({ { 1, 1, beat, 64 }, { 1, 1, 2 * beat, 67 } });
+    view->perform (Action::slideNotes);
+    CHECK (notes() == NoteList { { 0, 60, beat }, { beat, 64, beat }, { 2 * beat, 67, beat } });
+
+    // The first has nothing before it.
+    juce::String said;
+    view->state().onProblem = [&] (juce::String text) { said = text; };
+    selection().setNotes ({ { 1, 1, 0, 60 } });
+    view->perform (Action::slideNotes);
+    CHECK_FALSE (notes()[0].slide);
+    CHECK (said.contains ("the note before it"));
+}

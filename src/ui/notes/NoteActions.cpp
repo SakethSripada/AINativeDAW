@@ -12,6 +12,12 @@ bool NoteActions::canPerform (Action a) const
         case Action::selectAll:
         case Action::quantize:      return ! notes().empty();
 
+        case Action::slideNotes:
+        {
+            const auto* t = workspace.scene.track (state.shown.track());
+            return t != nullptr && ! t->isDrums && ! selected().empty();
+        }
+
         case Action::cut:
         case Action::copy:
         case Action::duplicate:
@@ -138,6 +144,18 @@ void NoteActions::perform (Action a)
             const auto now = chosen();
             const bool mute = std::any_of (now.begin(), now.end(), [] (auto& n) { return ! n.mute; });
             change (mute ? "Mute notes" : "Unmute notes", [=] (NoteList& list) { for (auto& n : list) n.mute = mute; });
+            break;
+        }
+
+        case Action::slideNotes:
+        {
+            const auto now = chosen();
+            const bool shouldSlide = std::any_of (now.begin(), now.end(), [] (auto& n) { return ! n.slide; });
+            auto all = notes();
+            const int left = edits::setSlide (all, selected(), shouldSlide);
+            if (left == (int) now.size()) return workspace.report ({ "a slide bends the note before it, and there is none close enough" });
+            const auto keys = selected();
+            if (setNotes (workspace, p->number, shouldSlide ? "Slide notes" : "Notes instead of slides", { { state.shown.track(), std::move (all) } })) workspace.selection.setNotes (keys);
             break;
         }
 

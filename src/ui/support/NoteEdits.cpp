@@ -76,6 +76,57 @@ void resize (NoteList& chosen, Ticks by, bool isEnd, Ticks shortest, Ticks patte
     }
 }
 
+int setSlide (NoteList& all, std::span<const NoteKey> keys, bool shouldSlide)
+{
+    constexpr Ticks farthest = notation::ticksPerBeat;      // that a note is held to reach its slide
+    std::vector<Note*> changed;
+    for (auto& n : all) if (n.slide != shouldSlide && ! take ({ n }, keys).chosen.empty()) changed.push_back (&n);
+    std::ranges::sort (changed, {}, &Note::start);
+    if (! shouldSlide) std::ranges::reverse (changed);
+    int left = 0;
+
+    for (auto* slide : changed)
+    {
+        const auto start = slide->start, end = start + slide->length;
+        std::vector<Note*> sounding;
+        Note* last = nullptr;
+
+        for (auto& n : all)
+        {
+            if (&n == slide || n.slide || n.mute || n.start >= start) continue;
+            if (n.start + n.length > start) sounding.push_back (&n);
+            else if (last == nullptr || n.start + n.length > last->start + last->length) last = &n;
+        }
+
+        if (! shouldSlide)
+        {
+            slide->slide = false;
+            for (auto* n : sounding) if (n->start + n->length == end) n->length = start - n->start;
+            continue;
+        }
+
+        if (sounding.empty() && last != nullptr && start - last->start - last->length <= farthest) sounding.push_back (last);
+        if (sounding.empty()) { ++left; continue; }
+        slide->slide = true;
+        for (auto* n : sounding) n->length = std::max (n->length, end - n->start);
+    }
+
+    return left;
+}
+
+std::vector<int> bentBy (const NoteList& all, const Note& slide)
+{
+    std::vector<int> pitches;
+    for (auto& n : all)
+    {
+        if (n.slide || n.mute || n.start > slide.start || n.start + n.length <= slide.start) continue;
+        const Note* before = &n;                            // or the last slide that has bent it already
+        for (auto& s : all) if (s.slide && ! s.mute && s.start >= n.start && s.start < slide.start && (before == &n || s.start >= before->start)) before = &s;
+        if (std::ranges::find (pitches, before->pitch) == pitches.end()) pitches.push_back (before->pitch);
+    }
+    return pitches;
+}
+
 void quantize (NoteList& chosen, Ticks grid, Ticks patternLength)
 {
     for (auto& n : chosen)
