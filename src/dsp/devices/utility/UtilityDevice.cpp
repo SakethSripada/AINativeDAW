@@ -1,5 +1,6 @@
 #include "UtilityDevice.h"
 #include "dsp/core/Denormals.h"
+#include <algorithm>
 
 namespace daw::dsp
 {
@@ -18,7 +19,8 @@ constexpr ParameterInfo table[]
     { "bassFreq", "Bass Mono Frequency", 40, 500, 120, Unit::hertz, Scale::logarithmic, {}, "Below this the sound is mono when Bass Mono is on" },
     { "channels", "Channels", 0, 4, 0, Unit::none, Scale::linear, channelModes, "Which input channels are heard, and where" },
     { "invertLeft", "Invert Left", 0, 1, 0, Unit::none, Scale::linear, offOn, "Flips the polarity of the left output" },
-    { "invertRight", "Invert Right", 0, 1, 0, Unit::none, Scale::linear, offOn, "Flips the polarity of the right output" }
+    { "invertRight", "Invert Right", 0, 1, 0, Unit::none, Scale::linear, offOn, "Flips the polarity of the right output" },
+    { "delay", "Delay", -100, 100, 0, Unit::milliseconds, Scale::linear, {}, "Moves the sound later, or earlier below 0. Lines up tracks that cancel each other, such as kick and bass", false }
 };
 
 static_assert (std::size (table) == UtilityDevice::numParameters);
@@ -35,6 +37,9 @@ std::span<const ParameterInfo> UtilityDevice::parameters() const    { return tab
 void UtilityDevice::prepare (const Setup& setup)
 {
     sampleRate = setup.sampleRate;
+    const int samples = (int) std::lround (values[delay] * 0.001 * sampleRate);
+    early = std::max (0, -samples);
+    for (auto& l : line) l.assign ((std::size_t) std::max (0, samples), 0.0f);
     for (auto& m : matrix) m.prepare (sampleRate, 0.02);
     bassAmount.prepare (sampleRate, 0.02);
     bassFrequency.prepare (sampleRate, 0.02);
@@ -48,6 +53,8 @@ void UtilityDevice::reset()
     bassFrequency.snap (values[bassMonoFrequency]);
     lowCut = Svf::Coefficients::highPass (values[bassMonoFrequency], std::numbers::sqrt2 / 2.0, sampleRate);
     sideFilter.reset();
+    for (auto& l : line) std::ranges::fill (l, 0.0f);
+    place = 0;
 }
 
 void UtilityDevice::setParameter (std::size_t index, float value)
@@ -105,6 +112,11 @@ void UtilityDevice::process (Block& block)
         const float removed = bassAmount.next() * (side - (float) sideFilter.process (side, lowCut));
         block.left[i]  = left - removed;
         block.right[i] = right + removed;
+        if (line[0].empty()) continue;
+
+        std::swap (block.left[i], line[0][place]);
+        std::swap (block.right[i], line[1][place]);
+        if (++place == line[0].size()) place = 0;
     }
 }
 }

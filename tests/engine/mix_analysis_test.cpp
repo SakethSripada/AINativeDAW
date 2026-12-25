@@ -138,3 +138,31 @@ TEST_CASE_METHOD (Fixture, "a mix is held against the loudest stretch of another
     CHECK (chosen.reference->start == Approx (5.0));
     CHECK (chosen.reference->sound.loudness == Approx (found.reference->sound.loudness - 20.0f).margin (0.5));
 }
+
+TEST_CASE_METHOD (Fixture, "tracks that cancel each other in the low end are found, and a delay brings them together", "[analysis]")
+{
+    run ("song.tempo = 120\n"
+         "a = track.add('Kick'); device.add(a, 'bass808'); clip.add(a, at=1, len=8bar, loop=1bar, notes='G1@1:.5 G1@3:.5')\n"
+         "b = track.copy(a); b.name = 'Bass'; c = track.add('Hat'); device.add(c, 'drum')");
+    CHECK (measure().lowClashes.empty());
+
+    // Half a wave of G1, which is 49 Hz.
+    run ("t2.delay = 10ms");
+    CHECK (get ("t2.delay") == "t2.delay=10ms");
+    const auto apart = measure();
+    REQUIRE (apart.lowClashes.size() == 1);
+    const auto clash = apart.lowClashes.front();
+    CHECK (clash.first == 1);
+    CHECK (clash.second == 2);
+    CHECK (clash.now < -3);
+    CHECK (clash.best > 1);
+
+    const auto quiet = apart.loudness;
+    run ("t2.delay = " + std::to_string ((int) std::lround (10 + clash.delay)) + "ms");
+    CHECK (measure().lowClashes.empty());
+    CHECK (measure().loudness > quiet + 3);
+
+    // Earlier than the others means that the others wait.
+    run ("t2.delay = 0ms; t1.delay = -10ms");
+    CHECK (measure().lowClashes.size() == 1);
+}

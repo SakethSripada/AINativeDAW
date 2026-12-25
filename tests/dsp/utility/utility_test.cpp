@@ -2,6 +2,7 @@
 #include "dsp/devices/utility/UtilityDevice.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 
 using namespace daw::dsp;
 using Catch::Approx;
@@ -70,4 +71,24 @@ TEST_CASE ("bass mono leaves high frequencies in stereo", "[utility]")
     std::fill (audio.right.begin(), audio.right.end(), 0.0f);
     test::run (*device, audio, 512);
     CHECK (test::levelAt (audio.left, 5000, 48000) - test::levelAt (audio.right, 5000, 48000) > 25.0);
+}
+
+TEST_CASE ("a delay moves the sound later, and below 0 has everything else wait", "[utility]")
+{
+    for (const float milliseconds : { 0.0f, 7.5f, 100.0f, -4.0f })
+    {
+        INFO (milliseconds);
+        auto device = make();
+        test::set (*device, "delay", milliseconds);
+        device->prepare ({ 48000, 512, false });
+        device->reset();
+        auto audio = test::noise (0.5f, 9600);
+        const auto original = audio;
+        test::run (*device, audio, 300);
+
+        const int later = (int) std::lround (std::max (0.0f, milliseconds) * 48.0f);
+        CHECK (device->latencySamples() == (int) std::lround (std::max (0.0f, -milliseconds) * 48.0f));
+        for (int i = 0; i < 9600; i += 7)
+            if (audio.left[(std::size_t) i] != (i < later ? 0.0f : original.left[(std::size_t) (i - later)])) { FAIL ("sample " << i); break; }
+    }
 }

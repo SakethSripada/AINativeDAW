@@ -272,6 +272,39 @@ void MixAnalysis::measureTracks (MixReport& report) const
         }
 
     std::sort (report.covers.begin(), report.covers.end(), [] (auto& a, auto& b) { return a.share > b.share; });
+    findLowClashes (report, heard);
+}
+
+/** Only among tracks that carry the low end, which are few. */
+void MixAnalysis::findLowClashes (MixReport& report, const std::vector<const Source*>& heard) const
+{
+    constexpr double leastShare = 0.1, leastSeconds = 0.5;
+    constexpr float leastLoss = -0.7f, leastGain = 1.0f;
+    const auto tapOf = [] (const Source& s) -> TrackTap& { return static_cast<TrackTap&> (*s.tap); };
+
+    const auto lowEnergy = [&] (const Source& s)
+    {
+        double sum = 0;
+        for (const float x : tapOf (s).lowEnd().samples()) sum += (double) x * x;
+        return sum * s.groupGain * s.groupGain;
+    };
+
+    std::vector<std::pair<const Source*, double>> low;
+    double total = 0;
+    for (auto* s : heard) { low.emplace_back (s, lowEnergy (*s)); total += low.back().second; }
+    std::erase_if (low, [&] (auto& l) { return l.second < total * leastShare; });
+    std::ranges::sort (low, {}, [] (auto& l) { return l.first->number; });
+
+    for (std::size_t i = 0; i < low.size(); ++i)
+        for (std::size_t k = i + 1; k < low.size(); ++k)
+        {
+            const auto &a = *low[i].first, &b = *low[k].first;
+            const auto found = dsp::alignmentOf (tapOf (a).lowEnd(), tapOf (b).lowEnd(), a.groupGain, b.groupGain);
+            if (found.seconds >= leastSeconds && found.now <= leastLoss && std::max (found.best, found.flipped) - found.now >= leastGain)
+                report.lowClashes.push_back ({ a.number, b.number, found.now, found.best, found.delay, found.flipped });
+        }
+
+    std::ranges::sort (report.lowClashes, {}, &MixReport::LowClash::now);
 }
 
 /** After measureTracks, which finishes the measurements of the tracks. */

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "devices/DevicePlugin.h"
+#include "dsp/analysis/LowAlignment.h"
 #include "dsp/analysis/SoundMeasurement.h"
 #include "dsp/dynamics/LoudnessMeter.h"
 #include "model/Project.h"
@@ -29,6 +30,7 @@ public:
     }
 
     dsp::SoundMeasurement& measurement()                        { return measured; }
+    const dsp::LowSignal& lowEnd() const                        { return low; }
     float loudnessOfPart (std::size_t index) const              { return parts[index]->integrated(); }
 
     /** The most that a device before this one turned down. */
@@ -50,6 +52,7 @@ public:
     void initialise (const te::PluginInitialisationInfo& info) override
     {
         measured.prepare (info.sampleRate);
+        low.prepare (info.sampleRate);
         for (auto& p : parts) p->prepare (info.sampleRate);
     }
 
@@ -61,6 +64,7 @@ public:
         const auto& buffer = *c.destBuffer;
         const auto *left = buffer.getReadPointer (0, c.bufferStartSample), *right = buffer.getReadPointer (buffer.getNumChannels() > 1 ? 1 : 0, c.bufferStartSample);
         measured.process (left, right, c.bufferNumSamples);
+        low.process (left, right, c.bufferNumSamples);
 
         // A block belongs to the part that its middle is in, which is exact enough for a loudness.
         const auto part = std::upper_bound (partStarts.begin(), partStarts.end(), te::toPosition ((te::toDuration (c.editTime.getStart()) + te::toDuration (c.editTime.getEnd())) * 0.5));
@@ -73,6 +77,7 @@ public:
 private:
     te::TimePosition start;
     dsp::SoundMeasurement measured;
+    dsp::LowSignal low;
     std::vector<te::TimePosition> partStarts;
     std::vector<std::unique_ptr<dsp::LoudnessMeter>> parts;
     std::vector<Reduction> watched;

@@ -422,7 +422,7 @@ std::string Listening::describeStrips (const Heard& heard)
 
 std::string Listening::describe (const Heard& heard) const
 {
-    constexpr std::size_t maxTracks = 10, maxCovers = 5;
+    constexpr std::size_t maxTracks = 10, maxCovers = 5, maxClashes = 3;
     const auto& r = heard.report;
     std::string text = heard.name + " bars " + std::to_string (heard.bars.first) + ".." + std::to_string (heard.bars.end);
     if (heard.track) text += ", only " + trackRef (*heard.track) + ", after its fader";
@@ -447,6 +447,15 @@ std::string Listening::describe (const Heard& heard) const
     text += "\nmasking, estimated:";
     if (covers.empty()) text += " none";
     for (std::size_t i = 0; i < std::min (maxCovers, covers.size()); ++i) text += (i == 0 ? " " : "; ") + textOf (covers[i]);
+
+    for (std::size_t i = 0; const auto& c : r.lowClashes)
+    {
+        if (heard.track && c.first != *heard.track && c.second != *heard.track) continue;
+        if (++i > maxClashes) break;
+        text += (i == 1 ? "\ncancel below 150Hz: " : "; ") + trackRef (c.first) + " with " + trackRef (c.second) + " " + oneDecimal (c.now) + " dB";
+        text += ", " + oneDecimal (c.best, true) + " with " + trackRef (c.second) + " " + oneDecimal (std::abs (c.delay)) + "ms " + (c.delay < 0 ? "earlier" : "later") + " (delay)";
+        if (c.flipped > c.now) text += ", " + oneDecimal (c.flipped, true) + " with it inverted";
+    }
 
     if (last && last->bars.first == heard.bars.first && last->bars.end == heard.bars.end && last->track == heard.track && last->name != heard.name)
         text += "\nsince " + last->name + ": " + differences (r, last->report, heard.track, last->among == heard.among);

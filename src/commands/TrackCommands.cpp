@@ -1,5 +1,5 @@
 #include "TrackCommands.h"
-#include "commands/ChannelWidth.h"
+#include "commands/ChannelUtility.h"
 #include "commands/Properties.h"
 #include "commands/ModulationCommands.h"
 #include "commands/PatternCommands.h"
@@ -358,8 +358,8 @@ void addChannelProperties (Registry& r, Kind kind)
         [] (double pan) { return pan * 100.0; }, [] (double percent) { return percent / 100.0; }));
 
     r.add (numberProperty (kind, "width", "Stereo width, set by a Utility behind the other devices: 0% is mono, 100% as it is", { 0, 200, Unit::percent },
-        [] (const Project& p, Ref ref) { return widthOf (p, ref); },
-        [] (Transaction& t, Ref ref, double value) { (void) setWidth (t, ref, value); }));      // a Utility goes on any channel, so it can't fail
+        [] (const Project& p, Ref ref) { return utilityValue (p, ref, UtilitySetting::width); },
+        [] (Transaction& t, Ref ref, double value) { (void) setUtilityValue (t, ref, UtilitySetting::width, value); }));      // a Utility goes on any channel, so it can't fail
 }
 
 PropertyInfo stateToggle (std::string name, std::string doc, juce::Identifier property)
@@ -381,6 +381,9 @@ void addTrackCommands (Registry& r)
 
     addChannelProperties (r, Kind::track);
     addChannelProperties (r, Kind::master);
+    r.add (numberProperty (Kind::track, "delay", "Plays the track later, or earlier below 0, set by a Utility behind the other devices. Lines up tracks that cancel each other", { -100, 100, Unit::milliseconds },
+        [] (const Project& p, Ref ref) { return utilityValue (p, ref, UtilitySetting::delay); },
+        [] (Transaction& t, Ref ref, double value) { (void) setUtilityValue (t, ref, UtilitySetting::delay, value); }));
     r.add (stateToggle ("mute", "Silence the track", te::IDs::mute));
     auto solo = stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo);
     solo.set = [set = solo.set] (Transaction& t, Ref ref, const std::string& value)

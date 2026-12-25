@@ -1,5 +1,5 @@
 #include "Scene.h"
-#include "commands/ChannelWidth.h"
+#include "commands/ChannelUtility.h"
 #include "commands/Properties.h"
 #include "commands/TrackSound.h"
 #include "devices/DevicePlugin.h"
@@ -223,7 +223,7 @@ void Scene::readTracks()
             item.volume = Project::levelOf (*v);
             item.isDown = commands::isDown (*v);
             item.pan = Project::panOf (*v) * 100.0;
-            item.width = commands::widthOf (project, { Kind::track, item.number });
+            item.width = commands::utilityValue (project, { Kind::track, item.number }, commands::UtilitySetting::width);
         }
 
 

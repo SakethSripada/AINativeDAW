@@ -38,7 +38,7 @@ address.
 | `read` | Shows the project, or an object, as compact text. `since` lists what changed after a revision and `wait` holds the answer until something does |
 | `edit` | Runs a script as one undo step, or not at all. `mode` can be `check`, which changes nothing, or `propose` |
 | `act` | `play`, `stop`, `loop`, `undo`, `redo`, `accept`, `reject`, `export`, `exporting` |
-| `listen` | Renders up to 64 bars of a copy offline and measures them: loudness, true peak, the balance of seven bands, stereo width, the level of each track, which tracks cover each other. `proposal` measures what a proposal would make of the song |
+| `listen` | Renders up to 64 bars of a copy offline and measures them: loudness, true peak, the balance of seven bands, stereo width, the level of each track, which tracks cover each other, and which cancel each other in the low end. `proposal` measures what a proposal would make of the song |
 | `help` | Explains commands, devices, objects and the notation for notes |
 
 `edit` takes a `base`, the revision the agent last read. It fails if someone else has changed
@@ -64,6 +64,10 @@ So `listen(of='t3', tries=['d4.active = off', 'd5.active = off'])` says what eac
 much is lost in mono, and on a phone, whose speaker plays little below 320 Hz, and which tracks lose the most.
 
 `width` is a property of tracks, groups and the master, as in `t2.width = 60%`; a Utility does it.
+
+Where two tracks take away from each other below 150 Hz, as a kick and a bass often do, a full answer says by how much,
+and what would help: `cancel below 150Hz: t1 with t3 -2.4 dB, +1.6 with t3 4.5ms earlier (delay)`. `t3.delay = -4.5ms`
+does that, also with a Utility.
 
 `listen` measures tracks after their faders and those of their groups. It leaves out what a group's
 own devices do, so the shares are close rather than exact. Masking is an estimate from levels in

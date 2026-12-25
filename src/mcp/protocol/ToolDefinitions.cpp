@@ -79,7 +79,7 @@ Json makeDefinitions()
         tool ("listen",
               "Measure how the song sounds: loudness, true peak, balance of seven bands, stereo width, each track's level and share, and which track masks which "
               "(t7>t1 48-80Hz 41%: t7 covers t1 there for 41% of the time t1 plays). Renders a copy offline, so playback goes on. "
-              "Also says what is lost in mono and on small speakers, and what changed since the last listen to the same bars. Use it before and after changing a mix, or let tries compare several changes first.",
+              "Also says which tracks cancel each other below 150 Hz and the delay that would line them up, what is lost in mono and on small speakers, and what changed since the last listen to the same bars. Use it before and after changing a mix, or let tries compare several changes first.",
               Json::object ({ { "show", { { "enum", { "all", "mixer", "time" } }, { "description", "mixer: one line instead, with fader, peak and loudness of each track, group and the master, gain reduction, and what goes over 0 dB. time: a line for each section, or every few bars, up to 256 bars" } } },
                               { "bars", text ("e.g. 9..17, up to 64 bars. Default: the 8 where most clips play") },
                               { "tracks", text ("Look for masking only among these, e.g. 't1, 808'") },

@@ -70,10 +70,20 @@ struct MixReport : SoundReport
         float lowest = 0, highest = 0, share = 0;
     };
 
+    /** Two tracks that cancel each other below 150 Hz where both play, in decibels against waves that are unrelated. */
+    struct LowClash
+    {
+        int first = 0, second = 0;              // tracks
+        float now = 0;
+        float best = 0, delay = 0;              // with the second this many milliseconds later
+        float flipped = 0;                      // with its polarity the other way
+    };
+
     std::vector<Track> tracks;                  // that make a sound, loudest first
     std::vector<Strip> strips;                  // that make a sound, in the order of the mixer, with the master last
     std::vector<Reduction> reductions;          // in the same order
     std::vector<Cover> covers;                  // worst first; estimates
+    std::vector<LowClash> lowClashes;           // worst first
     std::vector<Part> parts;
     std::optional<Reference> reference;
 };
@@ -136,6 +146,7 @@ private:
 
     Status measureMix (MixReport&) const;
     void measureTracks (MixReport&) const;
+    void findLowClashes (MixReport&, const std::vector<const Source*>& heard) const;
     void measureStrips (MixReport&) const;
     Status measureReference (MixReport&) const;
     void run() override;

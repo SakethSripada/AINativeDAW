@@ -38,7 +38,7 @@ void StereoField::draw (juce::Graphics& g)
 UtilityView::UtilityView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
 {
     addAndMakeVisible (field);
-    addKnobs ({ { "gain", "Gain" }, { "balance", "Balance" }, { "width", "Width" }, { "bassFreq", "Bass below" } });
+    addKnobs ({ { "gain", "Gain" }, { "balance", "Balance" }, { "width", "Width" }, { "bassFreq", "Bass below" }, { "delay", "Delay" } });
     addChoice ("channels", "Channels");
     addSwitch ("bassMono", "Bass in mono");
     addSwitch ("invertLeft", "Invert left");
@@ -59,7 +59,7 @@ void UtilityView::resized()
     area.removeFromBottom (6);
     auto first = area.removeFromBottom (size::controlHeight);
     area.removeFromBottom (8);
-    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "gain", "balance", "width", "bassFreq" });
+    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "gain", "balance", "width", "bassFreq", "delay" });
     area.removeFromBottom (8);
     field.setBounds (area);
 

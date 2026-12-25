@@ -268,7 +268,7 @@ TEST_CASE_METHOD (Fixture, "devices are built into chains and keep their setting
          "device.move(a, after=b); device.copy(a, on=g)");
 
     CHECK (contains (get ("t1"), "| d2 Utility > d1 Utility"));
-    CHECK (get ("d4") == "d4 utility on=t2 gain=-6dB bassFreq=200Hz channels=Swap (5 more at default)");
+    CHECK (get ("d4") == "d4 utility on=t2 gain=-6dB bassFreq=200Hz channels=Swap (6 more at default)");
     CHECK (get ("devices(gain<-3)").find ("d2") != std::string::npos);
 
     CHECK (contains (errorFrom ("d1.gian = 3"), "Did you mean gain"));

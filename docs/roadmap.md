@@ -90,7 +90,7 @@ What is left before the program is announced, in this order.
 - [x] The tone of one track, and what each of its effects does to it
 - [x] What is lost in mono and on small speakers, and from which track
 - [x] Several versions of an edit measured in one call, without touching the project
-- [ ] Whether kick and bass cancel each other, and a delay for tracks that brings them together
+- [x] Whether kick and bass cancel each other, and a delay for tracks that brings them together
 
 **Plugins**
 - [x] After a crash in a plugin the next start names it and offers to stop using it
