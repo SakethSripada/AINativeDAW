@@ -48,8 +48,8 @@ struct Studio : EngineFixture
         hosted.prepareToPlay (rate, blockSize);
         devices.dispatchPendingUpdates();
 
-        // With new settings the engine chooses its first MIDI devices, and makes all of them again a little later. That
-        // would end a recording.
+        // With new settings the engine chooses its first MIDI devices, and makes all of them again a little later, which
+        // waits for a recording to end. It is over before the tests begin.
         for (int i = 0; i < 3; ++i)
         {
             juce::Thread::sleep (15);

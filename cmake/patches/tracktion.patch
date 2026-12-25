@@ -1826,8 +1826,33 @@ index 1993f02..c8c600e 100644
              lastSampleFadeLength = std::min (numFrames, 40u);
      }
      else
+diff --git a/modules/tracktion_engine/playback/tracktion_DeviceManager.cpp b/modules/tracktion_engine/playback/tracktion_DeviceManager.cpp
+index 5011615..9ca145a 100644
+--- a/modules/tracktion_engine/playback/tracktion_DeviceManager.cpp
++++ b/modules/tracktion_engine/playback/tracktion_DeviceManager.cpp
+@@ -404,6 +404,20 @@ void DeviceManager::applyNewMidiDeviceList()
+ 
+     restartMidiCheckTimer();
+ 
++    // DAW: new devices would end a recording, so they wait until it is over.
++    {
++        const std::shared_lock sl (contextLock);
++
++        for (auto c : activeContexts)
++        {
++            if (c->edit.getTransport().isRecording())
++            {
++                startTimer (1000);
++                return;
++            }
++        }
++    }
++
+     if (lastMIDIDeviceList == nullptr)
+         lastMIDIDeviceList = std::make_unique<MIDIDeviceList>();
+ 
 diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
-index a75ca78..96236d0 100644
+index a75ca78..afc40ac 100644
 --- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
 +++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
 @@ -242,6 +242,12 @@ struct EditPlaybackContext::NodePlaybackContext
@@ -1843,7 +1868,28 @@ index a75ca78..96236d0 100644
      bool isPlayPending() const
      {
          return playPending.load (std::memory_order_acquire);
-@@ -641,8 +647,11 @@ void EditPlaybackContext::clearNodes()
+@@ -499,7 +505,20 @@ EditPlaybackContext::ScopedDeviceListReleaser::ScopedDeviceListReleaser (EditPla
+ EditPlaybackContext::ScopedDeviceListReleaser::~ScopedDeviceListReleaser()
+ {
+     if (shouldReallocate)
++    {
+         owner.rebuildDeviceList();
++
++        // DAW: a song that plays goes on with the new devices. The transport would take the stopped playhead for the end.
++        if (owner.nodePlaybackContext && owner.transport.isPlaying() && ! owner.transport.isRecording())
++        {
++            const auto sampleRate = owner.edit.engine.getDeviceManager().getSampleRate();
++
++            if (sampleRate > 0.0 && sampleRate != owner.getSampleRate())
++                owner.nodePlaybackContext->playHead.setPosition (toSamples (owner.getPosition(), sampleRate));
++
++            owner.nodePlaybackContext->playHead.play();
++        }
++    }
+ }
+ 
+ //==============================================================================
+@@ -641,8 +660,11 @@ void EditPlaybackContext::clearNodes()
          mo->stop();
  
      {
@@ -1856,7 +1902,7 @@ index a75ca78..96236d0 100644
  
          for (auto mi : midiInputs)
              mi->prepareToStopRecording (params.targetsToStop);
-@@ -1187,6 +1196,13 @@ void EditPlaybackContext::postPlay()
+@@ -1187,6 +1209,13 @@ void EditPlaybackContext::postPlay()
          nodePlaybackContext->postPlay();
  }
  

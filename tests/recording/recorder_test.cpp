@@ -313,6 +313,61 @@ TEST_CASE_METHOD (Fixture, "a sound card that changes ends a recording and keeps
     CHECK (beats (recorded[0].length) == Approx (4.0).margin (0.1));
 }
 
+TEST_CASE_METHOD (Fixture, "a song plays on when a keyboard is connected or the sound card changes", "[recording]")
+{
+    auto& devices = engine->getDeviceManager();
+    const auto known = devices.getNumMidiInDevices();
+    const auto letTimePass = [&]
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            juce::Thread::sleep (15);
+            juce::Timer::callPendingTimersSynchronously();
+        }
+        settle();
+    };
+
+    moveTo (0);
+    transport.play();
+    play (1.0);
+    REQUIRE (transport.isPlaying());
+
+    REQUIRE (devices.createVirtualMidiDevice ("Keyboard").wasOk());
+    letTimePass();
+    REQUIRE (devices.getNumMidiInDevices() == known + 1);
+    play (1.0);
+    CHECK (transport.isPlaying());
+    CHECK (beats (transport.position()) == Approx (4.0).margin (0.1));
+
+    card.prepareToPlay (48000, blockSize);
+    devices.dispatchPendingUpdates();
+    letTimePass();
+    play (2 * blockSeconds);
+    CHECK (transport.isPlaying());
+    CHECK (beats (transport.position()) == Approx (4.0).margin (0.1));
+}
+
+TEST_CASE_METHOD (Fixture, "a keyboard that is connected during a recording waits until it is over", "[recording]")
+{
+    auto& devices = engine->getDeviceManager();
+    const auto known = devices.getNumMidiInDevices();
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    REQUIRE (recorder.start());
+    play (1.0, {}, { 0.5 });
+
+    REQUIRE (devices.createVirtualMidiDevice ("Keyboard").wasOk());
+    juce::Thread::sleep (10);
+    juce::Timer::callPendingTimersSynchronously();
+    play (1.0);
+    CHECK (recorder.isRecording());
+    CHECK (devices.getNumMidiInDevices() == known);
+    CHECK (stop().size() == 1);
+
+    juce::Thread::sleep (1010);
+    juce::Timer::callPendingTimersSynchronously();
+    CHECK (devices.getNumMidiInDevices() == known + 1);
+}
+
 TEST_CASE_METHOD (Fixture, "what a recording is for stays as it is until it is over", "[recording]")
 {
     REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
