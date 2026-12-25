@@ -1,0 +1,10 @@
+device = drum
+category = drum perc
+character = soft short airy
+genres = afro house
+tags = shaker
+
+model = Shaker
+variation = 30%
+length = 80%
+level = 7.4dB

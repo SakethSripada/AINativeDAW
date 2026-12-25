@@ -4,5 +4,6 @@ character = clean soft
 genres = pop hiphop
 tags = acoustic
 
-model = Kick
+model = Acoustic kick
+transpose = -2st
 level = -0.5dB

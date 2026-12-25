@@ -1,0 +1,9 @@
+device = drum
+category = drum clap
+character = short clean soft
+genres = rnb pop
+tags = snap fingers
+
+model = Finger snap
+variation = 25%
+level = 2dB

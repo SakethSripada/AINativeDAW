@@ -59,7 +59,7 @@ private:
     struct Noise
     {
         Band band;
-        double gain = 0, level = 0, decay = 0, shortDecay = 0;
+        double gain = 0, level = 0, decay = 0, shortDecay = 0, risen = 0, rise = 1;
         int strikesLeft = 0, untilStrike = 0, spacing = 0;
 
         bool hasEnded() const                           { return strikesLeft == 0 && level < silence; }

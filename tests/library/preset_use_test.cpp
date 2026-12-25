@@ -162,6 +162,7 @@ TEST_CASE ("every preset that sounds without a pack is heard soon", "[commands][
     std::set<std::string> done;
     for (auto& p : presets::all())
     {
+        if (! p.isFactory) continue;                    // saved by another test, with a sample that is gone by now
         if (p.device == "instrument" || ! done.insert (p.device).second) continue;
         INFO (p.device << ": " << p.name);
         const auto start = std::chrono::steady_clock::now();

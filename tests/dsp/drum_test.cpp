@@ -97,6 +97,38 @@ TEST_CASE ("each drum has the sound of its name", "[drum]")
     CHECK (lengthOf (hit (Model::closedHat, { { "length", 300 } })) > 2.0 * lengthOf (hit (Model::closedHat)));
 }
 
+TEST_CASE ("drums of one kind differ in more than their settings can", "[drum]")
+{
+    // Where the energy lies, in shares of six bands.
+    const auto bandsOf = [] (Model model)
+    {
+        const auto audio = hit (model);
+        std::vector<double> shares;
+        for (double low : { 30.0, 150.0, 600.0, 2000.0, 5000.0, 9000.0 }) shares.push_back (shareBetween (audio, low, low * 2.5));
+        shares.push_back (lengthOf (audio) / 500.0);
+        return shares;
+    };
+
+    for (std::size_t a = 0; a < std::size (drum::models); ++a)
+        for (std::size_t b = a + 1; b < std::size (drum::models); ++b)
+        {
+            if (drum::families[a] != drum::families[b]) continue;
+            const auto one = bandsOf ((Model) a), other = bandsOf ((Model) b);
+            double difference = 0;
+            for (std::size_t i = 0; i < one.size(); ++i) difference += std::abs (one[i] - other[i]);
+            INFO (drum::models[a] << " and " << drum::models[b] << " differ by " << difference);
+            CHECK (difference > 0.08);
+        }
+}
+
+TEST_CASE ("a shaker swells instead of being struck", "[drum]")
+{
+    const auto shaker = hit (Model::shaker), tambourine = hit (Model::tambourine);
+    const auto first = [] (const Stereo& s) { return energy (std::span (s.left).first (240)) / energy (s.left); };
+    CHECK (first (shaker) < 0.1);
+    CHECK (first (tambourine) > first (shaker));
+}
+
 TEST_CASE ("a clap is several hands", "[drum]")
 {
     const auto clap = hit (Model::clap);
@@ -109,7 +141,11 @@ TEST_CASE ("a clap is several hands", "[drum]")
 TEST_CASE ("drums are balanced against each other at the same level", "[drum]")
 {
     const std::pair<Model, double> expected[] { { Model::kick, -5.5 }, { Model::snare, -5 }, { Model::clap, -6.5 }, { Model::closedHat, -13 }, { Model::openHat, -13 },
-                                                { Model::rim, -9 }, { Model::tom, -5.5 }, { Model::perc, -8.5 }, { Model::cowbell, -8.5 } };
+                                                { Model::rim, -9 }, { Model::tom, -5.5 }, { Model::perc, -8.5 }, { Model::cowbell, -8.5 },
+                                                { Model::boomKick, -5.5 }, { Model::punchKick, -6.5 }, { Model::acousticKick, -5.5 }, { Model::machineSnare, -5 }, { Model::crackSnare, -6.5 },
+                                                { Model::looseSnare, -6 }, { Model::bigClap, -6.5 }, { Model::snap, -9 }, { Model::noiseClosedHat, -13 }, { Model::noiseOpenHat, -12 },
+                                                { Model::ringingClosedHat, -13 }, { Model::ringingOpenHat, -13 }, { Model::shaker, -14 }, { Model::tambourine, -11.5 }, { Model::ride, -13.5 },
+                                                { Model::crash, -9.5 } };
 
     for (auto [model, db] : expected)
     {
@@ -209,7 +245,7 @@ TEST_CASE ("drum: reports how long every drum rings on", "[drum]")
 {
     using P = drum::Parameter;
 
-    for (float model = 0; model <= 8; ++model)
+    for (float model = 0; model < (float) std::size (drum::models); ++model)
         for (float length : { 30.0f, 100.0f, 400.0f })
         {
             DrumDevice device;

@@ -1,0 +1,10 @@
+device = drum
+category = drum perc
+character = short hard bright
+genres = trap drill
+tags = crash cymbal
+
+model = Crash
+length = 22%
+snap = 75%
+level = 2.3dB

@@ -40,6 +40,16 @@ struct ParameterInfo
         return info;
     }
 
+    /** Which choices belong together, a number for each. Menus show them in the order of these. */
+    std::span<const int> groups {};
+
+    constexpr ParameterInfo groupedBy (std::span<const int> g) const
+    {
+        auto info = *this;
+        info.groups = g;
+        return info;
+    }
+
     /** What projects and the engine know the setting by. */
     constexpr std::string_view storedId() const         { return oldId.empty() ? id : oldId; }
 };

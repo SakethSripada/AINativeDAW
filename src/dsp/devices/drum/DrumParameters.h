@@ -13,10 +13,25 @@ enum Parameter : std::size_t
     numParameters
 };
 
-enum class Model { kick, snare, clap, closedHat, openHat, rim, tom, perc, cowbell };
+/** Projects know them by their number, so new ones go to the end. */
+enum class Model
+{
+    kick, snare, clap, closedHat, openHat, rim, tom, perc, cowbell,
+    boomKick, punchKick, acousticKick, machineSnare, crackSnare, looseSnare, bigClap, snap,
+    noiseClosedHat, noiseOpenHat, ringingClosedHat, ringingOpenHat, shaker, tambourine, ride, crash
+};
+
+/** What kind of drum a model is, in the order that they are shown. */
+enum class Family { kick, snare, clap, closedHat, openHat, rim, tom, perc, cowbell, shaker, ride, crash };
 enum class PlayMode { oneShot, gate };
 
-inline constexpr std::string_view models[] { "Kick", "Snare", "Clap", "Closed hat", "Open hat", "Rim", "Tom", "Perc", "Cowbell" };
+inline constexpr std::string_view models[] { "Kick", "Snare", "Clap", "Closed hat", "Open hat", "Rim", "Tom", "Perc", "Cowbell",
+    "Boom kick", "Punch kick", "Acoustic kick", "Machine snare", "Crack snare", "Loose snare", "Big clap", "Finger snap",
+    "Noise closed hat", "Noise open hat", "Ringing closed hat", "Ringing open hat", "Shaker", "Tambourine", "Ride", "Crash" };
+
+/** The Family of each. */
+inline constexpr int families[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 3, 4, 9, 9, 10, 11 };
+static_assert (std::size (models) == (std::size_t) Model::crash + 1 && std::size (families) == std::size (models));
 inline constexpr std::string_view playModes[] { "One-shot", "Gate" };
 
 /** Every model sounds right with everything else at its default, so the settings that shape
@@ -27,7 +42,7 @@ inline constexpr auto parameterTable = []
     using enum Scale;
     std::array<ParameterInfo, numParameters> t {};
 
-    t[model]      = { "model", "Sound", 0, 8, 0, none, linear, models, "Which drum it is." };
+    t[model]      = ParameterInfo { "model", "Sound", 0, (float) std::size (models) - 1, 0, none, linear, models, "Which drum it is." }.groupedBy (families);
     t[mode]       = { "mode", "Mode", 0, 1, 0, none, linear, playModes, "One-shot rings out, gate stops with the note." };
     t[transpose]  = { "transpose", "Transpose", -24, 24, 0, semitones, linear, {}, "Shifts the pitch. C4 plays the drum at its natural pitch." };
     t[tune]       = { "tune", "Tune", -100, 100, 0, cents, linear, {}, "Fine tuning." };

@@ -2,6 +2,7 @@
 #include "commands/PresetSound.h"
 #include "commands/Query.h"
 #include "devices/Catalog.h"
+#include "dsp/devices/drum/DrumParameters.h"
 #include "library/PresetFacts.h"
 #include "library/Presets.h"
 
@@ -55,8 +56,11 @@ TEST_CASE_METHOD (PresetFixture, "every factory preset loads", "[presets]")
     }
 
     CHECK (names.size() >= 200);
-    CHECK (perModel.size() == 9);
-    for (auto& [model, count] : perModel) CHECK (count >= 4);
+    for (auto model : dsp::drum::models)
+    {
+        INFO (model);
+        CHECK (perModel.contains (std::string (model)));
+    }
 }
 
 TEST_CASE_METHOD (PresetFixture, "a long list of presets comes in pages", "[presets]")

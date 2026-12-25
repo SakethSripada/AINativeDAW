@@ -1,0 +1,9 @@
+device = drum
+category = drum perc
+character = bright metallic
+genres = pop house
+tags = tambourine jingle
+
+model = Tambourine
+variation = 25%
+level = 2.6dB

@@ -1,0 +1,9 @@
+device = drum
+category = drum perc
+character = metallic long clean
+genres = house techno
+tags = ride cymbal
+
+model = Ride
+length = 70%
+level = 6.9dB

@@ -3,10 +3,10 @@ category = drum snare
 character = thick dirty
 genres = boombap hiphop
 
-model = Snare
-transpose = -3st
-length = 120%
+model = Loose snare
+transpose = -1st
+length = 90%
 body = 70%
 noise = 50%
 drive = 10dB
-level = -1.7dB
+level = 2.0dB

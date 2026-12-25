@@ -9,7 +9,8 @@ namespace daw::ui
 class ChoiceGrid final : public ParameterControl, public HintSource
 {
 public:
-    struct Cell { int choice = 0; juce::String label; const char* glyph = nullptr; };      // a path on a grid of 24 units
+    /** The glyph is a path on a grid of 24 units. A cell that stands for several choices is lit for the others as well. */
+    struct Cell { int choice = 0; juce::String label; const char* glyph = nullptr; std::vector<int> others {}; };
     struct Row { juce::String heading; std::vector<Cell> cells; };
 
     ChoiceGrid (ShownDevice&, std::string_view id, std::vector<Row>);
@@ -38,5 +39,6 @@ private:
 
     juce::Rectangle<int> areaOf (std::size_t row, std::size_t cell) const;
     int choiceAt (juce::Point<int>) const;          // -1 for none
+    static bool holds (const Cell& c, int choice)   { return c.choice == choice || std::ranges::find (c.others, choice) != c.others.end(); }
 };
 }

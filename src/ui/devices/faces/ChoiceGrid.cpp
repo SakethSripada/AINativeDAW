@@ -26,7 +26,7 @@ juce::Rectangle<int> ChoiceGrid::areaOf (int choice) const
 {
     for (std::size_t r = 0; r < rows.size(); ++r)
         for (std::size_t c = 0; c < rows[r].cells.size(); ++c)
-            if (rows[r].cells[c].choice == choice) return areaOf (r, c);
+            if (holds (rows[r].cells[c], choice)) return areaOf (r, c);
     return {};
 }
 
@@ -52,7 +52,7 @@ void ChoiceGrid::paint (juce::Graphics& g)
         {
             const auto& cell = rows[r].cells[c];
             const auto area = areaOf (r, c);
-            const bool isChosen = cell.choice == shown;
+            const bool isChosen = holds (cell, shown);
             if (isChosen) drawRaised (g, area.toFloat(), isEnabled() ? device.look().face() : shade::faceOff, size::radiusItem);
             else          drawSunk (g, area.toFloat(), size::radiusItem, cell.choice == hovered ? color::wellHover : color::well);
             g.setColour (! isEnabled() ? color::textOff : isChosen ? color::ink : cell.choice == hovered ? color::text : color::text2);
@@ -84,7 +84,8 @@ void ChoiceGrid::mouseDown (const juce::MouseEvent& e)
 {
     if (! isEnabled()) return;
     if (e.mods.isPopupMenu()) return showMenu ({});
-    if (const int choice = choiceAt (e.getPosition()); choice >= 0 && choice != juce::roundToInt (value())) device.set (id, choice);
+    const int choice = choiceAt (e.getPosition());
+    if (choice >= 0 && areaOf (choice) != areaOf (juce::roundToInt (value()))) device.set (id, choice);
 }
 
 bool ChoiceGrid::keyPressed (const juce::KeyPress& key)
@@ -99,6 +100,6 @@ bool ChoiceGrid::keyPressed (const juce::KeyPress& key)
 Hint ChoiceGrid::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
     const int choice = choiceAt (p);
-    return { choice >= 0 ? toJuce (info().choices[(std::size_t) choice]) : toJuce (info().name), { { "Click", "Choose" }, { "Right click", "Menu" } } };
+    return { choice >= 0 ? toJuce (info().choices[(std::size_t) (areaOf (choice) == areaOf (shown) ? shown : choice)]) : toJuce (info().name), { { "Click", "Choose" }, { "Right click", "Menu" } } };
 }
 }

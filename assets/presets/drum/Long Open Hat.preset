@@ -3,9 +3,9 @@ category = drum open hat
 character = long wide
 genres = house techno
 
-model = Open hat
-length = 180%
+model = Noise open hat
+length = 150%
 snap = 40%
-noise = 60%
+noise = 50%
 width = 70%
-level = 5dB
+level = 3.9dB

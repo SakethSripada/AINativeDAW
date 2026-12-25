@@ -1,0 +1,11 @@
+device = drum
+category = drum perc
+character = dark long warm
+genres = lofi hiphop
+tags = ride cymbal jazz
+
+model = Ride
+transpose = -3st
+brightness = -35%
+variation = 30%
+level = 9.0dB

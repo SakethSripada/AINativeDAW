@@ -3,10 +3,11 @@ category = drum kick
 character = hard dirty
 genres = rage hyperpop
 
-model = Kick
+model = Punch kick
+transpose = -2st
 length = 110%
 snap = 85%
-drive = 24dB
+drive = 16dB
 noise = 55%
 brightness = 25%
 level = -3.9dB

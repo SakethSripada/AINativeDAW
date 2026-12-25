@@ -1,0 +1,12 @@
+device = drum
+category = drum perc
+character = long soft
+genres = lofi house
+tags = shaker maraca
+
+model = Shaker
+transpose = -7st
+length = 160%
+brightness = -75%
+variation = 30%
+level = 9.9dB

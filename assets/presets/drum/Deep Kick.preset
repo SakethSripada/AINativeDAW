@@ -3,9 +3,9 @@ category = drum kick
 character = deep long soft
 genres = house
 
-model = Kick
+model = Boom kick
 transpose = -3st
-length = 170%
+length = 100%
 snap = 35%
 noise = 25%
 brightness = -20%

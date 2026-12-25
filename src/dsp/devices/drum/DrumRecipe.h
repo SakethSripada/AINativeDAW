@@ -22,6 +22,7 @@ struct Recipe
         double lowCut = 20, lowCutQ = 0.7071, highCut = 20000, highCutQ = 0.7071;
         int strikes = 1;                        // the last one has the decay, the others are short
         double spacing = 0;                     // seconds between strikes
+        double rise = 0;                        // seconds until a strike is there; none for what is hit
     };
 
     /** Square waves at unrelated pitches, which the ear takes for metal. */

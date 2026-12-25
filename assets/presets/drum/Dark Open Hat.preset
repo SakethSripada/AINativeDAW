@@ -3,10 +3,10 @@ category = drum open hat
 character = dark lofi
 genres = lofi boombap
 
-model = Open hat
+model = Ringing open hat
 length = 90%
 snap = 30%
-brightness = -50%
+brightness = -25%
 drive = 6dB
 variation = 25%
-level = 7.3dB
+level = 5.5dB

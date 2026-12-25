@@ -4,8 +4,8 @@ character = metallic
 genres = techno drill
 tags = metal
 
-model = Closed hat
-length = 110%
+model = Ringing closed hat
+length = 85%
 body = 75%
 noise = 15%
 brightness = -10%

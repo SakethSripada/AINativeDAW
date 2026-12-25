@@ -1,0 +1,9 @@
+device = drum
+category = drum perc
+character = bright long wide
+genres = pop dnb
+tags = crash cymbal
+
+model = Crash
+width = 70%
+level = 2.1dB

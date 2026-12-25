@@ -139,6 +139,9 @@ TEST_CASE ("the full page of every device has each setting exactly once", "[ui][
             for (auto& id : settingsOnPage (b)) if (part == 0 || std::ranges::count (inFrame, std::string_view (id)) == 0) shown.push_back (id);
         }
         std::ranges::sort (shown);
+
+        // Its sounds are too many for a grid, which has the families. The list below it has them all.
+        if (type.id == "drum") if (const auto model = std::ranges::find (shown, "model"); model != shown.end()) shown.erase (model);
         CHECK (shown == all);
     }
 }

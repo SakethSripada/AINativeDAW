@@ -4,8 +4,8 @@ character = long thick
 genres = pop house
 tags = wide
 
-model = Clap
-length = 170%
+model = Big clap
+length = 110%
 snap = 25%
 body = 90%
 width = 80%

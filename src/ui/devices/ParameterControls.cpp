@@ -100,6 +100,14 @@ ParameterChoice::ParameterChoice (ShownDevice& d, std::string_view name, juce::S
 
     std::vector<Dropdown::Item> items;
     for (std::size_t i = 0; i < info().choices.size(); ++i) items.push_back ({ (int) i + 1, toJuce (info().choices[i]) });
+
+    if (const auto groups = info().groups; ! groups.empty())
+    {
+        const auto groupOf = [&] (const Dropdown::Item& item) { return groups[(std::size_t) item.id - 1]; };
+        std::ranges::stable_sort (items, {}, groupOf);
+        for (std::size_t i = 1; i < items.size(); ++i) items[i].startsGroup = groupOf (items[i]) != groupOf (items[i - 1]);
+    }
+
     dropdown.setItems (std::move (items));
     dropdown.setTooltip (tooltipFor (info()));
     dropdown.onChange = [this] (int item) { device.set (id, item - 1); };

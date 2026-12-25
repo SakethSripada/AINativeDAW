@@ -90,6 +90,9 @@ one sound on one track. `snare.length` is a setting of one drum, `velocity`, `va
 are those of all. Drums with the same `choke` number cut each other off. `src/dsp/devices/kit` only sends
 notes to the drums, and those that are silent cost nothing.
 
+The sound of a drum is one of 25 recipes (`src/dsp/devices/drum/DrumRecipe.cpp`), such as four kicks and four snares.
+Projects know them by their number, so new ones go to the end; `families` says where they are shown.
+
 Notes for a track that plays a kit are written and printed by the names of its drums, `kick: 1 3; hat: 1..4.5/.5`
 (`src/commands/DrumLanes.h`), and the piano roll writes them on its keys.
 

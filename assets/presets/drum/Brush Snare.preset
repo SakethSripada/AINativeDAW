@@ -4,7 +4,8 @@ character = soft airy long
 genres = lofi hiphop
 tags = jazz
 
-model = Snare
+model = Loose snare
+transpose = 5st
 length = 130%
 snap = 10%
 body = 20%
@@ -12,4 +13,4 @@ noise = 55%
 brightness = -15%
 variation = 50%
 velocity = 80%
-level = 1.2dB
+level = 2.6dB

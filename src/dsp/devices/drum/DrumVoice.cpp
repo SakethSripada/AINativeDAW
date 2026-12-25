@@ -65,6 +65,7 @@ void DrumVoice::start (const Recipe& recipe, const Hit& hit, double rate)
             noise.shortDecay = decayFor (std::max (0.001, n.spacing * 1.6), rate);
             noise.strikesLeft = n.strikes;
             noise.spacing = (int) (n.spacing * rate);
+            noise.rise = n.rise > 0.0 ? 1.0 - std::exp (-3.0 / (n.rise * rate)) : 1.0;
         }
 
     if (recipe.metal.gain > 0.0)
@@ -150,9 +151,9 @@ double DrumVoice::Noise::nextLevel()
         --strikesLeft;
     }
 
-    const double now = level;
+    risen += rise * (level - risen);
     level *= strikesLeft > 0 ? shortDecay : decay;
-    return now;
+    return risen;
 }
 
 double DrumVoice::nextSkin()

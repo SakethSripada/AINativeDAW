@@ -4,10 +4,10 @@ character = short bright
 genres = plugg rnb
 tags = snap
 
-model = Clap
-transpose = 7st
-length = 30%
-snap = 90%
-body = 20%
-brightness = 30%
-level = -3.8dB
+model = Finger snap
+transpose = 2st
+length = 80%
+snap = 70%
+body = 50%
+brightness = 35%
+level = 0.9dB

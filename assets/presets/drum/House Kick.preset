@@ -3,11 +3,11 @@ category = drum kick
 character = hard deep short
 genres = house techno
 
-model = Kick
-transpose = 0st
+model = Punch kick
+transpose = -2st
 length = 105%
 snap = 60%
 noise = 30%
-drive = 10dB
+drive = 3dB
 brightness = 10%
 level = 0.7dB

@@ -3,10 +3,10 @@ category = drum hat
 character = noisy wide
 genres = house pop
 
-model = Closed hat
+model = Noise closed hat
 length = 120%
-body = 20%
-noise = 75%
+body = 50%
+noise = 60%
 brightness = 10%
 width = 70%
 level = 2.9dB

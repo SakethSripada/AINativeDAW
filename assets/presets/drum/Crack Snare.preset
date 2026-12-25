@@ -3,11 +3,11 @@ category = drum snare
 character = hard bright short
 genres = drill trap
 
-model = Snare
-transpose = 5st
+model = Crack snare
+transpose = 2st
 length = 55%
 snap = 95%
 body = 45%
 brightness = 35%
 drive = 8dB
-level = -4.1dB
+level = -6.6dB
