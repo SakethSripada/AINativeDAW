@@ -8,6 +8,20 @@ const $ = (q, from = document) => from.querySelector(q)
 songView($('.song'))
 beatView($('.beat'))
 
+// The program rises to its full size over the first half screen of scrolling, while the headline leaves
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const root = document.documentElement.style
+  let due = false
+  const move = () => {
+    due = false
+    const way = Math.min(1, Math.max(0, scrollY / (innerHeight * .5)))
+    root.setProperty('--rise', (1 - (1 - way) ** 2).toFixed(4))
+    root.setProperty('--gone', Math.min(1, scrollY / (innerHeight * .4)).toFixed(4))
+  }
+  const ask = () => { if (!due) { due = true; requestAnimationFrame(move) } }
+  addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); move()
+}
+
 // The film plays silently while it is in view, and from the beginning once it is asked for with sound.
 {
   const video = $('.shot video'), button = $('#playFilm'), still = matchMedia('(prefers-reduced-motion: reduce)').matches
