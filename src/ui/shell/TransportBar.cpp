@@ -235,7 +235,7 @@ void TransportBar::frame (double seconds)
 
     // It breathes, in steps that nobody can tell apart.
     const auto breath = 0.65f + 0.35f * (float) std::sin (seconds * juce::MathConstants<double>::twoPi / 1.6);
-    record.setGlow (motion::isReduced ? 1.0f : isRecording ? std::round (breath * 24.0f) / 24.0f : 0.6f);
+    record.setGlow (! isRecording ? 0.6f : motion::isReduced ? 1.0f : std::round (breath * 24.0f) / 24.0f);
     loop.setToggleState (workspace.transport.isLooping(), juce::dontSendNotification);
     metronome.setToggleState (workspace.transport.isMetronomeOn(), juce::dontSendNotification);
 }
