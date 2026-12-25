@@ -91,6 +91,8 @@ private:
     juce::var getDragSourceDescription (const juce::SparseSet<int>&) override;
     juce::String getNameForRow (int row) override;
     juce::String getTooltipForRow (int row) override;
-    void keptSoundsChanged() override       { update(); }
+    void keptSoundsChanged() override;
+    std::optional<SoundRow> rowAt (int) const;
+    int nearest (const SoundRow&, int before) const;        // where such a row is now, or -1
 };
 }

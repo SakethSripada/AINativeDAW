@@ -30,7 +30,7 @@ bool TypingKeys::keyPressed (const juce::KeyPress& press, juce::Component*)
 {
     if (! on || press.getModifiers().isAnyModifierKeyDown()) return false;
     const int code = press.getKeyCode();
-    if (code <= 0 || code > 127) return false;
+    if (code <= ' ' || code > '~') return false;
     const char key = (char) juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) code);
 
     if (key == '-' || key == '=')
@@ -42,7 +42,7 @@ bool TypingKeys::keyPressed (const juce::KeyPress& press, juce::Component*)
     int pitch = lowest;
     if (const auto i = lowerRow.find (key); i != std::string_view::npos)      pitch += (int) i;
     else if (const auto j = upperRow.find (key); j != std::string_view::npos) pitch += 12 + (int) j;
-    else return false;
+    else return true;               // between the keys: a slip while playing must not change the song
 
     // Holding a key down repeats it.
     if (pitch <= 127 && held.try_emplace (code, pitch).second) recording.noteOn (pitch, velocity);

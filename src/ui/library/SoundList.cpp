@@ -46,26 +46,48 @@ void SoundList::start()
 void SoundList::update()
 {
     const auto scroll = list.getViewport()->getViewPositionY();
+    const auto chosen = rowAt (list.getSelectedRow());
     const int before = list.getSelectedRow();
-    const auto old = before >= 0 && before < getNumRows() ? std::optional (rows.rows()[(std::size_t) before]) : std::nullopt;
     onList();
     list.updateContent();
     list.getViewport()->setViewPosition (0, scroll);
     list.repaint();
-    if (! old) return;
+    if (! chosen) return;
 
-    int nearest = -1;
-    for (int i = 0; i < getNumRows(); ++i)
+    const int now = nearest (*chosen, before);
+    juce::SparseSet<int> selected;
+    if (now >= 0) selected.addRange ({ now, now + 1 });
+    list.setSelectedRows (selected, juce::dontSendNotification);
+    lastSelected = now;
+}
+
+/** Favorites and recent sounds come first, so what is added there would push the row that was just used away from
+    the pointer. */
+void SoundList::keptSoundsChanged()
+{
+    auto& view = *list.getViewport();
+    const int before = view.getViewPositionY() / rowHeight;
+    const auto top = rowAt (before);
+    update();
+    if (const int now = top ? nearest (*top, before) : -1; now >= 0)
+        view.setViewPosition (0, view.getViewPositionY() + (now - before) * rowHeight);
+}
+
+std::optional<SoundRow> SoundList::rowAt (int number) const
+{
+    return number >= 0 && number < (int) rows.rows().size() ? std::optional (rows.rows()[(std::size_t) number]) : std::nullopt;
+}
+
+int SoundList::nearest (const SoundRow& wanted, int before) const
+{
+    int found = -1;
+    for (int i = 0; i < (int) rows.rows().size(); ++i)
     {
         const auto& row = rows.rows()[(std::size_t) i];
-        const bool isSame = row.type == old->type && row.id == old->id && row.text == old->text && row.item.id() == old->item.id();
-        if (isSame && (nearest < 0 || std::abs (i - before) < std::abs (nearest - before))) nearest = i;
+        const bool isSame = row.type == wanted.type && row.id == wanted.id && row.text == wanted.text && row.item.id() == wanted.item.id();
+        if (isSame && (found < 0 || std::abs (i - before) < std::abs (found - before))) found = i;
     }
-
-    juce::SparseSet<int> selected;
-    if (nearest >= 0) selected.addRange ({ nearest, nearest + 1 });
-    list.setSelectedRows (selected, juce::dontSendNotification);
-    lastSelected = nearest;
+    return found;
 }
 
 bool SoundList::choose (const std::string& id, bool shouldHear)

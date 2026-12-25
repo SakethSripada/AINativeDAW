@@ -5,8 +5,8 @@
 namespace daw::ui
 {
 /** Plays the current track from the letters of the computer's keyboard, laid out like piano keys:
-    Z is C4 and Q is C5, with the black keys on the row above each. While this is on, those keys are
-    not shortcuts. */
+    Z is C4 and Q is C5, with the black keys on the row above each. While this is on, letters, digits
+    and signs are not shortcuts, also those between the keys. */
 class TypingKeys final : public juce::KeyListener
 {
 public:

@@ -200,6 +200,19 @@ TEST_CASE ("favorites and recent sounds are kept for the next project", "[ui][li
     CHECK_FALSE (f.lists ("Favorites"));
 }
 
+TEST_CASE ("the row under the pointer stays there when a sound becomes a favorite", "[ui][library]")
+{
+    LibraryFixture f;
+    f.open ("Keys");
+    f.open ("Bell");
+    auto& box = f.in<SoundList>().box();
+    const auto y = [&] { return box.getRowPosition (f.rowOf ("Glass Bell"), true).getY(); };
+    const int before = y(), row = f.rowOf ("Glass Bell");
+    f.kept.setFavorite (LibraryFixture::sound ("Glass Bell").id(), true);
+    CHECK (f.rowOf ("Glass Bell") == row + 1);
+    CHECK (y() == before);
+}
+
 TEST_CASE ("files from outside can be dropped, and folders join the library", "[ui][library]")
 {
     LibraryFixture f;

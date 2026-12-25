@@ -129,6 +129,8 @@ TEST_CASE_METHOD (Studio, "letters are shortcuts again when the typing keyboard 
     CHECK_FALSE (keys.keyPressed (juce::KeyPress ('m'), nullptr));
     view->perform (Action::typingKeyboard);
     CHECK (keys.keyPressed (juce::KeyPress ('m'), nullptr));
+    CHECK (keys.keyPressed (juce::KeyPress ('a'), nullptr));                // no note, but no slip into a shortcut either
+    CHECK_FALSE (keys.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey), nullptr));
     CHECK_FALSE (keys.keyPressed (juce::KeyPress ('m', juce::ModifierKeys::shiftModifier, 0), nullptr));
     CHECK_FALSE (keys.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey), nullptr));
     CHECK_FALSE (keys.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey, juce::ModifierKeys::shiftModifier, 0), nullptr));     // records
