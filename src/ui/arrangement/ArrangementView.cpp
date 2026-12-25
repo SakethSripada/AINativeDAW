@@ -266,7 +266,7 @@ void ArrangementView::reveal (TimeRange range)
     if ((double) range.start >= axis.origin && (double) range.end <= axis.origin + (double) shown) return;
     if (range.end - range.start > shown) axis.fit (range.start, range.end, canvas.getWidth() - 20.0, ArrangementState::finest, ArrangementState::coarsest);
     else                                 axis.origin = juce::jmax (0.0, (double) range.start - 24.0 * axis.ticksPerPixel);
-    canvas.timeline.travel (axis, state.scrollY);
+    canvas.timeline.travel (axis, canvas.timeline.view.targetY());
 }
 
 void ArrangementView::reveal (const Destination& d)
@@ -336,8 +336,9 @@ void ArrangementView::rowsMoved()
 /** As little as is needed to show these heights. */
 void ArrangementView::scrollTo (int y, int bottom)
 {
-    const double wanted = juce::jlimit ((double) juce::jmax (0, bottom - canvas.getHeight()), (double) juce::jmax (0, y, bottom - canvas.getHeight()), state.scrollY);
-    if (wanted != state.scrollY) canvas.timeline.travel (canvas.timeline.view.target(), wanted);
+    const double now = canvas.timeline.view.targetY();
+    const double wanted = juce::jlimit ((double) juce::jmax (0, bottom - canvas.getHeight()), (double) juce::jmax (0, y, bottom - canvas.getHeight()), now);
+    if (wanted != now) canvas.timeline.travel (canvas.timeline.view.target(), wanted);
 }
 
 void ArrangementView::frame (double seconds)
@@ -403,7 +404,7 @@ void ArrangementView::performAction (Action a)
     {
         auto axis = state.axis;
         axis.fit (start, end, canvas.getWidth() - 20.0, ArrangementState::finest, ArrangementState::coarsest);
-        canvas.timeline.travel (axis, state.scrollY);
+        canvas.timeline.travel (axis, canvas.timeline.view.targetY());
     };
 
     switch (a)

@@ -45,6 +45,7 @@ public:
 
     /** Where a glide will end. */
     TimeAxis target() const                                     { return isMoving() ? TimeAxis { wantedScale, origin.target() } : axis; }
+    double targetY() const                                      { return isMoving() ? height.target() : y; }
 
 private:
     struct Anchor { double pixel, tick; };

@@ -301,3 +301,23 @@ TEST_CASE ("duplicating what a clip plays puts the copy behind it, in one step",
     CHECK (f.scene().clipList()[1].pattern != f.scene().clipList()[0].pattern);
     CHECK (f.target().clip == f.scene().clipList()[1].number);
 }
+
+TEST_CASE_METHOD (Opened, "what is added far down and far along comes into view both ways", "[ui][open]")
+{
+    const juce::ScopedValueSetter<bool> moving (motion::isReduced, false);
+    const auto settle = [] { for (int i = 0; i < 90; ++i) frame(); };
+    juce::String tracks;
+    for (int i = 0; i < 30; ++i) tracks << "track.add('T" << i << "')\n";
+    REQUIRE (state().run ("Tracks", tracks));
+    settle();
+    add ("k = track.add('Last'); device.add(k, 'wavetable'); clip.add(k, at=200, len=2bar, notes='C4@1:4')");
+    settle();
+
+    auto& song = view->song();
+    const auto* row = song.timeline().layout.rowOf (31);
+    REQUIRE (row != nullptr);
+    CHECK (row->y >= song.viewState().top());
+    CHECK (row->bottom() <= song.viewState().top() + song.timeline().getHeight());
+    CHECK (song.viewState().axis.toX (199 * bar) >= 0.0);
+    CHECK (song.viewState().axis.toX (199 * bar) < song.timeline().getWidth());
+}
