@@ -32,8 +32,9 @@ struct ExportOptions
         headroom            // turned down only if a peak is above the ceiling
     };
 
-    juce::File file;                                    // .wav, .aiff or .flac; names the mix
-    int bitDepth = 24;                                  // 16 is dithered; 32 is floating point
+    juce::File file;                                    // .wav, .aiff, .flac or .mp3; names the mix
+    int bitDepth = 24;                                  // 16 is dithered; 32 is floating point. MP3 has none
+    int bitRate = 320;                                  // of MP3, in kilobits per second: one of Mp3Format's
     double sampleRate = 48000;
     std::optional<std::pair<notation::Ticks, notation::Ticks>> range;   // the whole song otherwise
     Files files = Files::mix;
@@ -42,6 +43,8 @@ struct ExportOptions
     float loudness = -14.0f;                            // LUFS over the whole mix, for that level
 
     bool allowMissingSamples = false;
+
+    bool isMp3() const                                  { return file.hasFileExtension (".mp3"); }
 
     static constexpr float ceiling = -1.0f;             // decibels, of true peaks
 };

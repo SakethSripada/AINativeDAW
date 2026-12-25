@@ -79,6 +79,21 @@ target_compile_definitions(daw_pffft
     PUBLIC PFFFT_STATIC_DEFINE
     PRIVATE PFFFT_COMMON_NO_DOUBLE PFFFT_DISABLE_WIDE _USE_MATH_DEFINES)
 
+# Writes MP3. Only its library is compiled, without the program, the decoder and the assembly.
+FetchContent_Declare(lame
+    GIT_REPOSITORY https://github.com/rbrito/lame.git
+    GIT_TAG 5af1d9d8ae0a1b1ffb8202e19b3e7a1b8712cdf2
+    SOURCE_SUBDIR none
+    EXCLUDE_FROM_ALL)
+
+FetchContent_MakeAvailable(lame)
+file(GLOB lame_sources ${lame_SOURCE_DIR}/libmp3lame/*.c)
+add_library(daw_lame STATIC ${lame_sources})
+target_include_directories(daw_lame SYSTEM PUBLIC ${lame_SOURCE_DIR}/include
+    PRIVATE ${CMAKE_CURRENT_LIST_DIR}/lame ${lame_SOURCE_DIR}/libmp3lame ${lame_SOURCE_DIR}/mpglib)
+target_compile_definitions(daw_lame PRIVATE HAVE_CONFIG_H $<$<C_COMPILER_ID:MSVC>:_CRT_SECURE_NO_WARNINGS>)
+target_compile_options(daw_lame PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+
 # Plays the recorded instruments. Its CMake asks for these four libraries by tag; a declaration
 # that comes first wins, so they are pinned here.
 FetchContent_Declare(sfizz

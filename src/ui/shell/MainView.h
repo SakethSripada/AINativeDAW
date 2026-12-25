@@ -45,6 +45,7 @@ public:
         juce::String mixerChoices;                          // what it shows, also of earlier sessions
         std::function<void (const juce::String&)> mixerChosen;
         std::function<juce::PopupMenu()> recentSongs;
+        std::function<void (juce::File)> openProject;       // instead of the one that is open
         bool hasSystemMenuBar = false;                      // the menus are not in the window then, see menuModel()
     };
 
@@ -151,6 +152,7 @@ private:
     void viewTitleChanged (View v) override             { ownWindows.updateTitle (v); }
     void paneClicked (Pane&) override;
     std::function<void (juce::File)> folderReceiver() override;
+    std::function<void (juce::File)> projectReceiver() override         { return app.openProject; }
 
     /** Something is in the hand: notes, a value, a view or an edge between views. */
     bool isBusy() const                                 { return workspace.session.isInGesture() || host.isBusy(); }

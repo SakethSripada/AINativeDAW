@@ -34,7 +34,7 @@ std::vector<Recovery::Copy> Recovery::copiesIn (const juce::File& folder) const
 {
     std::vector<Copy> copies;
 
-    for (auto& file : folder.findChildFiles (juce::File::findFiles, false, juce::String ("*") + projectfile::extension))
+    for (auto& file : folder.findChildFiles (juce::File::findFiles, false, projectfile::pattern))
     {
         const auto details = juce::JSON::parse (detailsOf (file));
         const auto name = details["name"].toString(), original = details["original"].toString();

@@ -45,7 +45,7 @@ TEST_CASE ("the export panel offers what there is and starts what was chosen", "
 
     auto* format = findControl<Segmented> (panel, "Format");
     REQUIRE (format != nullptr);
-    ui.click (*format, { format->getWidth() - 10, 10 });
+    ui.click (*format, { format->getWidth() * 5 / 8, 10 });
     findControl<Button> (panel, "Export")->onClick();
     REQUIRE (started.size() == 1);
     CHECK_FALSE (started[0].range);                 // a selection is exported only when it is asked for
@@ -60,6 +60,18 @@ TEST_CASE ("the export panel offers what there is and starts what was chosen", "
     CHECK (started[0].bitDepth == 24);              // FLAC has no 32 bits
     CHECK (started[1].range == std::pair<notation::Ticks, notation::Ticks> { 15360, 2 * 15360 });
     CHECK (started[0].files == ExportOptions::Files::mix);
+
+    auto* rate = findControl<Dropdown> (panel, "Sample rate");
+    rate->setSelected (88200);
+    rate->onChange (88200);
+    ui.click (*format, { format->getWidth() - 10, 10 });
+    CHECK_FALSE (findControl<Dropdown> (panel, "Bit depth")->isVisible());
+    CHECK (findControl<Dropdown> (panel, "Bit rate")->isVisible());
+    findControl<Button> (panel, "Export")->onClick();
+    REQUIRE (started.size() == 3);
+    CHECK (started[2].file.getFileName() == "Beat 1.2.mp3");
+    CHECK (started[2].sampleRate == 44100);         // MP3 ends at 48 kHz
+    CHECK (started[2].bitRate == 320);
 }
 
 TEST_CASE ("a mix that clips is told, with a way to export it below", "[ui][export]")

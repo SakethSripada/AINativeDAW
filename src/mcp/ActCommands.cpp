@@ -146,12 +146,13 @@ struct StartExport
     using Args = AgentExports::Request;
     static constexpr auto args = std::tuple
     {
-        arg ("file",   &Args::file,   "Where to, ending in .wav, .aiff or .flac"),
+        arg ("file",   &Args::file,   "Where to, ending in .wav, .aiff, .flac or .mp3"),
         arg ("range",  &Args::range,  "Bars, instead of the whole song"),
         arg ("files",  &Args::files,  "mix, tracks or both").optional(),
         arg ("ending", &Args::ending, "ring, cut or loop").optional(),
         arg ("level",  &Args::level,  "mixed; headroom, turned down only if a true peak is above -1 dB; full, the highest at -1 dB; or a loudness in LUFS such as '-14', as far as peaks allow").optional(),
         arg ("bits",   &Args::bits,   "16, 24 or 32"),
+        arg ("kbps",   &Args::kbps,   "The bit rate of MP3: 128, 192, 256 or 320"),
         arg ("rate",   &Args::rate,   "Samples per second")
     };
 

@@ -33,6 +33,7 @@ Result<std::string> AgentExports::start (const Project& project, const Request& 
     if (options.file.exists()) return Error { nameOf (options.file) + " exists already; agents can't replace files" };
 
     if (request.bits) options.bitDepth = *request.bits;
+    if (request.kbps) options.bitRate = *request.kbps;
     if (request.rate) options.sampleRate = *request.rate;
 
     if (request.range)
@@ -80,7 +81,7 @@ std::string AgentExports::status() const
         for (auto& c : exporter.clipped())
             if (c.file == file) text += " clips: " + juce::String (c.over, 1).toStdString() + " dB over in " + std::to_string (c.places) + (c.places == 1 ? " place" : " places");
     }
-    if (! exporter.clipped().empty()) text += "\nexport again with level='headroom' to turn all files down by one amount, to true peaks below -1 dB, or bits=32, which holds everything";
+    if (! exporter.clipped().empty()) text += "\nexport again with level='headroom' to turn all files down by one amount, to true peaks below -1 dB, or a WAV file with bits=32, which holds everything";
     return text;
 }
 }

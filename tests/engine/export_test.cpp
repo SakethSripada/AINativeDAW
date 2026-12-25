@@ -1,3 +1,4 @@
+#include "audio/Mp3Format.h"
 #include "commands/SessionFixture.h"
 #include "dsp/dynamics/LoudnessMeter.h"
 #include "engine/Export.h"
@@ -402,4 +403,56 @@ TEST_CASE_METHOD (Fixture, "exports that can't work say why", "[export]")
     auto options = optionsFor ("song.flac");
     options.bitDepth = 32;
     CHECK (contains (errorFor (options), "can't store 32 bits"));
+
+    options = optionsFor ("song.mp3");
+    options.sampleRate = 96000;
+    CHECK (contains (errorFor (options), "32000, 44100, 48000 Hz"));
+    options.sampleRate = 48000;
+    options.bitRate = 300;
+    CHECK (contains (errorFor (options), "128, 192, 256, 320"));
+}
+
+TEST_CASE_METHOD (Fixture, "an MP3 sounds like the mix, has its bit rate and tells players its length", "[export]")
+{
+    run ("p = track.add('Pad'); s = device.add(p, 'synth'); clip.add(p, at=1, len=2bar, notes='C4@1:8 E4@1:8 G4@2:7')");
+    auto options = optionsFor ("song.wav");
+    options.ending = ExportOptions::Ending::cut;
+    options.bitDepth = 32;
+    const auto wav = load (render (options).front());
+
+    for (int bitRate : Mp3Format::bitRates)
+    {
+        INFO (bitRate);
+        options.file = folder.getChildFile (juce::String (bitRate) + ".mp3");
+        options.bitRate = bitRate;
+        const auto file = render (options).front();
+        CHECK ((double) file.getSize() == Approx (bitRate * 125.0 * wav.getNumSamples() / 48000).epsilon (0.03));
+
+        juce::MemoryBlock bytes;
+        REQUIRE (file.loadFileAsData (bytes));
+        const std::string_view head (static_cast<const char*> (bytes.getData()), 400);
+        CHECK (head.find ("Info") != head.npos);
+        CHECK (head.find ("LAME") != head.npos);
+
+        // Coding shifts it by a fixed time, which that frame tells players to leave out.
+        juce::MP3AudioFormat format;
+        const std::unique_ptr<juce::AudioFormatReader> reader (format.createReaderFor (file.createInputStream().release(), true));
+        REQUIRE (reader != nullptr);
+        CHECK (reader->sampleRate == 48000);
+        juce::AudioBuffer<float> mp3 (2, wav.getNumSamples());
+        reader->read (&mp3, 0, mp3.getNumSamples(), 0, true, true);
+
+        double closest = 1;
+        for (int shift = 0; shift < 3000; ++shift)
+        {
+            double error = 0, power = 0;
+            for (int i = 48000; i < 56000; ++i)
+            {
+                error += std::pow (mp3.getSample (0, i + shift) - wav.getSample (0, i), 2);
+                power += std::pow (wav.getSample (0, i), 2);
+            }
+            closest = std::min (closest, error / power);
+        }
+        CHECK (closest < 0.01);
+    }
 }

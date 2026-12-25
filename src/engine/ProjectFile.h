@@ -5,7 +5,10 @@
 /** Saving projects and opening them again. Message thread, except where it says otherwise. */
 namespace daw::projectfile
 {
-inline constexpr const char* extension = ".song";
+inline constexpr const char* extension = ".spritz";
+inline constexpr const char* pattern = "*.spritz;*.song";       // .song was the first, but another program's songs are called that too
+
+inline bool isProject (const juce::File& file)      { return file.hasFileExtension ("spritz;song"); }
 
 /** What a save writes: the project as it was at one moment, which nothing else refers to.
     Taking one is quick. Turning it into a file is not, and any thread may do that. */

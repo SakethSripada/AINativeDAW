@@ -87,7 +87,7 @@ class Desk:
         return text
 
     def copies(self):
-        return list((self.settings / "Recovery").glob("*/*.song"))
+        return list((self.settings / "Recovery").glob("*/*.spritz"))
 
     def shoot(self, name):
         if SHOTS:

@@ -20,6 +20,6 @@ Result<Reading> measure (const juce::File& wav);
 float loudnessAt (const juce::File& wav, float gain);
 
 /** Turns it up or down and writes it in another format, with dither at 16 bits. Takes the place of a file that is there,
-    once it is complete. */
-Status write (const juce::File& wav, const juce::File& destination, juce::AudioFormat&, int bitDepth, float gain);
+    once it is complete. The options say the bit depth and the quality; the rest is that of the audio. */
+Status write (const juce::File& wav, const juce::File& destination, juce::AudioFormat&, const juce::AudioFormatWriterOptions&, float gain);
 }

@@ -14,8 +14,8 @@ public:
     ToolWindow (const juce::String& title, std::unique_ptr<juce::Component> content, juce::Component* owner, std::function<void()> closed)
         : DocumentWindow (title, ui::color::panel, DocumentWindow::closeButton), onClose (std::move (closed))
     {
+        setUsingNativeTitleBar (true);              // first, or the room for a title bar of its own goes to the content
         setContentOwned (content.release(), true);
-        setUsingNativeTitleBar (true);
         centreAroundComponent (owner, getWidth(), getHeight());
         setVisible (true);
     }

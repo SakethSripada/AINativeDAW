@@ -12,7 +12,7 @@ juce_add_gui_app(SpritzDAW
     BUNDLE_ID org.spritzdaw.app
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Recording needs the microphone."
-    DOCUMENT_EXTENSIONS song)
+    DOCUMENT_EXTENSIONS spritz)
 
 target_sources(SpritzDAW PRIVATE
     Autosave.cpp

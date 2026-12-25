@@ -42,9 +42,9 @@ def test_save(desk):
     desk.xdotool("key", "ctrl+s")
     time.sleep(1.5)
     desk.shoot("save-dialog.png")
-    target = desk.home / "Night bus 1.2.song"
+    target = desk.home / "Night bus 1.2.spritz"
     desk.xdotool("key", "ctrl+a")
-    desk.xdotool("type", "--delay", "30", str(target)[:-5])
+    desk.xdotool("type", "--delay", "30", str(target.with_suffix("")))
     desk.shoot("save-dialog-typed.png")
     desk.xdotool("key", "Return")
     time.sleep(0.5)
@@ -56,7 +56,7 @@ def test_save(desk):
     desk.ask("edit", label="Faster", script="song.tempo = 150")
     desk.click(900, 560)                # without a window manager nothing has the focus once a dialog closes
     desk.xdotool("key", "ctrl+s")
-    backups = wait_for("a backup", lambda: list((desk.home / "Backups").glob("Night bus 1.2 *.song")))
+    backups = wait_for("a backup", lambda: list((desk.home / "Backups").glob("Night bus 1.2 *.spritz")))
     assert 'bpm="97' in backups[0].read_text()
     wait_for("the new version", lambda: 'bpm="150' in target.read_text())
 

@@ -236,6 +236,26 @@ TEST_CASE ("files from outside can be dropped, and folders join the library", "[
     CHECK_FALSE (f.sounds.folders().back().mayAgentsUse);        // not until the user says so
 }
 
+TEST_CASE ("a project that is dropped on the window is opened, wherever it lands", "[ui][library]")
+{
+    UiFixture ui;
+    juce::File opened;
+    ui::MainView::Host host;
+    host.openProject = [&] (const juce::File& file) { opened = file; };
+    ui::MainView view (ui.session, ui.transport, std::move (host));
+    view.setSize (1200, 800);
+    const auto path = [] (const char* name) { return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (name).getFullPathName(); };
+
+    for (auto* name : { "Beat 1.2.spritz", "Older.song" })
+    {
+        REQUIRE (view.isInterestedInFileDrag ({ path (name) }));
+        view.fileDragMove ({ path (name) }, 600, 300);
+        view.filesDropped ({ path (name) }, 600, 300);
+        CHECK (opened.getFileName() == name);
+    }
+    CHECK_FALSE (view.isInterestedInFileDrag ({ path ("a.spritz"), path ("b.spritz") }));
+}
+
 TEST_CASE ("previews follow the song's tempo and key", "[ui][library]")
 {
     LibraryFixture f;

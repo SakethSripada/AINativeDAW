@@ -1,4 +1,5 @@
 #include "ExportPanel.h"
+#include "audio/Mp3Format.h"
 #include "ui/mixer/LoudnessTarget.h"
 #include "ui/support/TimeText.h"
 #include "ui/theme/Surface.h"
@@ -10,7 +11,7 @@ namespace
 {
 constexpr int firstTarget = 100;                  // in the menu of levels, after what isn't a loudness
 constexpr int margin = 16, buttonHeight = 24, lineHeight = 18, statusHeight = 3 * lineHeight;
-const juce::StringArray extensions { ".wav", ".aiff", ".flac" };
+const juce::StringArray extensions { ".wav", ".aiff", ".flac", ".mp3" };
 
 template <class Choice>
 Choice chosen (const Dropdown& d)           { return (Choice) (d.getSelected() - 1); }
@@ -38,21 +39,24 @@ std::vector<ExportPanel::Range> ExportPanel::rangesIn (const Workspace& w, std::
 
 ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vector<Range> r)
     : exporter (e), host (std::move (h)), options (o), ranges (std::move (r)),
-      format ("Format", { { Icon::none, "WAV", "WAV" }, { Icon::none, "AIFF", "AIFF" }, { Icon::none, "FLAC", "FLAC, smaller without loss" } }),
+      format ("Format", { { Icon::none, "WAV", "WAV" }, { Icon::none, "AIFF", "AIFF" }, { Icon::none, "FLAC", "FLAC, smaller without loss" }, { Icon::none, "MP3", "MP3, small and plays everywhere" } }),
       files ("Files", { { Icon::none, "Mix", "One file with everything" }, { Icon::none, "Tracks", "A file for each track" }, { Icon::none, "Both", "The mix and a file for each track" } })
 {
     setTitle ("Export");
 
-    fileRow = form.addRow ("File", file);
+    form.addRow ("File", file);
     form.addRow ("Format", format, format.idealWidth());
-    form.addRow ("Bit depth", depth, 150);
+    depthRow = form.addRow ("Bit depth", depth, 150);
+    bitRateRow = form.addRow ("Bit rate", bitRate, 150);
     form.addRow ("Sample rate", rate, 150);
     form.addRow ("Range", range, 230);
     form.addRow ("End", ending, 230);
     form.addRow ("Loudness", level, 230);
     filesRow = form.addRow ("Files", files, files.idealWidth());
 
-    rate.setItems ({ { 44100, "44.1 kHz" }, { 48000, "48 kHz" }, { 88200, "88.2 kHz" }, { 96000, "96 kHz" } });
+    std::vector<Dropdown::Item> bitRates;
+    for (int kilobits : Mp3Format::bitRates) bitRates.insert (bitRates.begin(), { kilobits, juce::String (kilobits) + " kbps" });
+    bitRate.setItems (std::move (bitRates));
     ending.setItems ({ { idOf (ExportOptions::Ending::ring), "Until it is silent" }, { idOf (ExportOptions::Ending::cut), "Exactly at the end" }, { idOf (ExportOptions::Ending::wrap), "Repeats without a gap" } });
 std::vector<Dropdown::Item> levels { { idOf (ExportOptions::Level::asMixed), "As mixed" }, { idOf (ExportOptions::Level::headroom), "As mixed, but below -1 dB" },
                                          { idOf (ExportOptions::Level::fullPeak), "As loud as it goes unlimited" } };
@@ -75,7 +79,7 @@ std::vector<Dropdown::Item> levels { { idOf (ExportOptions::Level::asMixed), "As
     file.onClick = [this] { host.chooseFile (options.file, [panel = SafePointer (this)] (juce::File f) { if (panel != nullptr) panel->setFile (std::move (f)); }); };
     format.onChange = [this] (int i) { options.file = options.file.withFileExtension (extensions[i]); update(); };
     files.onChange = [this] (int) { update(); };
-    for (auto* menu : { &depth, &rate, &range, &ending, &level }) menu->onChange = [this] (int) { update(); };
+    for (auto* menu : { &depth, &bitRate, &rate, &range, &ending, &level }) menu->onChange = [this] (int) { update(); };
 
     exportButton.setToggleState (true, juce::dontSendNotification);      // the main one
     exportButton.onClick = [this] { start(); };
@@ -94,6 +98,7 @@ std::vector<Dropdown::Item> levels { { idOf (ExportOptions::Level::asMixed), "As
     addAndMakeVisible (form);
     for (auto* b : { &exportButton, &cancelButton, &closeButton, &showButton, &againButton }) addChildComponent (b);
     depth.setSelected (options.bitDepth);
+    bitRate.setSelected (options.bitRate);
     wasRunning = exporter.progress().has_value();
     update();
     startTimerHz (15);
@@ -123,7 +128,15 @@ void ExportPanel::update()
     if (format.getSelected() != 0 && depth.getSelected() == 32) depth.setSelected (24);
     depth.setItems (std::move (depths));
 
+    std::vector<Dropdown::Item> rates { { 44100, "44.1 kHz" }, { 48000, "48 kHz" } };
+    if (! options.isMp3()) rates.insert (rates.end(), { { 88200, "88.2 kHz" }, { 96000, "96 kHz" } });
+    else if (rate.getSelected() > 48000) rate.setSelected (rate.getSelected() % 44100 == 0 ? 44100 : 48000);
+    rate.setItems (std::move (rates));
+    form.setShown (depthRow, ! options.isMp3());
+    form.setShown (bitRateRow, options.isMp3());
+
     options.bitDepth = depth.getSelected();
+    options.bitRate = bitRate.getSelected();
     options.sampleRate = rate.getSelected();
     options.range = ranges[(std::size_t) (range.getSelected() - 1)].ticks;
     options.ending = chosen<ExportOptions::Ending> (ending);
@@ -138,7 +151,6 @@ void ExportPanel::update()
     const bool hasMix = options.files != ExportOptions::Files::tracks;
     form.setNote (filesRow, options.files == ExportOptions::Files::mix ? juce::String()
                                                                        : "Tracks go to the folder \"" + options.file.getFileNameWithoutExtension() + " tracks\", without the master's devices");
-    form.setNote (fileRow, hasMix && options.file.existsAsFile() ? "Replaces the file with that name" : "");
 
     const bool isRunning = exporter.progress().has_value(), hasFiles = exporter.latest() && *exporter.latest() && message.isNotEmpty() && ! isProblem;
     exportButton.setVisible (! isRunning);
@@ -147,6 +159,7 @@ void ExportPanel::update()
     showButton.setVisible (! isRunning && hasFiles);
     againButton.setVisible (! isRunning && hasFiles && ! exporter.clipped().empty());
     form.setEnabled (! isRunning);
+    replacesFile = hasMix && ! isRunning && ! hasFiles && options.file.existsAsFile();
     setSize (idealWidth, idealHeight());
     repaint();
 }
@@ -213,6 +226,12 @@ juce::Rectangle<int> ExportPanel::statusArea() const
 void ExportPanel::paint (juce::Graphics& g)
 {
     g.fillAll (color::panel);
+    if (replacesFile)
+    {
+        g.setColour (color::text3);
+        drawText (g, "Replaces " + options.file.getFileName(), TextStyle::small, getLocalBounds().reduced (margin).removeFromBottom (buttonHeight).withRight (closeButton.getX() - 8));
+    }
+
     auto area = statusArea();
 
     if (const auto progress = exporter.progress())

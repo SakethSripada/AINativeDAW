@@ -1,4 +1,5 @@
 #include "Export.h"
+#include "audio/Mp3Format.h"
 #include "devices/DevicePlugin.h"
 #include "dsp/dynamics/LoudnessMeter.h"
 #include "engine/EngineHost.h"
@@ -9,19 +10,25 @@ namespace daw
 {
 namespace
 {
-std::optional<te::RenderFormat> formatFor (const juce::File& file)
+/** Nothing for a kind of file that can't be written. */
+juce::AudioFormat* formatFor (te::Engine& engine, const juce::File& file)
 {
+    static Mp3Format mp3;
+    auto& formats = engine.getAudioFileFormatManager();
     const auto extension = file.getFileExtension().toLowerCase();
-    if (extension == ".wav")                            return te::RenderFormat::wav;
-    if (extension == ".aiff" || extension == ".aif")    return te::RenderFormat::aiff;
-    if (extension == ".flac")                           return te::RenderFormat::flac;
-    return {};
+    if (extension == ".wav")                            return formats.getWavFormat();
+    if (extension == ".aiff" || extension == ".aif")    return formats.getAiffFormat();
+    if (extension == ".flac")                           return formats.getFlacFormat();
+    if (extension == ".mp3")                            return &mp3;
+    return nullptr;
 }
 
-juce::AudioFormat& writerFor (te::Engine& engine, te::RenderFormat format)
+/** What to write files with. The index of a bit rate MP3 doesn't have is one after the last. */
+juce::AudioFormatWriterOptions writingOptions (const ExportOptions& options)
 {
-    auto& formats = engine.getAudioFileFormatManager();
-    return format == te::RenderFormat::wav ? *formats.getWavFormat() : format == te::RenderFormat::aiff ? *formats.getAiffFormat() : *formats.getFlacFormat();
+    if (! options.isMp3()) return juce::AudioFormatWriterOptions().withBitsPerSample (options.bitDepth);
+    const auto& rates = Mp3Format::bitRates;
+    return juce::AudioFormatWriterOptions().withBitsPerSample (32).withQualityOptionIndex ((int) (std::ranges::find (rates, options.bitRate) - rates.begin()));
 }
 
 const Error canceled { "canceled" };
@@ -40,11 +47,17 @@ void removeClipsAfter (te::Edit& edit, te::TimePosition end)
 
 Result<std::unique_ptr<Export>> Export::create (const Project& project, const ExportOptions& options)
 {
-    const auto format = formatFor (options.file);
-    if (! format) return Error { "the file name must end in .wav, .aiff or .flac" };
+    auto* format = formatFor (project.edit().engine, options.file);
+    if (format == nullptr) return Error { "the file name must end in .wav, .aiff, .flac or .mp3" };
 
-    if (auto& writer = writerFor (project.edit().engine, *format); ! writer.getPossibleBitDepths().contains (options.bitDepth))
-        return Error { writer.getFormatName().toStdString() + " can't store " + std::to_string (options.bitDepth) + " bits" };
+    if (options.isMp3())
+    {
+        const auto names = [] (const auto& numbers) { juce::StringArray all; for (int n : numbers) all.add (juce::String (n)); return all.joinIntoString (", ").toStdString(); };
+        if (const auto rates = format->getPossibleSampleRates(); ! rates.contains (juce::roundToInt (options.sampleRate))) return Error { "an MP3 file has a sample rate of " + names (rates) + " Hz" };
+        if (std::ranges::find (Mp3Format::bitRates, options.bitRate) == Mp3Format::bitRates.end()) return Error { "the bit rate must be one of " + names (Mp3Format::bitRates) };
+    }
+    else if (! format->getPossibleBitDepths().contains (options.bitDepth))
+        return Error { format->getFormatName().toStdString() + " can't store " + std::to_string (options.bitDepth) + " bits" };
 
     if (options.sampleRate < 8000 || options.sampleRate > 192000) return Error { "the sample rate must be from 8000 to 192000 Hz" };
     if (options.range && options.range->second <= options.range->first) return Error { "the range to export is empty" };
@@ -105,10 +118,10 @@ te::RenderSpecification Export::specification() const
 {
     auto& edit = copy->edit();
     te::RenderSpecification spec;
-    spec.format = *formatFor (options.file);
+    spec.format = te::RenderFormat::wav;
     spec.sampleRate = options.sampleRate;
-    spec.bitDepth = options.bitDepth;
-    spec.dither = options.bitDepth <= 16;
+    spec.bitDepth = 32;
+    spec.dither = false;
     spec.channelLayout = "stereo";
     spec.includeTails = options.ending == ExportOptions::Ending::ring;
     spec.wrapRemainder = options.ending == ExportOptions::Ending::wrap;
@@ -163,10 +176,6 @@ Status Export::renderNow()
     them, and so that canceling leaves what was there before. Without a destination, only the length is wanted. */
 Status Export::renderFile (te::RenderSpecification spec, const juce::File& destination, te::Track* only)
 {
-    spec.format = te::RenderFormat::wav;
-    spec.bitDepth = 32;
-    spec.dither = false;
-
     auto audio = std::make_unique<juce::TemporaryFile> (options.file.withFileExtension (".wav"));
     const auto loudest = render (spec, audio->getFile(), only);
     if (! loudest) return loudest.error();
@@ -224,12 +233,12 @@ Status Export::writeWaiting()
     for (auto& w : waiting)
     {
         if (isCanceled) return canceled;
-        if (auto status = rendered::write (w.audio->getFile(), w.destination, writerFor (copy->edit().engine, *formatFor (options.file)), options.bitDepth, gain); ! status) return status;
+        if (auto status = rendered::write (w.audio->getFile(), w.destination, *formatFor (copy->edit().engine, options.file), writingOptions (options), gain); ! status) return status;
         w.audio.reset();
         written.push_back (w.destination);
 
         const float over = juce::Decibels::gainToDecibels (w.reading.peak);
-        if (options.level == ExportOptions::Level::asMixed && options.bitDepth < 32 && over >= 0.05f) clippings.push_back ({ w.destination, over, w.reading.places });
+        if (options.level == ExportOptions::Level::asMixed && (options.bitDepth < 32 || options.isMp3()) && over >= 0.05f) clippings.push_back ({ w.destination, over, w.reading.places });
     }
 
     waiting.clear();

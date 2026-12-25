@@ -65,7 +65,7 @@ that can be used.
 - [x] Mashups: matching key and beat, handing over, and splitting without a model
 - [ ] Stem separation by instrument, if a model with suitable licensing can be found
 - [ ] Sound packs to download
-- [ ] Installers, connecting an agent from inside the application, templates, and MP3
+- [ ] Installers, connecting an agent from inside the application, and templates
 
 ## First release
 

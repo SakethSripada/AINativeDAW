@@ -23,7 +23,7 @@ std::array<juce::StringArray, 2> Templates::names() const
 {
     std::array<juce::StringArray, 2> names;
     for (auto& t : library::templateScripts()) names[0].add (juce::String::fromUTF8 (t.name.c_str()));
-    for (auto& file : folder.findChildFiles (juce::File::findFiles, false, juce::String ("*") + projectfile::extension)) names[1].add (file.getFileNameWithoutExtension());
+    for (auto& file : folder.findChildFiles (juce::File::findFiles, false, projectfile::pattern)) names[1].add (file.getFileNameWithoutExtension());
     names[1].sortNatural();
     return names;
 }

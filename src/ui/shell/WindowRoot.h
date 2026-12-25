@@ -38,6 +38,9 @@ protected:
     /** What to do with a folder, if anything. */
     virtual std::function<void (juce::File)> folderReceiver()           { return {}; }
 
+    /** Opens a project that is dropped on the window, if there is a place for that. */
+    virtual std::function<void (juce::File)> projectReceiver()          { return {}; }
+
     /** To be called by whoever lays out the window, after its last child was added. */
     void coverWithGuide()                                               { dropGuide.setBounds (getLocalBounds()); }
 

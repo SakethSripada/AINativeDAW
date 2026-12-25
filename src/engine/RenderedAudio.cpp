@@ -67,8 +67,9 @@ float loudnessAt (const juce::File& wav, float gain)
     return meter.integrated();
 }
 
-Status write (const juce::File& wav, const juce::File& destination, juce::AudioFormat& format, int bitDepth, float gain)
+Status write (const juce::File& wav, const juce::File& destination, juce::AudioFormat& format, const juce::AudioFormatWriterOptions& options, float gain)
 {
+    const int bitDepth = options.getBitsPerSample();
     const auto failed = [&] { return Error { destination.getFullPathName().toStdString() + " could not be written" }; };
     const auto reader = open (wav);
     if (reader == nullptr) return unreadable (wav);
@@ -78,7 +79,7 @@ Status write (const juce::File& wav, const juce::File& destination, juce::AudioF
     {
         std::unique_ptr<juce::OutputStream> stream = temporary.getFile().createOutputStream();
         if (stream == nullptr) return failed();
-        const auto writer = format.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (reader->sampleRate).withNumChannels (2).withBitsPerSample (bitDepth));
+        const auto writer = format.createWriterFor (stream, options.withSampleRate (reader->sampleRate).withNumChannels (2));
         if (writer == nullptr) return failed();
 
         std::array<tracktion::engine::Ditherer, 2> ditherers;

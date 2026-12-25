@@ -26,6 +26,12 @@ public:
 
 private:
     const juce::File folder;
-    juce::File fileFor (const juce::String& name) const { return folder.getChildFile (name + projectfile::extension); }
+
+    /** One that was saved under the earlier extension keeps it. */
+    juce::File fileFor (const juce::String& name) const
+    {
+        const auto file = folder.getChildFile (name + projectfile::extension), earlier = folder.getChildFile (name + ".song");
+        return ! file.existsAsFile() && earlier.existsAsFile() ? earlier : file;
+    }
 };
 }

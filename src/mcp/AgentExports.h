@@ -21,7 +21,7 @@ public:
         std::string file;                               // may be relative to the first folder
         std::optional<commands::BarRange> range;
         std::string files, ending, level;               // empty for the usual
-        std::optional<int> bits;
+        std::optional<int> bits, kbps;
         std::optional<double> rate;
     };
 

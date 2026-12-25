@@ -534,7 +534,7 @@ the settings.
 
 ## Project files
 
-A project is Tracktion's edit written as XML, with a format version. Paths are absolute in
+A project (`.spritz`; `.song` before 2026-12-25) is Tracktion's edit written as XML, with a format version. Paths are absolute in
 memory and relative in the file when they point inside the project's folder, so the folder
 can be moved. The file is written beside the old one and then swapped with it. The version
 before goes to `Backups` beside the project: the newest five, and the newest of each of five
@@ -563,6 +563,7 @@ the peaks don't allow it, the export stops at the ceiling and says how much is m
 | JUCE | AGPLv3 or commercial | Windows, drawing, audio devices, plugin formats |
 | Tracktion Engine | GPLv3 or commercial | Playback engine |
 | pffft | FFTPACK license (BSD style) | Fourier transforms |
+| LAME | LGPL-2.0-or-later | Writing MP3 |
 | Signalsmith Stretch (inside Tracktion) | MIT | Time stretching |
 | sfizz | BSD-2-Clause | Playing recorded instruments (`src/sampled` only) |
 | Abseil | Apache-2.0 | Needed by sfizz |

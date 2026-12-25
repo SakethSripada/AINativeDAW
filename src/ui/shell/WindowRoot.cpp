@@ -1,4 +1,5 @@
 #include "WindowRoot.h"
+#include "engine/ProjectFile.h"
 #include "ui/library/Placing.h"
 
 namespace daw::ui
@@ -33,6 +34,7 @@ void WindowRoot::FocusWatcher::mouseDown (const juce::MouseEvent& e)
 //==============================================================================
 bool WindowRoot::isInterestedInFileDrag (const juce::StringArray& files)
 {
+    if (files.size() == 1 && projectfile::isProject (files[0]) && projectReceiver()) return true;
     return std::any_of (files.begin(), files.end(), placing::canPlace) || (folderReceiver() && std::any_of (files.begin(), files.end(), [] (auto& f) { return juce::File (f).isDirectory(); }));
 }
 
@@ -46,6 +48,7 @@ void WindowRoot::fileDragMove (const juce::StringArray& files, int x, int y)    
 
 void WindowRoot::filesDropped (const juce::StringArray& files, int x, int y)
 {
+    if (const auto open = projectReceiver(); open && files.size() == 1 && projectfile::isProject (files[0])) return open (files[0]);
     if (dropGuide.dropFiles ({ x, y }, files)) return;
     if (const auto receive = folderReceiver())
         for (auto& f : files) if (const juce::File folder (f); folder.isDirectory()) receive (folder);

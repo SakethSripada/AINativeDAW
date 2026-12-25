@@ -14,7 +14,6 @@ namespace daw::app
 {
 namespace
 {
-const juce::String filePattern = juce::String ("*") + projectfile::extension;
 constexpr const char* placeSetting = "windowPlace";
 constexpr const char* layoutSetting = "layout";
 constexpr const char* deviceWindowsSetting = "deviceWindows";
@@ -118,6 +117,10 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     host.newFromTemplate = [window = SafePointer (this)] (const juce::String& name)
     {
         juce::MessageManager::callAsync ([window, name] { if (window != nullptr) window->startFrom (name); });
+    };
+    host.openProject = [window = SafePointer (this)] (const juce::File& song)
+    {
+        juce::MessageManager::callAsync ([window, song] { if (window != nullptr) window->openInstead (song); });
     };
     host.recentSongs = [this]
     {
@@ -312,7 +315,7 @@ void MainWindow::showExport()
         ui::LastFolders::get().set (ui::LastFolders::Kind::exports, options.file.getParentDirectory());
         return exporter.start (document->session().project(), options);
     };
-    host.chooseFile = [this] (const juce::File& suggestion, std::function<void (juce::File)> chosen) { fileDialog.save ("Export to", ui::LastFolders::Kind::exports, suggestion, "*.wav;*.aiff;*.aif;*.flac", std::move (chosen)); };
+    host.chooseFile = [this] (const juce::File& suggestion, std::function<void (juce::File)> chosen) { fileDialog.save ("Export to", ui::LastFolders::Kind::exports, suggestion, "*.wav;*.aiff;*.aif;*.flac;*.mp3", std::move (chosen)); };
     host.close = [this] { exportWindow->closeButtonPressed(); };
 
     auto ranges = ui::ExportPanel::rangesIn (view()->state(), view()->song().selectedRange());
@@ -381,16 +384,16 @@ void MainWindow::reportWhatIsMissing()
 
 void MainWindow::chooseFileToOpen()
 {
-    fileDialog.open ("Open project", ui::LastFolders::Kind::songs, filePattern, [this] (const juce::File& file) { open (file); });
+    fileDialog.open ("Open project", ui::LastFolders::Kind::songs, projectfile::pattern, [this] (const juce::File& file) { open (file); });
 }
 
 void MainWindow::save (bool shouldAskWhere, std::function<void()> afterward)
 {
     if (! shouldAskWhere && document->file() != juce::File()) return write (document->file(), afterward);
 
-    const auto suggestion = document->file() != juce::File() ? document->file()
+    const auto suggestion = document->file() != juce::File() ? document->file().withFileExtension (projectfile::extension)
                                                              : ui::LastFolders::get().of (ui::LastFolders::Kind::songs).getChildFile (document->name() + projectfile::extension);
-    fileDialog.save ("Save project", ui::LastFolders::Kind::songs, suggestion, filePattern, [this, afterward] (const juce::File& file)
+    fileDialog.save ("Save project", ui::LastFolders::Kind::songs, suggestion, "*" + juce::String (projectfile::extension), [this, afterward] (const juce::File& file)
     {
         // Adds the extension rather than replacing one: "Beat 1.2" is a whole name.
         write (file.hasFileExtension (projectfile::extension) ? file : file.getSiblingFile (file.getFileName() + projectfile::extension), afterward);

@@ -115,4 +115,10 @@ TEST_CASE_METHOD (EngineFixture, "one's own templates are kept, listed, and neve
     CHECK_FALSE (templates.save (snapshot, "~sketch", false));
     CHECK_FALSE (templates.save (snapshot, juce::String::repeatedString ("long ", 40) + "name", false));
     CHECK_FALSE (templates.create (*engine, "Nothing"));
+
+    // One from before projects were called .spritz.
+    REQUIRE (folder.file.getChildFile ("My start.spritz").moveFileTo (folder.file.getChildFile ("Older.song")));
+    CHECK (templates.names()[1] == juce::StringArray ("Older"));
+    CHECK (templates.isUsers ("Older"));
+    CHECK (templates.create (*engine, "Older"));
 }

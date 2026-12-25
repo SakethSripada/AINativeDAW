@@ -15,7 +15,7 @@ A desktop studio for making beats, songs, remixes and mashups.
 - **Record**: audio and MIDI in takes, with warping, pitch correction and slicing afterward
 - **Mix**: groups, sends, sidechains and automation, with equalizers, compressors, delays and reverbs that show what they do
 - **Plugins**: VST3, CLAP, Audio Units and LV2
-- **Export**: WAV, AIFF or FLAC, as a mix or a file per track, at the loudness you ask for
+- **Export**: WAV, AIFF, FLAC or MP3, as a mix or a file per track, at the loudness you ask for
 
 Everything it can do is also a command, so scripts and [AI agents](docs/agents.md) can work on the open song. What they
 change is in the same history as your own edits.
