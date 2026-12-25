@@ -6,7 +6,7 @@ using namespace tracktion::literals;
 
 TEST_CASE ("a MIDI clip through a synth renders audible audio", "[engine]")
 {
-    te::Engine engine { "AINativeDAW-tests" };
+    te::Engine engine { "SpritzDAW-tests" };
     auto edit = te::Edit::createSingleTrackEdit (engine);
     auto* track = te::getAudioTracks (*edit)[0];
 

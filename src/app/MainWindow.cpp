@@ -25,7 +25,7 @@ juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return se
 }
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
-    : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files), templates (s.getFile().getSiblingFile ("Templates")),
+    : DocumentWindow ("SpritzDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files), templates (s.getFile().getSiblingFile ("Templates")),
       sounds (s.getFile().getSiblingFile ("Sounds.index")), phrases (s.getFile().getSiblingFile ("Examples")), player (e.getDeviceManager().deviceManager)
 {
     ui::motion::apply (settings.motion);
@@ -145,7 +145,7 @@ void MainWindow::allowSampleFolders()
 
 void MainWindow::updateTitle()
 {
-    setName (document->name() + (document->hasChanges() ? " (edited)" : "") + " - AINativeDAW");
+    setName (document->name() + (document->hasChanges() ? " (edited)" : "") + " - SpritzDAW");
 }
 
 void MainWindow::moved()

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "Minimum macOS version")
-project(AINativeDAW VERSION 0.1.0 LANGUAGES C CXX)
+project(SpritzDAW VERSION 0.1.0 LANGUAGES C CXX)
 
 option(DAW_BUILD_TESTS "Build the test suite" ON)
 # Otherwise macOS paints the smallest rectangle around everything that changed, which for a

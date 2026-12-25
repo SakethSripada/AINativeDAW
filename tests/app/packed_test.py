@@ -1,6 +1,6 @@
 """Moves the application with its sounds to another place, as after a download, and plays the piano there.
 
-    packed_test.py <AINativeDAW> <daw-mcp> [folder for screenshots]
+    packed_test.py <SpritzDAW> <daw-mcp> [folder for screenshots]
 
 The home folder is empty and DAW_SOUNDS isn't set. Skipped if the application was built without sounds.
 """

@@ -10,7 +10,7 @@ fi
 
 build=$1
 app=$2
-built=$build/src/app/AINativeDAW_artefacts/Release/AINativeDAW.app
+built=$build/src/app/SpritzDAW_artefacts/Release/SpritzDAW.app
 
 # Works on a copy, since a signature would be broken by the next build.
 rm -rf "$app"

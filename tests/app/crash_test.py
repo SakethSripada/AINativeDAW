@@ -1,6 +1,6 @@
 """Kills the real application in the middle of work and checks that the work comes back.
 
-    crash_test.py <AINativeDAW> <daw-mcp> [folder for screenshots]
+    crash_test.py <SpritzDAW> <daw-mcp> [folder for screenshots]
 """
 
 import tempfile

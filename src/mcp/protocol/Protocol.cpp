@@ -21,7 +21,7 @@ constexpr int parseError = -32700, invalidRequest = -32600, methodNotFound = -32
 constexpr const char* instructions = "Controls the project open in the DAW. Read 'song' first, then change it with edit. "
                                      "The user sees every change and can undo it.";
 
-Json serverInfo()       { return { { "name", "ainativedaw" }, { "version", DAW_VERSION } }; }
+Json serverInfo()       { return { { "name", "spritzdaw" }, { "version", DAW_VERSION } }; }
 Json capabilities()     { return { { "tools", Json::object() } }; }
 
 /** A member that is an object, or an empty object. */

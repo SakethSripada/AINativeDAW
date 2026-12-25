@@ -21,7 +21,7 @@ juce::File PluginLibrary::file() const
 void PluginLibrary::change (const std::function<void()>& edit)
 {
     constexpr int patience = 2000;
-    juce::InterProcessLock lock ("AINativeDAW-" + juce::String::toHexString (file().getFullPathName().hashCode64()));
+    juce::InterProcessLock lock ("SpritzDAW-" + juce::String::toHexString (file().getFullPathName().hashCode64()));
     const bool isLocked = lock.enter (patience);        // without it this is still better than nothing
 
     read();

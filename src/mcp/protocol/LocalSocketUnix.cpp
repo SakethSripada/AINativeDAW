@@ -120,7 +120,7 @@ std::string defaultAddress()
 
     // A client may start with fewer variables than the desktop session has, so this
     // must not depend on XDG_RUNTIME_DIR or TMPDIR: both programs have to find the same place.
-    return "/tmp/ainativedaw-" + std::to_string (geteuid()) + "/mcp.sock";
+    return "/tmp/spritzdaw-" + std::to_string (geteuid()) + "/mcp.sock";
 }
 
 Result<LocalSocket> connectTo (const std::string& address, asio::io_context& context)

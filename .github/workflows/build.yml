@@ -51,7 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Build
         id: build
-        run: cmake --build build --target ${{ inputs.tests && 'all' || 'AINativeDAW daw-mcp' }} -- -k 0
+        run: cmake --build build --target ${{ inputs.tests && 'all' || 'SpritzDAW daw-mcp' }} -- -k 0
       - run: ctest --test-dir build --output-on-failure --timeout 900 -j 4
         if: inputs.tests && !cancelled() && steps.build.outcome == 'success'
         env:
@@ -59,23 +59,23 @@ jobs:
       - name: Pack the application for macOS
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         run: |
-          tools/mac/pack.sh build AINativeDAW.app
-          ${{ inputs.sounds }} && test -f AINativeDAW.app/Contents/Resources/Sounds/core-piano/pack.json || ! ${{ inputs.sounds }}
-          ditto -c -k --keepParent AINativeDAW.app AINativeDAW-mac.zip
+          tools/mac/pack.sh build SpritzDAW.app
+          ${{ inputs.sounds }} && test -f SpritzDAW.app/Contents/Resources/Sounds/core-piano/pack.json || ! ${{ inputs.sounds }}
+          ditto -c -k --keepParent SpritzDAW.app SpritzDAW-mac.zip
       - uses: actions/upload-artifact@v4
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         with:
-          name: AINativeDAW-mac
-          path: AINativeDAW-mac.zip
+          name: SpritzDAW-mac
+          path: SpritzDAW-mac.zip
           retention-days: 7
           if-no-files-found: error
       - name: Pack the application for Linux
         if: runner.os == 'Linux' && !cancelled() && steps.build.outcome == 'success'
-        run: tar -C build/src -cf AINativeDAW-linux.tar app/AINativeDAW_artefacts/Release mcp/daw-mcp
+        run: tar -C build/src -cf SpritzDAW-linux.tar app/SpritzDAW_artefacts/Release mcp/daw-mcp
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux' && !cancelled() && steps.build.outcome == 'success'
         with:
-          name: AINativeDAW-linux
-          path: AINativeDAW-linux.tar
+          name: SpritzDAW-linux
+          path: SpritzDAW-linux.tar
           retention-days: 7
           if-no-files-found: error

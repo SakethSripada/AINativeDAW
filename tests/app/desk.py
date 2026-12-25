@@ -45,15 +45,15 @@ class Desk:
         self.environment = os.environ | {"DISPLAY": display, "HOME": home, "XDG_CONFIG_HOME": str(self.home / ".config"),
                                          "DAW_MCP_SOCKET": self.socket,
                                          "ALSA_CONFIG_PATH": "/dev/null"}      # the bar about missing sound moves the buttons
-        self.settings = self.home / ".config/AINativeDAW"
+        self.settings = self.home / ".config/SpritzDAW"
         self.settings.mkdir(parents=True)
-        (self.settings / "AINativeDAW.settings").write_text(
+        (self.settings / "SpritzDAW.settings").write_text(
             f'<?xml version="1.0"?><PROPERTIES><VALUE name="autosaveSeconds" val="{seconds}"/></PROPERTIES>')
         self.program = None
 
     def start(self, *arguments):
         self.program = subprocess.Popen([self.application, *arguments], env=self.environment, stderr=subprocess.DEVNULL)
-        wait_for("the window", lambda: self.xdotool("search", "--onlyvisible", "--name", "AINativeDAW", check=False))
+        wait_for("the window", lambda: self.xdotool("search", "--onlyvisible", "--name", "SpritzDAW", check=False))
         wait_for("the socket", lambda: self.ask("read", q="song", quiet=True))
         time.sleep(1)       # until it has painted
 

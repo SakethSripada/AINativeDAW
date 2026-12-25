@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 #include "engine/AudioDevice.h"
 #include "engine/EngineHost.h"
+#include "engine/FormerName.h"
 #include "library/Presets.h"
 #include "plugins/PluginLibrary.h"
 #include "sampled/Packs.h"
@@ -19,6 +20,7 @@ public:
     {
         if (plugins::startScanProcess (commandLine)) return;
 
+        takeOverFormerFolders();
         juce::PropertiesFile::Options options;
         options.applicationName = getApplicationName();
         options.folderName = settingsFolder();
@@ -57,6 +59,14 @@ public:
     void systemRequestedQuit() override                     { if (window != nullptr) window->quit(); else quit(); }
 
 private:
+    /** On a Mac the engine's settings are in a folder beside that of the application's, elsewhere in the same one. */
+    void takeOverFormerFolders()
+    {
+        const auto data = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+        for (auto& folder : { data, data.getChildFile ("Application Support") })
+            takeOver (folder.getChildFile (formerName), folder.getChildFile (getApplicationName()));
+    }
+
     /** Whoever makes sound packs names a folder with DAW_SOUNDS and wants to hear those and no others. */
     void findSounds()
     {

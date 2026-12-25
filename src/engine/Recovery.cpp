@@ -26,7 +26,7 @@ Recovery::Recovery (juce::File folder, FileWorker& w) : root (std::move (folder)
 
 std::unique_ptr<juce::InterProcessLock> Recovery::tryLock (const juce::File& folder) const
 {
-    auto lock = std::make_unique<juce::InterProcessLock> ("AINativeDAW-" + juce::String::toHexString (folder.getFullPathName().hashCode64()));
+    auto lock = std::make_unique<juce::InterProcessLock> ("SpritzDAW-" + juce::String::toHexString (folder.getFullPathName().hashCode64()));
     return lock->enter (0) ? std::move (lock) : nullptr;
 }
 

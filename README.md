@@ -1,4 +1,4 @@
-# AINativeDAW
+# SpritzDAW
 
 A desktop digital audio workstation in which every operation is available to both
 the person using it and an AI agent, through the same command layer.
@@ -39,7 +39,7 @@ ctest --test-dir build --output-on-failure
 `-DDAW_SOUND_ARCHIVE=<file>` puts the [sound packs](docs/sounds.md) into the program.
 `DAW_MAC_PAINT_PARTS` (on) paints each changed part of a macOS window by itself; turn it off to compare.
 
-The program is `build/src/app/AINativeDAW_artefacts/Release/AINativeDAW`, or in the folder of
+The program is `build/src/app/SpritzDAW_artefacts/Release/SpritzDAW`, or in the folder of
 the build type you chose.
 
 On Debian or Ubuntu, install these first:

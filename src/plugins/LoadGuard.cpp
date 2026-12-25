@@ -19,7 +19,7 @@ juce::File folderOf (te::Engine& engine)        { return engine.getPropertyStora
 
 std::unique_ptr<juce::InterProcessLock> tryLock (const juce::File& folder, int number)
 {
-    auto lock = std::make_unique<juce::InterProcessLock> ("AINativeDAW-" + juce::String::toHexString (folder.getFullPathName().hashCode64()) + "-" + juce::String (number));
+    auto lock = std::make_unique<juce::InterProcessLock> ("SpritzDAW-" + juce::String::toHexString (folder.getFullPathName().hashCode64()) + "-" + juce::String (number));
     return lock->enter (0) ? std::move (lock) : nullptr;
 }
 

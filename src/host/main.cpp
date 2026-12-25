@@ -106,7 +106,7 @@ int main (int argc, char** argv)
         daw::sampled::setApplicationPackFolder (daw::sampled::packsThatCameWith (juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString()));
 
     if (presetFolder != juce::File()) daw::presets::setUserFolder (presetFolder);
-    const auto engine = daw::createEngine ("AINativeDAW-headless");
+    const auto engine = daw::createEngine ("SpritzDAW-headless");
     daw::commands::Session session (daw::createProject (*engine));
 
     if (! script.empty())

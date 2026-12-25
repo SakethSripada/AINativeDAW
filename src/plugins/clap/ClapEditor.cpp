@@ -36,7 +36,7 @@ void releaseNativeWindow (void* window)
 #elif JUCE_WINDOWS
 HWND makeNativeWindow()
 {
-    static const wchar_t* const name = L"AINativeDAWPluginHolder";
+    static const wchar_t* const name = L"SpritzDAWPluginHolder";
     static const bool isRegistered = []
     {
         WNDCLASSW info {};

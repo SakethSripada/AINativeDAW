@@ -164,7 +164,7 @@ int main (int argc, char* argv[])
     const int tracks = number (1, 100), clips = number (2, 20), effects = number (3, 2), repeats = number (4, 20);
 
     const daw::MessageThread messageThread;
-    const auto engine = daw::createEngine ("AINativeDAW-bench");
+    const auto engine = daw::createEngine ("SpritzDAW-bench");
     if (isSong)
     {
         playSong (*engine, number (2, 20), number (3, 1), number (4, 128), number (5, 16), argc > 6);

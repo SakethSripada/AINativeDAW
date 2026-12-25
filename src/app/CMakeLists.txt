@@ -1,12 +1,12 @@
-juce_add_gui_app(AINativeDAW
-    PRODUCT_NAME "AINativeDAW"
+juce_add_gui_app(SpritzDAW
+    PRODUCT_NAME "SpritzDAW"
     VERSION ${PROJECT_VERSION}
-    BUNDLE_ID org.ainativedaw.app
+    BUNDLE_ID org.spritzdaw.app
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Recording needs the microphone."
     DOCUMENT_EXTENSIONS song)
 
-target_sources(AINativeDAW PRIVATE
+target_sources(SpritzDAW PRIVATE
     Autosave.cpp
     Autosave.h
     CollectFiles.cpp
@@ -25,10 +25,10 @@ target_sources(AINativeDAW PRIVATE
     Starter.h
     ToolWindow.h)
 
-target_compile_definitions(AINativeDAW PRIVATE
-    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:AINativeDAW,JUCE_PRODUCT_NAME>"
-    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:AINativeDAW,JUCE_VERSION>")
+target_compile_definitions(SpritzDAW PRIVATE
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:SpritzDAW,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:SpritzDAW,JUCE_VERSION>")
 
-target_link_libraries(AINativeDAW PRIVATE daw_ui daw_mcp daw_plugins)
-daw_use_precompiled_headers(AINativeDAW)
-daw_add_sounds(AINativeDAW)
+target_link_libraries(SpritzDAW PRIVATE daw_ui daw_mcp daw_plugins)
+daw_use_precompiled_headers(SpritzDAW)
+daw_add_sounds(SpritzDAW)

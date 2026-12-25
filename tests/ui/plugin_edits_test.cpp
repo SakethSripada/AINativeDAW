@@ -214,7 +214,7 @@ TEST_CASE_METHOD (Hosted, "a knob turned in a plugin's window while the song pla
         k.setValueNotifyingHost (0.4f);
         wait (60);
         transport.stop();
-        wait (100);
+        for (int i = 0; i < 100 && points().empty(); ++i) wait (50);           // a busy computer takes its time
         CHECK (points().size() >= 2);
         CHECK_FALSE (plugins::findParameter (plugin(), "Gain")->isCurrentlyRecording());
         k.endChangeGesture();

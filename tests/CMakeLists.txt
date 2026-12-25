@@ -59,15 +59,15 @@ if(Python3_FOUND)
     set_tests_properties(mcp_end_to_end PROPERTIES TIMEOUT 120)
 
     add_test(NAME app_crash
-        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/app/crash_test.py $<TARGET_FILE:AINativeDAW> $<TARGET_FILE:daw-mcp>)
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/app/crash_test.py $<TARGET_FILE:SpritzDAW> $<TARGET_FILE:daw-mcp>)
     set_tests_properties(app_crash PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
 
     add_test(NAME app_packed
-        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/app/packed_test.py $<TARGET_FILE:AINativeDAW> $<TARGET_FILE:daw-mcp>)
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/app/packed_test.py $<TARGET_FILE:SpritzDAW> $<TARGET_FILE:daw-mcp>)
     set_tests_properties(app_packed PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
 
     add_test(NAME app_plugins
-        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/app/plugins_test.py $<TARGET_FILE:AINativeDAW> $<TARGET_FILE:daw-mcp> ${daw_test_clap_file})
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/app/plugins_test.py $<TARGET_FILE:SpritzDAW> $<TARGET_FILE:daw-mcp> ${daw_test_clap_file})
     set_tests_properties(app_plugins PROPERTIES TIMEOUT 240 SKIP_RETURN_CODE 77)
 endif()
 add_subdirectory(ui)

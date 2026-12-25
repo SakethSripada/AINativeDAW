@@ -1,6 +1,6 @@
 """Uses plugins in the real application: finds them beside broken ones, and lives through one that crashes.
 
-    plugins_test.py <AINativeDAW> <daw-mcp> <Test Set.clap> [folder for screenshots]
+    plugins_test.py <SpritzDAW> <daw-mcp> <Test Set.clap> [folder for screenshots]
 """
 
 import os

@@ -68,13 +68,13 @@ fi
 
 cd "$(dirname "$0")/../.."
 build=build-mac
-name=AINativeDAW.app
+name=SpritzDAW.app
 
 cmake -S . -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDAW_BUILD_TESTS=OFF "${sounds[@]}"
-cmake --build $build --target AINativeDAW daw-mcp
+cmake --build $build --target SpritzDAW daw-mcp
 tools/mac/pack.sh $build "$build/$name"
 
-! pgrep -x AINativeDAW > /dev/null || stop "It is built. Quit the running AINativeDAW, then run this again to replace it."
+! pgrep -x SpritzDAW > /dev/null || stop "It is built. Quit the running SpritzDAW, then run this again to replace it."
 
 rm -rf "${folder:?}/$name"
 ditto "$build/$name" "$folder/$name"

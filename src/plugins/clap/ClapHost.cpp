@@ -162,7 +162,7 @@ struct ClapHost::Calls
 //==============================================================================
 ClapHost::ClapHost (std::shared_ptr<ClapLibrary> l) : library (std::move (l))
 {
-    host = { CLAP_VERSION_INIT, this, "AINativeDAW", "AINativeDAW", "", "1", Calls::extension, Calls::restart, Calls::process, Calls::callback };
+    host = { CLAP_VERSION_INIT, this, "SpritzDAW", "SpritzDAW", "", "1", Calls::extension, Calls::restart, Calls::process, Calls::callback };
 }
 
 std::unique_ptr<ClapHost> ClapHost::create (std::shared_ptr<ClapLibrary> library, const clap_plugin_descriptor& descriptor, juce::String& error)

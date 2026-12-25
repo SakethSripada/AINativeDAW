@@ -9,7 +9,7 @@ inline std::unique_ptr<te::Engine> createTestEngine()
 {
     struct Settings
     {
-        const juce::String name = "AINativeDAW-tests/" + juce::Uuid().toString();
+        const juce::String name = "SpritzDAW-tests/" + juce::Uuid().toString();
         juce::File folder;
         ~Settings()     { folder.deleteRecursively(); }
     };

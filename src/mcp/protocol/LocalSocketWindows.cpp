@@ -107,7 +107,7 @@ private:
 std::string defaultAddress()
 {
     if (const auto* name = std::getenv ("DAW_MCP_SOCKET"); name != nullptr && *name != 0) return name;
-    return "\\\\.\\pipe\\ainativedaw-" + currentUser();
+    return "\\\\.\\pipe\\spritzdaw-" + currentUser();
 }
 
 Result<LocalSocket> connectTo (const std::string& address, asio::io_context& context)

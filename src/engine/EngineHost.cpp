@@ -149,7 +149,7 @@ juce::File recordingFolder (const te::Edit& edit)
 {
     const auto project = edit.editFileRetriever ? edit.editFileRetriever() : juce::File();
     const auto parent = project != juce::File() ? project.getParentDirectory()
-                                                : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("AINativeDAW");
+                                                : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("SpritzDAW");
     return parent.getChildFile ("Recordings");
 }
 

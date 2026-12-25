@@ -24,7 +24,7 @@ int main (int count, char** arguments)
         return 0;
     }
 
-    const auto engine = daw::createEngine ("AINativeDAW-plugin-check");
+    const auto engine = daw::createEngine ("SpritzDAW-plugin-check");
     auto& library = daw::plugins::PluginLibrary::of (*engine);
 
     if (all[0] == "--scan")
