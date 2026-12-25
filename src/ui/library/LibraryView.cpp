@@ -278,6 +278,7 @@ void LibraryView::addToMenu (const SoundRow& row, juce::PopupMenu& menu)
 
     const auto at = folder - folders.begin();
     menu.addItem ("Show in folder", [file = row.folder] { file.revealToUser(); });
+    if (folder->pack.isNotEmpty()) return;
     menu.addItem ("Read again", [this] { host.sounds.readAgain(); });
     menu.addItem ("Let agents use these sounds", true, folder->mayAgentsUse, [this, folders, at] () mutable { folders[(std::size_t) at].mayAgentsUse ^= true; host.sounds.setFolders (std::move (folders)); });
     menu.addItem ("Remove from library", [this, folders, at] () mutable { folders.erase (folders.begin() + at); host.sounds.setFolders (std::move (folders)); });

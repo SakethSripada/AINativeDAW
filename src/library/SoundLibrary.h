@@ -15,6 +15,7 @@ public:
     {
         juce::File file;
         bool mayAgentsUse = false;
+        juce::String pack {};                       // the name of the sound pack that brought it, if the user didn't add it
         bool operator== (const Folder&) const = default;
     };
 
@@ -23,6 +24,9 @@ public:
         virtual ~Listener() = default;
         virtual void soundsChanged() = 0;           // the folders, or what was found in them
     };
+
+    /** The folders of samples in the sound packs that are installed. Everyone may use them. */
+    static std::vector<Folder> foldersOfPacks();
 
     /** The cache is a file of its own that makes the next start quick. */
     explicit SoundLibrary (juce::File cache);

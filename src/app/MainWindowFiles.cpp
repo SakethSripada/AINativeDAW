@@ -142,7 +142,7 @@ void MainWindow::loadBrowser()
         keptSounds.read (saved.getProperty ("kept", {}).toString());
     }
 
-    std::vector<library::SoundLibrary::Folder> folders;
+    auto folders = library::SoundLibrary::foldersOfPacks();
     if (const auto saved = settingsFile.getXmlValue (foldersSetting))
         for (auto* folder : saved->getChildIterator())
             if (const auto path = folder->getStringAttribute ("path"); juce::File::isAbsolutePath (path))
@@ -168,6 +168,7 @@ void MainWindow::soundsChanged()
 
     for (auto& f : sounds.folders())
     {
+        if (f.pack.isNotEmpty()) continue;
         auto* folder = folders.createNewChildElement ("folder");
         folder->setAttribute ("path", f.file.getFullPathName());
         folder->setAttribute ("agents", f.mayAgentsUse);

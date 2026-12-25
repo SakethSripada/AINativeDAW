@@ -73,6 +73,8 @@ TEST_CASE ("names and folders say what a sound is", "[sounds]")
         { "Pack 2020/Pads/Air_Dmin",            "pad",      0,   "Dm",  false },
         { "Pack/DrumLoop120BPM",                "drums",    120, "",    true },
         { "Pack/Hatred",                        "",         0,   "",    false },
+        { "Loops/Drums/Drum and Bass Beat 174bpm", "drums", 174, "",    true },
+        { "Loops/Drum n Bass Pad 174bpm Cm",    "pad",      174, "Cm",  true },
     };
 
     for (auto& c : cases)

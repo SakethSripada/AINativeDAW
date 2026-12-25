@@ -1,7 +1,11 @@
 #include "Starters.h"
 #include "commands/PresetSound.h"
+#include "commands/Session.h"
 #include "dsp/core/Math.h"
+#include "engine/EngineHost.h"
+#include "engine/Export.h"
 #include "library/Presets.h"
+#include "library/ReadyPatterns.h"
 
 namespace daw::tools
 {
@@ -16,7 +20,7 @@ struct Hit
 {
     const char* preset;
     const char* kind;                                   // its folder
-    int key;                                            // in the kit
+    int key = -1;                                       // in the kit, if it is in there
     int choke = 0;
 };
 
@@ -27,42 +31,35 @@ constexpr Hit hits[]
     { "Trap Clap", "Claps", 39 }, { "Wide Clap", "Claps", 30 }, { "Snap Clap", "Claps", 31 },
     { "Crisp Hat", "Hats", 42, 1 }, { "Tick Hat", "Hats", 44, 1 }, { "Soft Hat", "Hats", 32 }, { "Trap Open Hat", "Open hats", 46, 1 }, { "Long Open Hat", "Open hats", 33 },
     { "Trap Rim", "Rims", 37 }, { "Low Tom", "Toms", 41 }, { "Falling Tom", "Toms", 45 }, { "High Tom", "Toms", 48 },
-    { "Conga", "Percussion", 63 }, { "High Conga", "Percussion", 62 }, { "Bongo Tap", "Percussion", 60 }, { "Wood Block", "Percussion", 76 }, { "Classic Cowbell", "Percussion", 56 }, { "Drill Perc", "Percussion", 34 }
+    { "Conga", "Percussion", 63 }, { "High Conga", "Percussion", 62 }, { "Bongo Tap", "Percussion", 60 }, { "Wood Block", "Percussion", 76 }, { "Classic Cowbell", "Percussion", 56 }, { "Drill Perc", "Percussion", 34 },
+
+    { "Clean Kick", "Kicks" }, { "Short Knock", "Kicks" }, { "Break Snare", "Snares" }, { "Brush Snare", "Snares" }, { "Dark Clap", "Claps" }, { "Room Clap", "Claps" }, { "Tight Clap", "Claps" },
+    { "Metal Hat", "Hats" }, { "Sizzle Hat", "Hats" }, { "Dark Open Hat", "Open hats" }, { "Short Open Hat", "Open hats" }, { "Clean Rim", "Rims" }, { "Click Rim", "Rims" }, { "Low Rim", "Rims" },
+    { "Room Tom", "Toms" }, { "Trap Tom", "Toms" }, { "Dub Perc", "Percussion" }, { "Low Cowbell", "Percussion" }, { "Muted Cowbell", "Percussion" }, { "Phonk Cowbell", "Percussion" }
 };
 
-/** A drum in a loop. Each character is a sixteenth: x is a hit, o a soft one, and r two quick ones. */
-struct Part
+/** What is played for as long as its own phrase, on one note. */
+struct Shot { const char* preset; const char* kind; };
+
+constexpr Shot shots[]
 {
-    const char* preset;
-    const char* steps;
-    float gain;                                         // dB
+    { "Clean 808", "808s" }, { "Punch 808", "808s" }, { "Dirty 808", "808s" }, { "Long 808", "808s" }, { "Short 808", "808s" }, { "Torn 808", "808s" }, { "Warm 808", "808s" },
+    { "Noise Riser", "FX/Risers" }, { "Tone Riser", "FX/Risers" }, { "Grain Riser", "FX/Risers" }, { "Rising Ratios", "FX/Risers" }, { "Reverse Swell", "FX/Risers" }, { "Backward Gong", "FX/Risers" },
+    { "Down Sweep", "FX/Falls" }, { "Falling Noise", "FX/Falls" }, { "Spark Fall", "FX/Falls" },
+    { "Low Impact", "FX/Impacts" }, { "Deep Impact", "FX/Impacts" }, { "Steel Door", "FX/Impacts" }, { "Laser Zap", "FX/Zaps" }, { "Ray Gun", "FX/Zaps" }, { "Dub Siren", "FX/Zaps" }
 };
 
-struct Loop
-{
-    const char* name;
-    double tempo, swing;                                // swing is how late every second sixteenth is, in sixteenths
-    std::vector<Part> parts;
-};
+/** Styles of the ready patterns that have loops here. A loop in 3/4 or 6/8 would be taken for another tempo by most programs. */
+constexpr const char* styles[] { "Afro", "Drill", "Drum and Bass", "Eighties", "Funk", "Garage", "Hip Hop", "House", "Latin", "Lo-fi", "Pop", "RnB", "Techno", "Trap" };
 
-const std::vector<Loop>& loops()
-{
-    static const std::vector<Loop> list
-    {
-        { "Trap", 140, 0, { { "Trap Kick", "x.....x...x.....x..x......x.....", 0 }, { "Trap Clap", "........x...............x.......", -3 }, { "Crisp Hat", "x.x.x.r.x.x.xrx.x.x.x.x.x.rrx.x.", -10 }, { "Trap Open Hat", "..............x.................", -11 } } },
-        { "Drill", 142, 0, { { "Hard Kick", "x..x......x.....x.....x....x....", 0 }, { "Drill Room Snare", "......x.......x.......x.....x...", -3 }, { "Tick Hat", "x..x..x..x..x.x.x..x..x..x..xrx.", -9 }, { "Drill Perc", "...o......o........o......o.....", -10 } } },
-        { "Boom Bap", 90, 0.24, { { "Dusty Kick", "x......x..x.....x.x....x..x.....", 0 }, { "Dusty Snare", "....x.......x.......x.......x..o", -2 }, { "Soft Hat", "x.o.x.o.x.o.x.o.x.o.x.o.x.ooxoo.", -9 } } },
-        { "House", 124, 0.08, { { "House Kick", "x...x...x...x...x...x...x...x...", 0 }, { "Wide Clap", "....x.......x.......x.......x...", -4 }, { "Trap Open Hat", "..x...x...x...x...x...x...x...x.", -11 }, { "Soft Hat", "oooooooooooooooooooooooooooooooo", -13 }, { "Conga", "...x......o..x.....x......o..xo.", -10 } } },
-        { "Garage", 132, 0.3, { { "Short Knock", "x.....x...x.....x..x......x.....", 0 }, { "Tight Snare", "....x.......x.......x.......x...", -3 }, { "Crisp Hat", "..x.x.xo..x.x.x...x.x.xo..x.x.xo", -10 }, { "Trap Rim", ".......o.x.......o.....o.x....o.", -9 } } },
-        { "Afro", 112, 0.1, { { "Deep Kick", "x...x...x...x...x...x...x...x...", -1 }, { "Trap Rim", "x..x..x...x.x...x..x..x...x.x...", -8 }, { "High Conga", "..x..o..x..o..x...x..o..x..o.xo.", -9 }, { "Conga", "......x.......xx......x.......xx", -8 }, { "Soft Hat", "x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xx", -13 } } }
-    };
-    return list;
-}
 
-Result<PresetSound> soundOf (const char* preset)
+
+/** By its whole name, whatever device it is for. */
+Result<presets::Preset> presetOf (const std::string& name)
 {
-    const auto found = presets::find (preset, "drum");
-    return found ? PresetSound::create (*found) : Result<PresetSound> (found.error());
+    const auto all = presets::all();
+    const auto found = std::ranges::find (all, name, &presets::Preset::name);
+    return found != all.end() ? Result<presets::Preset> (*found) : Error { "there is no preset called " + name };
 }
 
 /** To this peak in dB, without the silence at the end. */
@@ -87,42 +84,49 @@ void finish (StereoAudio& a, float level)
         for (auto* side : { &a.left, &a.right }) (*side)[length - 1 - i] *= (float) i / (float) fade;
 }
 
-/** Two bars. What rings on past the end is added to the beginning, so that the loop has no seam. */
-Result<StereoAudio> render (const Loop& loop)
+/** A ready pattern with its own sound at its own tempo, as an export makes it. What rings on past the end is added to
+    the beginning, so that the loop has no seam. */
+Status writeLoop (te::Engine& engine, const library::ReadyPattern& pattern, const juce::File& destination)
 {
-    const double step = 60 / loop.tempo / 4;
-    const auto length = (std::size_t) std::llround (32 * step * rate);
-    StereoAudio all { std::vector<float> (length), std::vector<float> (length) };
+    commands::Session session (createProject (engine));
+    const auto done = session.run ("song.tempo = " + std::to_string ((int) pattern.tempo) + (pattern.key.empty() ? "" : "; song.key = '" + pattern.key + "'") + "; pattern.use('" + pattern.name + "', at=1)", {});
+    if (! done) return done.error();
 
-    for (auto& part : loop.parts)
+    ExportOptions options;
+    options.file = destination;
+    options.bitDepth = 16;
+    options.ending = ExportOptions::Ending::wrap;
+    options.level = ExportOptions::Level::fullPeak;
+    const auto job = Export::create (session.project(), options);
+    if (! job) return job.error();
+    return (*job)->renderNow();
+}
+
+/** Such as "House Chords 124bpm Cm", which programs understand. */
+std::string loopName (const library::ReadyPattern& pattern)
+{
+    const auto isMinor = pattern.key.ends_with ("m") || pattern.key.ends_with ("dorian");
+    const auto key = pattern.key.empty() ? "" : " " + pattern.key.substr (0, pattern.key.find_first_of (" m")) + (isMinor ? "m" : "");
+    return pattern.name + " " + std::to_string ((int) pattern.tempo) + "bpm" + key;
+}
+
+Status writeLoops (sampled::PackWriter& pack)
+{
+    const auto engine = createEngine ("daw-sounds");
+    const juce::TemporaryFile temporary (".flac");
+
+    for (auto& pattern : library::readyPatterns())
     {
-        auto sound = soundOf (part.preset);
-        if (! sound) return sound.error();
-        commands::Phrase phrase;
-        phrase.seconds = 32 * step + 3;
+        const bool isChosen = pattern.role != "fill" && std::ranges::any_of (styles, [&] (std::string_view style) { return pattern.name.starts_with (style); });
+        if (! isChosen) continue;
+        if (auto status = writeLoop (*engine, pattern, temporary.getFile()); ! status) return Error { pattern.name + ": " + status.error().message };
 
-        for (int i = 0; i < 32; ++i)
-        {
-            const char c = part.steps[i];
-            const double at = (i + (i % 2 == 1 ? loop.swing : 0)) * step;
-            if (c == '.') continue;
-            phrase.notes.push_back ({ at, step * 0.45, 60, c == 'o' ? 0.45f : i % 4 == 0 ? 0.9f : 0.75f });
-            if (c == 'r') phrase.notes.push_back ({ at + step / 2, step * 0.45, 60, 0.6f });
-        }
-
-        const auto audio = sound->play (phrase);
-        const float gain = dsp::dbToGain (part.gain);
-        for (std::size_t i = 0; i < audio.left.size(); ++i)
-        {
-            all.left[i % length] += audio.left[i] * gain;
-            all.right[i % length] += audio.right[i] * gain;
-        }
+        juce::MemoryBlock audio;
+        if (! temporary.getFile().loadFileAsData (audio)) return Error { pattern.name + " could not be read back" };
+        const auto folder = juce::String (pattern.kind).replaceSection (0, 1, juce::String (pattern.kind).substring (0, 1).toUpperCase()).toStdString();
+        if (auto status = pack.write ("Loops/" + folder + "/" + loopName (pattern) + ".flac", { static_cast<const char*> (audio.getData()), audio.getSize() }); ! status) return status;
     }
-
-    float peak = 0;
-    for (auto* side : { &all.left, &all.right }) for (float x : *side) peak = std::max (peak, std::abs (x));
-    for (auto* side : { &all.left, &all.right }) for (float& x : *side) x *= dsp::dbToGain (-3) / peak;
-    return all;
+    return Ok {};
 }
 }
 
@@ -139,33 +143,44 @@ std::string wavOf (const StereoAudio& a)
 
 Status writeStarters (const std::filesystem::path& packs)
 {
-    auto pack = sampled::PackWriter::create (packs, "starter-drums", true, "Starter drums");
+    auto pack = sampled::PackWriter::create (packs, "starter-drums", true, "Starter samples");
     if (! pack) return pack.error();
     std::string kit = "<global> loop_mode=one_shot pitch_keytrack=0 amp_veltrack=70 global_volume=-3\n";
 
     for (auto& hit : hits)
     {
-        auto sound = soundOf (hit.preset);
+        const auto preset = presetOf (hit.preset);
+        if (! preset) return preset.error();
+        auto sound = PresetSound::create (*preset);
         if (! sound) return sound.error();
         auto audio = sound->play ({ { { 0, 0.5, 60, 1.0f } }, 4 });
         finish (audio, -1);
         const auto path = "One-shots/" + std::string (hit.kind) + "/" + hit.preset + ".wav";
         if (auto status = pack->write (path, wavOf (audio)); ! status) return status;
-        kit += "<region> sample=" + path + "\nkey=" + std::to_string (hit.key) + (hit.choke > 0 ? " group=1 off_by=1" : "") + "\n";
+        if (hit.key >= 0) kit += "<region> sample=" + path + "\nkey=" + std::to_string (hit.key) + (hit.choke > 0 ? " group=1 off_by=1" : "") + "\n";
     }
 
-    for (auto& loop : loops())
+    for (auto& shot : shots)
     {
-        const auto audio = render (loop);
-        if (! audio) return audio.error();
-        const auto path = "Loops/" + std::string (loop.name) + " " + std::to_string ((int) loop.tempo) + "bpm.wav";
-        if (auto status = pack->write (path, wavOf (*audio)); ! status) return status;
+        const auto preset = presetOf (shot.preset);
+        if (! preset) return preset.error();
+        auto sound = PresetSound::create (*preset);
+        if (! sound) return sound.error();
+
+        // One C, held for as long as its own phrase, so that whoever tunes it knows where it is.
+        const auto own = commands::phraseFor (*preset);
+        const bool isBass = std::string_view (shot.kind) == "808s";
+        const double held = isBass ? 2 : own.notes.empty() ? 2 : own.notes.front().length;
+        auto audio = sound->play ({ { { 0, held, isBass ? 36.0f : 60.0f, 1.0f } }, held + 5 });
+        finish (audio, -1);
+        if (auto status = pack->write ("One-shots/" + std::string (shot.kind) + "/" + shot.preset + (isBass ? " C" : "") + ".wav", wavOf (audio)); ! status) return status;
     }
 
+    if (auto status = writeLoops (*pack); ! status) return status;
     if (auto status = pack->write ("Starter Kit.sfz", kit); ! status) return status;
-    if (auto status = pack->write ("LICENSES/starter-drums.txt", "Made with the drum synth of this application. Use them for anything, without credit.\n"); ! status) return status;
+    if (auto status = pack->write ("LICENSES/starter-drums.txt", "Made with the instruments of this application. Use them for anything, without credit.\n"); ! status) return status;
     pack->add (sampled::Sound { {}, "Starter Kit", "drums", "trap house synthetic", {}, {} }, "Starter Kit.sfz");
-    pack->add (sampled::Credit { "Starter drums", {}, "CC0-1.0", {}, {} }, "LICENSES/starter-drums.txt");
+    pack->add (sampled::Credit { "Starter samples", {}, "CC0-1.0", {}, {} }, "LICENSES/starter-drums.txt");
     const auto id = pack->finish();
     return id ? Status (Ok {}) : Status (id.error());
 }

@@ -3,6 +3,7 @@
 #include "engine/EngineHost.h"
 #include "devices/DevicePlugin.h"
 #include "sampled/InstrumentDevice.h"
+#include "sampled/PackFile.h"
 #include "sampled/Packs.h"
 
 namespace daw::projectfile
@@ -22,6 +23,36 @@ void forEachPath (juce::ValueTree tree, Visit&& visit)
     for (auto child : tree) forEachPath (child, visit);
 }
 
+/** Files of sound packs are named by their pack, as the packs are elsewhere on another computer. */
+constexpr const char* packPrefix = "pack:";
+
+struct PackFolder { juce::String id; juce::File folder; };
+
+std::vector<PackFolder> packFolders()
+{
+    std::vector<PackFolder> folders;
+    for (auto& pack : sampled::installedPacks()) folders.push_back ({ juce::String::fromUTF8 (pack.id.c_str()), sampled::toFile (pack.folder) });
+    return folders;
+}
+
+/** Empty for a file of no pack. */
+juce::String pathInPack (const std::vector<PackFolder>& packs, const juce::File& file)
+{
+    for (auto& pack : packs)
+        if (file.isAChildOf (pack.folder)) return packPrefix + pack.id + "/" + file.getRelativePathFrom (pack.folder).replaceCharacter ('\\', '/');
+    return {};
+}
+
+/** Without the pack it stays what it is, which is then missing. */
+juce::String wholePath (const std::vector<PackFolder>& packs, const juce::String& path, const juce::File& projectFolder)
+{
+    if (! path.startsWith (packPrefix)) return juce::File::isAbsolutePath (path) ? path : projectFolder.getChildFile (path).getFullPathName();
+    const auto inPacks = path.fromFirstOccurrenceOf (packPrefix, false, false);
+    const auto id = inPacks.upToFirstOccurrenceOf ("/", false, false);
+    for (auto& pack : packs) if (pack.id == id) return pack.folder.getChildFile (inPacks.fromFirstOccurrenceOf ("/", false, false)).getFullPathName();
+    return path;
+}
+
 juce::String quoted (const juce::File& file)        { return "'" + file.getFileName() + "'"; }
 }
 
@@ -39,12 +70,14 @@ Status write (const Snapshot& snapshot, const juce::File& file, Paths paths)
     state.removeChild (state.getChildWithName (te::IDs::INPUTDEVICES), nullptr);        // which tracks are ready to record isn't part of the song
     const auto folder = file.getParentDirectory();
 
-    if (paths == Paths::relative)
-        forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)
-        {
-            const juce::File sample (tree[path].toString());
-            if (sample.isAChildOf (folder)) tree.setProperty (path, sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), nullptr);
-        });
+    forEachPath (state, [&, packs = packFolders()] (juce::ValueTree tree, const juce::Identifier& path)
+    {
+        const auto text = tree[path].toString();
+        if (! juce::File::isAbsolutePath (text)) return;
+        const juce::File sample (text);
+        if (const auto inPack = pathInPack (packs, sample); inPack.isNotEmpty()) tree.setProperty (path, inPack, nullptr);
+        else if (paths == Paths::relative && sample.isAChildOf (folder)) tree.setProperty (path, sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), nullptr);
+    });
 
     if (const auto created = folder.createDirectory(); created.failed())
         return Error { "the folder could not be created: " + created.getErrorMessage().toStdString() };
@@ -80,10 +113,9 @@ Result<std::unique_ptr<Project>> open (te::Engine& engine, const juce::File& fil
 
     const auto folder = backups::isBackup (file) ? file.getParentDirectory().getParentDirectory() : file.getParentDirectory();
 
-    forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)
+    forEachPath (state, [&, packs = packFolders()] (juce::ValueTree tree, const juce::Identifier& path)
     {
-        if (const auto text = tree[path].toString(); text.isNotEmpty() && ! juce::File::isAbsolutePath (text))
-            tree.setProperty (path, folder.getChildFile (text).getFullPathName(), nullptr);
+        if (const auto text = tree[path].toString(); text.isNotEmpty()) tree.setProperty (path, wholePath (packs, text, folder), nullptr);
     });
 
     auto project = openProject (engine, state);
@@ -97,7 +129,8 @@ std::vector<juce::File> missingFiles (const Project& project)
 
     forEachPath (project.edit().state, [&] (const juce::ValueTree& tree, const juce::Identifier& path)
     {
-        const juce::File file (tree[path].toString());
+        const auto text = tree[path].toString();
+        const auto file = juce::File::isAbsolutePath (text) ? juce::File (text) : juce::File::getCurrentWorkingDirectory().getChildFile (text);
         if (! file.existsAsFile() && std::find (missing.begin(), missing.end(), file) == missing.end()) missing.push_back (file);
     });
 

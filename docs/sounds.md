@@ -48,6 +48,12 @@ and SHA-256.
 
 Without either, the application is built without recorded instruments.
 
+The pack `starter-drums` is made during the build by `daw-sounds starters`: drums, 808s and effect sounds from
+our presets, and a loop of each ready pattern in 4/4 (`tools/sounds/Starters.cpp`).
+
+A pack with a folder `Loops` or `One-shots` is listed in the library under Samples. A project names such a file by its
+pack, as in `pack:starter-drums/Loops/...`, so that it is found on another computer.
+
 To change the packs, build them, then run `build.py --out <folder of packs> --archive sounds-2.zip`. It
 prints the checksum. Upload the file to a new release and change the name and checksum in
 `cmake/Sounds.cmake`.
@@ -62,7 +68,7 @@ prints the checksum. Upload the file to a new release and change the name and ch
 | Steel guitar | GM acoustic guitar by Jeff Learman | CC0 |
 | Studio Kit | Virtuosity Drums by Versilian Studios and Karoryfer Samples | CC0 |
 | General sounds (`gm-basic`) | MS Basic | MIT |
-| Starter drums | rendered from our own devices | CC0 |
+| Starter samples | rendered from our own devices | CC0 |
 
 Each pack carries its license texts and credits, and the device shows them.
 

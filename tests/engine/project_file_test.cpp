@@ -1,6 +1,7 @@
 #include "EngineFixture.h"
 #include "commands/Query.h"
 #include "engine/ProjectFile.h"
+#include "sampled/Packs.h"
 
 using namespace daw;
 
@@ -52,6 +53,34 @@ TEST_CASE_METHOD (Fixture, "a saved project can be moved with its samples", "[pr
     const auto written = [] (const juce::File& f) { return f.getFullPathName().replace ("\\", "\\\\"); };
     const auto expected = juce::String (read (session)).replace (written (original), written (moved)).fromFirstOccurrenceOf ("\n", false, false);
     CHECK (juce::String (read (loaded)).fromFirstOccurrenceOf ("\n", false, false) == expected);
+}
+
+TEST_CASE_METHOD (Fixture, "samples of a sound pack are found wherever the pack is now", "[project]")
+{
+    const auto before = sampled::packFolder();
+    const auto packs = folder.path.getChildFile ("Sounds"), elsewhere = folder.path.getChildFile ("Elsewhere");
+    const auto loop = packs.getChildFile ("drums/Loops/House 124bpm.wav"), project = folder.path.getChildFile ("Beat.spritz");
+    REQUIRE (loop.getParentDirectory().createDirectory());
+    REQUIRE (packs.getChildFile ("drums/pack.json").replaceWithText (R"({ "name": "Drums", "sounds": [] })"));
+    test::writeConstant (loop, 0.5f, 88200);
+    sampled::setPackFolder (packs.getFullPathName().toStdString());
+
+    run ("k = track.add('Loop'); audio.add(k, '" + loop.getFullPathName().toStdString() + "', at=1)");
+    REQUIRE (projectfile::save (session.project(), project));
+    CHECK (project.loadFileAsString().contains ("pack:drums/Loops/House 124bpm.wav"));
+
+    REQUIRE (packs.moveFileTo (elsewhere));
+    sampled::setPackFolder (elsewhere.getFullPathName().toStdString());
+    const auto moved = projectfile::open (*engine, project);
+    REQUIRE (moved);
+    CHECK (projectfile::missingFiles (**moved).empty());
+
+    sampled::setPackFolder (folder.path.getChildFile ("None").getFullPathName().toStdString());
+    const auto without = projectfile::open (*engine, project);
+    REQUIRE (without);
+    REQUIRE (projectfile::missingFiles (**without).size() == 1);
+    CHECK (projectfile::missingFiles (**without).front().getFileName() == "House 124bpm.wav");
+    sampled::setPackFolder (before);
 }
 
 TEST_CASE_METHOD (Fixture, "files that aren't projects are refused", "[project]")

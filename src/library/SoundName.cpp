@@ -49,8 +49,12 @@ juce::StringArray wordsOf (const juce::String& text)
 
 /** The last word that names a type is the noun: a "kick bass" is a bass. Two words may be one
     name, as in "open hat". */
-std::string typeIn (const juce::StringArray& words)
+std::string typeIn (juce::StringArray words)
 {
+    // The style says nothing about what plays.
+    for (int i = words.size() - 2; --i >= 0;)
+        if ((words[i] == "drum" || words[i] == "drums") && (words[i + 1] == "and" || words[i + 1] == "n") && words[i + 2] == "bass") words.removeRange (i, 3);
+
     const auto typeOf = [] (juce::String word) -> std::string
     {
         for (int i = 0; i < 2; ++i)
@@ -114,7 +118,7 @@ const std::vector<SoundType>& soundTypes()
     static const std::vector<SoundType> types
     {
         { "kick", "Kicks" }, { "snare", "Snares" }, { "clap", "Claps" }, { "hat", "Hats" }, { "open hat", "Open hats" }, { "rim", "Rims" }, { "tom", "Toms" },
-        { "cymbal", "Cymbals" }, { "perc", "Percussion" }, { "drums", "Drums" }, { "808", "808s" }, { "bass", "Basses" }, { "keys", "Keys" }, { "guitar", "Guitars" },
+        { "cymbal", "Cymbals" }, { "perc", "Percussion" }, { "drums", "Drums" }, { "808", "808s" }, { "bass", "Bass" }, { "keys", "Keys" }, { "guitar", "Guitars" },
         { "strings", "Strings" }, { "brass", "Brass" }, { "wind", "Wind" }, { "pad", "Pads" }, { "lead", "Leads" }, { "pluck", "Plucks" }, { "bell", "Bells" },
         { "synth", "Synths" }, { "chords", "Chords" }, { "melody", "Melodies" }, { "vocal", "Vocals" }, { "fx", "Effects" }
     };

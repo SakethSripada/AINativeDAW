@@ -1,5 +1,7 @@
 #include "SoundLibrary.h"
 #include "library/SoundScan.h"
+#include "sampled/PackFile.h"
+#include "sampled/Packs.h"
 
 namespace daw::library
 {
@@ -10,6 +12,18 @@ SoundLibrary::~SoundLibrary()
     ++newest;                                       // makes the worker stop, so that this doesn't wait for a disk
     worker.removeAllJobs (true, -1);
     cancelPendingUpdate();
+}
+
+std::vector<SoundLibrary::Folder> SoundLibrary::foldersOfPacks()
+{
+    std::vector<Folder> folders;
+    for (auto& pack : sampled::installedPacks())
+    {
+        const auto folder = sampled::toFile (pack.folder);
+        const bool hasSamples = folder.getChildFile ("Loops").isDirectory() || folder.getChildFile ("One-shots").isDirectory();
+        if (hasSamples) folders.push_back ({ folder, true, juce::String::fromUTF8 (pack.name.c_str()) });
+    }
+    return folders;
 }
 
 void SoundLibrary::setFolders (std::vector<Folder> folders)

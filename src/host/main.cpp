@@ -114,7 +114,7 @@ int main (int argc, char** argv)
             return fail (outcome.error().message);
 
     daw::library::SoundLibrary sounds (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("daw-headless.sounds"));
-    std::vector<daw::library::SoundLibrary::Folder> soundFolders;
+    auto soundFolders = daw::library::SoundLibrary::foldersOfPacks();
     for (auto& folder : sampleFolders) soundFolders.push_back ({ folder, true });
     sounds.setFolders (std::move (soundFolders));
 

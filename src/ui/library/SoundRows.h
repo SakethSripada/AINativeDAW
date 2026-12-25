@@ -121,6 +121,7 @@ private:
 
     void listSounds();
     void listSamples();
+    void addSoundFolder (const library::SoundLibrary::Folder&);
     void listEffects();
     void listProject();
     void listFound();

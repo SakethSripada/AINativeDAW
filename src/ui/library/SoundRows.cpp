@@ -4,6 +4,7 @@
 #include "library/SoundKinds.h"
 #include "ui/support/Workspace.h"
 #include "ui/theme/Kinds.h"
+#include <regex>
 
 namespace daw::ui
 {
@@ -34,6 +35,15 @@ std::vector<library::SoundEntry> offered (std::string_view kind)
     auto all = library::Catalog::get().search ({}, kind);
     std::erase_if (all, [] (auto& e) { return ! e.canHear && ! isPlugin (e); });
     return all;
+}
+
+/** Without a tempo that the detail beside it says as well. */
+juce::String nameOfFile (const library::Sound& s)
+{
+    static const std::regex tempo ("[ _-]*\\b[0-9]{2,3} ?bpm\\b", std::regex::icase);
+    if (! s.facts.tempo) return s.name;
+    const auto name = toJuce (std::regex_replace (s.name.toStdString(), tempo, "")).trim();
+    return name.isNotEmpty() ? name : s.name;
 }
 
 Icon iconOfFile (const library::SoundFacts& f)      { return f.isLoop ? Icon::loop : Icon::waveform; }
@@ -195,7 +205,7 @@ void SoundRows::addEntries (const Entries& entries, int depth, bool showsKind)
 
 void SoundRows::addSound (const library::Sound& s, int depth)
 {
-    list.push_back ({ Type::item, {}, s.name, soundDetail (s.facts, s.seconds), iconOfFile (s.facts), color::text2, depth, false, kept.isFavorite (s.path.toStdString()), LibraryItem::of (s) });
+    list.push_back ({ Type::item, {}, nameOfFile (s), soundDetail (s.facts, s.seconds), iconOfFile (s.facts), color::text2, depth, false, kept.isFavorite (s.path.toStdString()), LibraryItem::of (s) });
 }
 
 /** Sounds that are gone, such as those of a removed folder, are passed over. */
@@ -265,22 +275,30 @@ void SoundRows::listSamples()
     for (auto& type : library::soundTypes()) addType (type.id, type.plural, Icon::waveform);
     addType ("", "Other", Icon::waveform);
 
-    if (! folders.empty()) addHeading ("Your folders");
-    for (auto& f : folders)
+    const auto addFolders = [&] (const char* heading, bool areOfPacks)
     {
-        // The index can still be the one from before a folder was added or removed.
-        const auto place = std::ranges::find (index->folders, f.file);
-        const auto* directory = place != index->folders.end() && ! index->tree.empty() ? &index->tree[(std::size_t) (place - index->folders.begin())] : nullptr;
-        const auto id = "folders/" + f.file.getFullPathName().toStdString();
-        const bool isOpen = addBranch (id, f.file.getFileName(), Icon::folder, 0, directory != nullptr ? (int) directory->count : 0);
-        list.back().folder = f.file;
-        if (isOpen && directory != nullptr) addDirectory (*directory, id, 1);
-    }
+        if (std::ranges::none_of (folders, [&] (auto& f) { return f.pack.isNotEmpty() == areOfPacks; })) return;
+        addHeading (heading);
+        for (auto& f : folders) if (f.pack.isNotEmpty() == areOfPacks) addSoundFolder (f);
+    };
+    addFolders ("Included", true);
+    addFolders ("Your folders", false);
 
     if (folders.empty())            addNote ("No folders");
     else if (! index->isComplete)   addNote ("Reading folders");
     else if (index->sounds.empty()) addNote ("No audio in your folders");
     list.push_back ({ Type::action, addFolder, "Add a folder", {}, Icon::plus });
+}
+
+void SoundRows::addSoundFolder (const library::SoundLibrary::Folder& f)
+{
+    // The index can still be the one from before a folder was added or removed.
+    const auto place = std::ranges::find (index->folders, f.file);
+    const auto* directory = place != index->folders.end() && ! index->tree.empty() ? &index->tree[(std::size_t) (place - index->folders.begin())] : nullptr;
+    const auto id = "folders/" + f.file.getFullPathName().toStdString();
+    const bool isOpen = addBranch (id, f.pack.isNotEmpty() ? f.pack : f.file.getFileName(), Icon::folder, 0, directory != nullptr ? (int) directory->count : 0);
+    list.back().folder = f.file;
+    if (isOpen && directory != nullptr) addDirectory (*directory, id, 1);
 }
 
 void SoundRows::listEffects()
