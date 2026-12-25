@@ -130,8 +130,8 @@ void AudioCanvas::paintEdges (juce::Graphics& g, juce::Colour c) const
         g.setColour (hovered.zone == (isEnd ? Zone::end : Zone::start) ? color::select : c);
         g.fillRect (isEnd ? x - 1.0f : x, (float) area.getY(), 2.0f, (float) area.getHeight());
 
-        // A grip in the middle, on the side of the sound.
-        fillRounded (g, { isEnd ? x - 6.0f : x, (float) area.getCentreY() - 12.0f, 6.0f, 24.0f }, hovered.zone == (isEnd ? Zone::end : Zone::start) ? color::select : c, 2.0f, isEnd ? leftCorners : rightCorners);
+        // A grip in the middle, on the side of the sound, in the color of the other handles: in the wave's own it looks like a hit.
+        fillRounded (g, { isEnd ? x - 6.0f : x, (float) area.getCentreY() - 12.0f, 6.0f, 24.0f }, hovered.zone == (isEnd ? Zone::end : Zone::start) ? color::select : color::on, 2.0f, isEnd ? leftCorners : rightCorners);
     }
 
     const int y = yOfGain (juce::Decibels::gainToDecibels ((double) state.item()->audio->gain, -60.0));

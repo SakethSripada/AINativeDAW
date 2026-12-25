@@ -346,12 +346,12 @@ TEST_CASE_METHOD (Strips, "a mastering chain is one step, keeps what is there an
 
     const auto before = measured();
     INFO (before.integrated);
-    matchLoudness (view->state(), target, before);
+    matchLoudness (view->state(), target, before.integrated);
     const auto after = measured();
     CHECK (after.integrated == Approx (target.loudness).margin (1.0));
     CHECK (after.truePeak <= target.truePeak + 0.1f);
 
     // Too loud, it comes down as well, by the fader once the limiter does nothing more.
-    matchLoudness (view->state(), loudnessTargets()[3], after);
+    matchLoudness (view->state(), loudnessTargets()[3], after.integrated);
     CHECK (measured().integrated == Approx (-23.0).margin (1.0));
 }

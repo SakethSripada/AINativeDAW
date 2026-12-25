@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/Export.h"
 #include "ui/controls/Choice.h"
 #include "ui/mixer/LoudnessReadout.h"
 
@@ -25,7 +26,12 @@ private:
     std::vector<double> measuredWith;               // see masterSettings
     LoudnessReadout readout;
     Dropdown targets { "Loudness target" };
+    std::unique_ptr<juce::TemporaryFile> measuredFile;      // outlives what writes it
+    std::unique_ptr<Export> measuring;              // the whole song, whatever part of it was played
     Button step { "Mastering", Icon::none, "Add mastering chain", Button::Face::solid };
+
+    void measure();
+    void measured (const Status&, const std::vector<double>& with);
 
     bool isChainMissing() const                     { return masteringScript (workspace.scene, loudnessTargets()[(std::size_t) target]).isNotEmpty(); }
 };

@@ -73,9 +73,17 @@ Readout::~Readout()
     workspace.removeListener (this);
 }
 
+int Readout::setFields (bool shouldBeTight, bool hasTap)
+{
+    isTight = shouldBeTight;
+    tapKey.setVisible (hasTap);
+    return areaOf (none).getX();
+}
+
 juce::Rectangle<int> Readout::areaOf (Field f) const
 {
-    const auto& all = getWidth() < idealWidth ? tightWidths : widths;
+    auto all = isTight ? tightWidths : widths;
+    if (! tapKey.isVisible()) all[tap] = 0;
     const int x = std::accumulate (all.begin(), all.begin() + f, 0);
     return { x, 0, f < none ? all[(std::size_t) f] : 0, getHeight() };
 }

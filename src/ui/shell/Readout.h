@@ -10,13 +10,11 @@ namespace daw::ui
 class Readout final : public juce::Component, public HintSource, public juce::SettableTooltipClient, private FrameClock::Client, private Workspace::Listener
 {
 public:
-    static constexpr int idealWidth = 432, tightWidth = 352;       // the second for small windows
-
     explicit Readout (Workspace&);
     ~Readout() override;
 
-    /** The key beside the tempo that sets it from clicks. */
-    void setHasTap (bool h)                     { tapKey.setVisible (h); }
+    /** Tight is for small windows. The tap key beside the tempo sets it from clicks. Returns the width this takes. */
+    int setFields (bool shouldBeTight, bool hasTap);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -45,6 +43,7 @@ private:
     std::optional<ProjectDrag> drag;
     juce::String barText, timeText;
     Field hovered = none;
+    bool isTight = false;
 
     juce::Rectangle<int> areaOf (Field) const;
     Field fieldAt (int x) const;

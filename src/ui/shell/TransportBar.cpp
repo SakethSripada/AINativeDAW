@@ -250,7 +250,6 @@ void TransportBar::resized()
     const auto body = [] (juce::Rectangle<int> r) { return r.withSizeKeepingCentre (r.getWidth(), bodyHeight); };
 
     for (auto* b : { &save, &history, &typing }) b->setVisible (! isSmall);
-    readout.setHasTap (! isSmall);
     for (auto& v : views) v.setVisible (hasViews);
     plugins.setLabel (isNarrow ? "" : "Plugins");
 
@@ -285,7 +284,7 @@ void TransportBar::resized()
     placeRight (master, 32, 6);
 
     // Playing is in the middle of the window where there is room for that, and the meter takes what is left over.
-    const int loopWidth = isNarrow ? 86 : 104, readoutWidth = isNarrow ? Readout::tightWidth : Readout::idealWidth;
+    const int loopWidth = isNarrow ? 86 : 104, readoutWidth = readout.setFields (isNarrow, ! isSmall);
     const int capsuleWidth = 2 * bodyInset + 3 * keyWidth + playWidth + 4 + loopWidth;
     const int middle = capsuleWidth + 8 + readoutWidth + 8 + keyWidth + chevronWidth + (isSmall ? 0 : keyWidth);
     const int pluginsWidth = isNarrow ? keyWidth : 96;

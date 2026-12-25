@@ -152,7 +152,7 @@ void AudioView::connectButtons()
     chop.onClick = [this] { runOnClip ("Cut into pads", "audio.chop"); };
     normalize.onClick = [this] { runOnClip ("Normalize", "audio.normalize"); };
 
-    mix.onClick = [this] { showMashup (workspace, *this); };
+    mix.onClick = [this] { showMashup (workspace, *this, state.item() != nullptr ? std::vector { state.item()->audio->file } : std::vector<juce::File>()); };
     mix.setTooltip ("Mix songs\t\nPuts songs or loops on tracks in one tempo and key, together or one after another");
     follow.setTooltip ("Follow the song's tempo\t\nStretches the file so that its beats stay on the beats of the song");
     fit.setTooltip ("Fit to the song\t\nFinds the beat and the key of this clip and brings both to the song's");
@@ -176,7 +176,7 @@ void AudioView::runOnClip (const char* label, const char* command, const char* a
     const auto script = juce::String (command) + "(" + toJuce (Ref { Kind::clip, state.clip }.toString()) + arguments + ")";
     if (commands::RenderJobs::isNeededFor (script.toStdString())) return workspace.render (label, script);
     const BusyCursor busy;
-    workspace.run (label, script);
+    if (const auto done = workspace.run (label, script)) workspace.openAdded (done->changes);
 }
 
 void AudioView::add (const char* property, commands::Unit unit, juce::String name, juce::NormalisableRange<double> range, double initial, bool startsInMiddle)

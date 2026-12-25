@@ -51,6 +51,9 @@ public:
     /** Shows or hides the automation of a track, a group or the master. */
     void toggleAutomation (int channel);
     void showAutomation (const AutomationKey&);
+    /** Opens its name for typing, if its row is in view. */
+    void nameTrack (int track);
+
     void refresh()                          { layoutChanged(); viewMoved(); }
 
 private:

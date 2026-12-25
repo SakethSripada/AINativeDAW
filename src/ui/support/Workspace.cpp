@@ -118,7 +118,11 @@ void Workspace::render (const juce::String& label, const juce::String& script)
 {
     commands::Session::ScriptOptions options;
     options.label = label.toStdString();
-    if (const auto status = session.renderJobs().start (script.toStdString(), options, [] (auto&) {}); ! status) report (status.error());
+    if (const auto status = session.renderJobs().start (script.toStdString(), options, [w = juce::WeakReference<Workspace> (this)] (auto& done)
+        {
+            // Selected, but what is worked on by then stays in front.
+            if (w != nullptr && done) w->openAdded (done->changes, false);
+        }); ! status) report (status.error());
 }
 
 //==============================================================================

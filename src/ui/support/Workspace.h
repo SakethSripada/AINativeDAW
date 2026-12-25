@@ -83,6 +83,7 @@ public:
     void reveal (const Destination& d)      { if (onGo) onGo (d, false); }
 
     std::function<void (const Destination&, bool toFront)> onGo;        // how the window does both
+    std::function<void (int track)> onNameTrack;            // lets the user type its name where it stands in the song
     std::function<void (AutomationKey)> onShowAutomation;   // opens its lane in the arrangement
     std::function<void (int modulator, const std::optional<AutomationKey>& moved)> onShowModulator;     // in the Sound and effects view, with a control it moves
     std::function<void (const presets::Preset*)> onAudition;    // plays a preset next to the project; null stops it
@@ -185,9 +186,8 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;    // a missing plugin may be back
     bool wasLookingForPlugins = false;
 
-    JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
-
 public:
+    JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
 };
 
 /** A drag that changes the project. It becomes one undo step when finished, and is taken back

@@ -102,7 +102,7 @@ juce::PopupMenu ArrangementView::clipMenu (int clip, Ticks at)
         const auto runOn = [this, clip] (const char* label, const juce::String& command, const char* arguments = "")
         {
             const BusyCursor busy;
-            workspace.run (label, command + "(" + toJuce (Ref { Kind::clip, clip }.toString()) + arguments + ")");
+            if (const auto done = workspace.run (label, command + "(" + toJuce (Ref { Kind::clip, clip }.toString()) + arguments + ")")) workspace.openAdded (done->changes);
         };
         add ("Split into tones and hits", {}, Icon::none, [runOn] { runOn ("Split clip", "audio.split", ", into=hits"); });
         add ("Cut into pads", {}, Icon::none, [runOn] { runOn ("Cut into pads", "audio.chop"); });

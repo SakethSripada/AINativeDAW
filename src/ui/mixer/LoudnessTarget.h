@@ -30,8 +30,8 @@ inline const std::array<LoudnessTarget, 4>& loudnessTargets()
 juce::String masteringScript (const Scene&, const LoudnessTarget&);
 void addMasteringChain (Workspace&, const LoudnessTarget&);
 
-/** Sets the limiter, or below it the master's fader, so that what was measured comes out at the target. */
-void matchLoudness (Workspace&, const LoudnessTarget&, const Transport::Loudness& measured);
+/** Sets the limiter, or below it the master's fader, so that a song that was measured at this loudness comes out at the target. */
+void matchLoudness (Workspace&, const LoudnessTarget&, float measured);
 
 /** What the loudness of the output depends on after the mix. Once it is another, what was measured no longer counts. */
 std::vector<double> masterSettings (const Workspace&);

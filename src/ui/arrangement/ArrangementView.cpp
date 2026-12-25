@@ -161,6 +161,12 @@ void ArrangementView::resized()
     viewMoved();
 }
 
+void ArrangementView::nameTrack (int track)
+{
+    const auto* row = layout.rowOf (track);
+    if (row != nullptr && row->y >= state.top() && row->y + 20 <= state.top() + list.getHeight()) list.rename (track);
+}
+
 void ArrangementView::layoutChanged()
 {
     const auto before = layout.settledRows();

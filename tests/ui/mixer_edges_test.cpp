@@ -195,13 +195,13 @@ TEST_CASE_METHOD (Edges, "matching loudness turns a limiter on instead of windin
 {
     run ("l = device.add(master, 'limiter')\nl.active = off");
     const Transport::Loudness quiet { -20.0f, -20.0f, 3.0f, -8.0f };
-    matchLoudness (view->state(), loudnessTargets()[0], quiet);
+    matchLoudness (view->state(), loudnessTargets()[0], quiet.integrated);
     CHECK (limiterGain() == Approx (6.0).margin (0.05));
     CHECK (scene().devicesOn (masterChannel)[0].isActive);
 
     run ("automation.set(master.vol, '1=-10dB 9=-3dB')");
     const double fader = scene().masterVolume();
-    matchLoudness (view->state(), loudnessTargets()[0], quiet);
+    matchLoudness (view->state(), loudnessTargets()[0], quiet.integrated);
     CHECK (limiterGain() == Approx (12.0).margin (0.05));
     CHECK (scene().masterVolume() == Approx (fader));
 }

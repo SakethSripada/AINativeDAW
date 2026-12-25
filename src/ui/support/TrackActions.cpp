@@ -88,7 +88,12 @@ void group (Workspace& w, const std::vector<int>& tracks)
     juce::String script;
     for (int n : list) script << "t" << n << ".color = '#" << w.scene.track (n)->color.toDisplayString (false) << "'\n";
     script << "made = track.group('Group', " << listOf (list) << ")\n";
-    if (const auto done = w.run (plural ("Group", tracks.size()), script)) show (w, done->bindings.at ("made").number);
+    if (const auto done = w.run (plural ("Group", tracks.size()), script))
+    {
+        const int made = done->bindings.at ("made").number;
+        show (w, made);
+        if (w.onNameTrack) w.onNameTrack (made);
+    }
 }
 
 void ungroup (Workspace& w, const std::vector<int>& tracks)

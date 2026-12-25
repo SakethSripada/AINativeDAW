@@ -11,9 +11,8 @@ MasterPanel::MasterPanel (Workspace& w) : workspace (w), readout (w)
     step.onClick = [this]
     {
         const auto& wanted = loudnessTargets()[(std::size_t) target];
-        if (isChainMissing()) addMasteringChain (workspace, wanted); else matchLoudness (workspace, wanted, workspace.transport.loudness());
+        if (measuring != nullptr) measuring->cancel(); else if (isChainMissing()) addMasteringChain (workspace, wanted); else measure();
     };
-    step.setReasonWhenDisabled ("Play the song first, also after a change to the master");
     for (auto* c : std::initializer_list<juce::Component*> { &readout, &targets, &step }) addAndMakeVisible (c);
     setTarget (0);
 }
@@ -28,7 +27,7 @@ void MasterPanel::setTarget (int t)
 
 void MasterPanel::update()
 {
-    step.setLabel (isChainMissing() ? "Add mastering chain" : "Match loudness");
+    if (measuring == nullptr) step.setLabel (isChainMissing() ? "Add mastering chain" : "Match loudness");
     showLoudness();
 }
 
@@ -46,7 +45,34 @@ void MasterPanel::showLoudness()
     }
 
     readout.showLoudness();
-    step.setEnabled (step.getTitle() != "Match loudness" || isMeasured (workspace.transport.loudness()));
+    if (measuring != nullptr) step.setLabel ("Measuring " + juce::String (juce::roundToInt (measuring->progress() * 100.0f)) + "%");
+}
+
+void MasterPanel::measure()
+{
+    measuredFile = std::make_unique<juce::TemporaryFile> (".wav");
+    ExportOptions options;
+    options.file = measuredFile->getFile();
+    options.bitDepth = 32;
+    options.allowMissingSamples = true;             // it is measured as it is heard now
+
+    auto created = Export::create (workspace.session.project(), options);
+    if (! created) return workspace.report (created.error());
+    measuring = std::move (*created);
+    measuring->start ([this, with = masterSettings (workspace)] (Status status) { measured (status, with); });
+    showLoudness();
+}
+
+void MasterPanel::measured (const Status& status, const std::vector<double>& with)
+{
+    const auto done = std::exchange (measuring, nullptr);
+    const auto loudness = done->loudness();
+    update();
+
+    if (! status) { if (status.error().message != "canceled") workspace.report (status.error()); }
+    else if (! loudness || *loudness <= -60.0f) workspace.report ({ "the song is too short or too quiet to measure" });
+    else if (masterSettings (workspace) != with) workspace.report ({ "the master was changed meanwhile, so nothing was done" });
+    else matchLoudness (workspace, loudnessTargets()[(std::size_t) target], *loudness);
 }
 
 void MasterPanel::resized()

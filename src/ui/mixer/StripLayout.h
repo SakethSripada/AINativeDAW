@@ -50,8 +50,8 @@ struct StripLayout
         const bool hasOutput = rows.hasRouting && take (19);
         const bool showsSends = rows.hasSends && take (addHeight + sectionGap);
 
-        // In a low mixer the lists take a little more than half of what is left, in turns.
-        for (int left = spare * 11 / 20;;)
+        // In a low mixer the lists take most of what is left, in turns: the fader has its usual length by now.
+        for (int left = spare * 4 / 5;;)
         {
             const auto grow = [&] (int& visible, int wanted, int step)
             {

@@ -39,6 +39,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     hints.onCancelWork = [this] { workspace.session.renderJobs().cancel(); };
     workspace.onDone = [this] (juce::String text) { hints.say (text, false); ownWindows.say (text, false); };
     workspace.onGo = [this] (const Destination& d, bool toFront) { go (d, toFront); };
+    workspace.onNameTrack = [this] (int track) { if (arrangement->isShowing()) arrangement->nameTrack (track); };
     workspace.onShowAutomation = [this] (AutomationKey key) { arrangement->showAutomation (key); };
     hints.onStatusClicked = [this] { perform (Action::settings); };
     menus.onMenu = [this] (juce::PopupMenu& menu, const juce::String& name) { addToMenu (menu, name); };

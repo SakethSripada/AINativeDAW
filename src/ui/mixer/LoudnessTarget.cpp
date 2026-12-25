@@ -10,7 +10,7 @@ namespace
 struct Stage { const char* type; const char* settings; };
 constexpr std::array<Stage, 4> stages
 {{
-    { "eq",         "b1.on=on; b1.type='Low cut'; b1.freq=25Hz; b3.on=on; b3.type='High shelf'; b3.freq=9kHz; b3.gain=1dB" },
+    { "eq",         "b1.on=on; b1.type='Low cut'; b1.freq=25Hz; b2.on=on; b2.type='High shelf'; b2.freq=9kHz; b2.gain=1dB" },
     { "compressor", "style=Glue; threshold=-18dB; ratio=2:1; attack=30ms; autoRelease=on; sidechainLowCut=100Hz" },
     { "tape",       "speed='15 ips'; drive=3dB; wow=0%; flutter=0%" },
     { "limiter",    "lookahead=3ms" }
@@ -59,16 +59,16 @@ void addMasteringChain (Workspace& w, const LoudnessTarget& target)
     if (const auto script = masteringScript (w.scene, target); script.isNotEmpty()) w.run ("Add mastering chain", script);
 }
 
-void matchLoudness (Workspace& w, const LoudnessTarget& target, const Transport::Loudness& measured)
+void matchLoudness (Workspace& w, const LoudnessTarget& target, float measured)
 {
     const auto& chain = w.scene.devicesOn (masterChannel);
     const int place = placeOf (chain, "limiter");
-    if (place < 0 || ! isMeasured (measured)) return;
+    if (place < 0) return;
 
     // What the limiter can't take back is left to the fader, which comes after it. One with a curve goes its own way.
     const auto& limiter = chain[(std::size_t) place];
     const bool isFaderFree = w.scene.curve ({ channelRef (masterChannel), "vol" }) == nullptr;
-    const double missing = target.loudness - measured.integrated, before = limiter.isActive ? ShownDevice (w, limiter.number).value ("gain") : 0.0;
+    const double missing = target.loudness - measured, before = limiter.isActive ? ShownDevice (w, limiter.number).value ("gain") : 0.0;
     const double wanted = before + missing + (isFaderFree ? w.scene.masterVolume() : 0.0), gain = juce::jlimit (0.0, 30.0, wanted);
     const auto ref = toJuce (deviceRef (limiter.number).toString());
     juce::String script = ref + ".gain = " + decibels (gain) + "\n" + ref + ".ceiling = " + decibels (target.truePeak);
