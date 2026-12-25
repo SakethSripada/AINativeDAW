@@ -54,7 +54,7 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDAW_BUILD_TESTS=OFF -DDAW_FETCH_SOUNDS=ON ${{ matrix.options }}
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: cmake --build build --target SpritzDAW daw-mcp
+      - run: cmake --build build --target SpritzDAW daw-mcp -- -k 0
 
       # Without the certificate the application is made all the same, signed only for the machine it runs on.
       - name: Put the certificate into a keychain
