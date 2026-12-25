@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/controls/ValueControl.h"
+#include "ui/shell/TapTempo.h"
 #include "ui/support/Workspace.h"
 
 namespace daw::ui
@@ -9,10 +10,13 @@ namespace daw::ui
 class Readout final : public juce::Component, public HintSource, public juce::SettableTooltipClient, private FrameClock::Client, private Workspace::Listener
 {
 public:
-    static constexpr int idealWidth = 388, tightWidth = 332;       // the second for small windows
+    static constexpr int idealWidth = 432, tightWidth = 352;       // the second for small windows
 
     explicit Readout (Workspace&);
     ~Readout() override;
+
+    /** The key beside the tempo that sets it from clicks. */
+    void setHasTap (bool h)                     { tapKey.setVisible (h); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -29,14 +33,15 @@ private:
         Tempo();
         void paint (juce::Graphics&) override;
     protected:
-        juce::Rectangle<int> editorBounds() const override      { return getLocalBounds().withHeight (22); }
+        juce::Rectangle<int> editorBounds() const override      { return getLocalBounds().withHeight (24).translated (0, 3); }
         TextStyle editorStyle() const override                  { return TextStyle::display; }
     };
 
-    enum Field { bar, time, tempoField, meter, key, none };
+    enum Field { bar, time, tempoField, tap, meter, key, none };
 
     Workspace& workspace;
     Tempo tempo;
+    TapTempo tapKey { workspace };
     std::optional<ProjectDrag> drag;
     juce::String barText, timeText;
     Field hovered = none;

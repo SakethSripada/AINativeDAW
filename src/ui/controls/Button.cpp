@@ -42,11 +42,17 @@ juce::String Button::getTooltip()
 void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 {
     const auto area = getLocalBounds().toFloat();
-    const bool isOn = getToggleState();
+    const bool isLit = getToggleState() && face == Face::lamp;
+    const bool isOn = getToggleState() && ! isLit;
     const float radius = face == Face::cell ? size::radiusNote : size::radiusControl;
 
     if (isOn && ! isEnabled())
         fillRounded (g, area.withTrimmedBottom (1.0f), color::onButOff (onColor), radius);
+    else if (isLit)
+    {
+        drawRaised (g, area, shade::litKey, radius);
+        drawPill (g, area.withSizeKeepingCentre (juce::jmin (14.0f, area.getWidth() - 12.0f), 2.0f).withY (area.getBottom() - 5.0f), isEnabled() ? onColor : color::textOff);
+    }
     else if (isOn)
         drawRaised (g, area, onColor == color::on ? shade::onFace : shade::of (onColor), radius);
     else if (face == Face::solid)
@@ -67,7 +73,8 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 
     if (icon != Icon::none)
     {
-        g.setColour (iconColor.isTransparent() || isOn || ! isEnabled() ? textColor : iconColor);
+        if (isLit && isEnabled()) content = content.withTrimmedBottom (3);
+        g.setColour (isLit && isEnabled() ? onColor : iconColor.isTransparent() || isOn || ! isEnabled() ? textColor : iconColor);
         const int width = 8 + juce::roundToInt (iconSize);
         const auto place = label.isEmpty() ? content : isIconLast ? content.removeFromRight (width).withTrimmedRight (8) : content.removeFromLeft (width).withTrimmedLeft (8);
         drawIcon (g, icon, place.toFloat(), iconSize, filled);

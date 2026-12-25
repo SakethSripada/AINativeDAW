@@ -1,5 +1,6 @@
 #include "MainView.h"
 #include "commands/RenderJobs.h"
+#include "devices/DevicePlugin.h"
 #include "engine/EngineHost.h"
 #include "ui/library/Adding.h"
 #include "ui/library/Picker.h"
@@ -19,8 +20,8 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
       allViews (app.layouts != nullptr ? *app.layouts : ownLayouts), lastFocused { View::song }
 {
     setTitle ("Main window");
-    for (auto* c : std::initializer_list<juce::Component*> { &menuBar, &transportBar, &host, &hints }) addAndMakeVisible (c);
-    for (auto* bar : { &deviceBar, &questionBar })
+    for (auto* c : std::initializer_list<juce::Component*> { &logo, &transportBar, &host, &hints }) addAndMakeVisible (c);
+    for (auto* bar : { &deviceBar, &questionBar, &loudBar })
     {
         addChildComponent (bar);
         bar->onVisibilityChanged = [this] { resized(); };
@@ -55,7 +56,13 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     menus.onTemplate = app.newFromTemplate;
     menus.recentSongs = app.recentSongs;
     menus.plugins = [this] { return pluginsMenu (workspace, *this); };
-    menuBar.setModel (&menus);
+    if (app.hasSystemMenuBar)
+        menus.setInSystemBar();
+    else
+    {
+        addAndMakeVisible (menuBar);
+        menuBar.setModel (&menus);
+    }
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
     {
@@ -129,12 +136,25 @@ void MainView::resized()
     auto area = getLocalBounds();
     coverWithGuide();
     if (openPicker != nullptr) openPicker->setBounds (area);
-    menuBar.setBounds (area.removeFromTop (size::menuBar).withTrimmedLeft (size::gap));
-    transportBar.setBounds (area.removeFromTop (size::transport));
+
+    if (! app.hasSystemMenuBar)
+    {
+        auto row = area.removeFromTop (size::menuBar).withTrimmedLeft (size::gap);
+        logo.setBounds (row.removeFromLeft (LogoButton::width));
+        menuBar.setBounds (row);
+        transportBar.setBounds (area.removeFromTop (size::transport));
+    }
+    else
+    {
+        auto row = area.removeFromTop (size::transport);
+        logo.setBounds (row.removeFromLeft (size::gap + LogoButton::width).withTrimmedLeft (size::gap).reduced (0, 7));
+        transportBar.setBounds (row);
+    }
+
     hints.setBounds (area.removeFromBottom (size::hintBar));
     area.reduce (size::gutter, 0);
 
-    for (auto* bar : { &deviceBar, &questionBar })
+    for (auto* bar : { &deviceBar, &questionBar, &loudBar })
     {
         if (! bar->isVisible()) continue;
         bar->setBounds (area.removeFromTop (size::noticeBar));
@@ -256,6 +276,7 @@ void MainView::frame (double seconds)
     const auto& jobs = workspace.session.renderJobs();
     hints.setWork (jobs.isBusy() ? toJuce (jobs.label()) : juce::String(), jobs.progress());
     if (app.exportProgress) transportBar.setExportProgress (app.exportProgress());
+    checkPeaks (seconds);
     if (seconds - lastStatus < 0.5 || ! app.audioStatus) return;
     lastStatus = seconds;
     const auto status = app.audioStatus();
@@ -263,6 +284,35 @@ void MainView::frame (double seconds)
 
     if (status.problem.isEmpty()) deviceBar.hide();
     else                          deviceBar.show (status.problem, { { "Choose", [this] { perform (Action::settings); } } });
+}
+
+void MainView::checkPeaks (double seconds)
+{
+    if (seconds - lastPeakCheck < 0.25) return;
+    lastPeakCheck = seconds;
+
+    const auto hasLimiter = [this]
+    {
+        for (auto* plugin : workspace.session.project().edit().getMasterPluginList())
+        {
+            if (! plugin->isEnabled()) continue;
+            if (dynamic_cast<te::ExternalPlugin*> (plugin) != nullptr) return true;         // it may well be one
+            if (const auto* device = dynamic_cast<devices::DevicePlugin*> (plugin); device != nullptr && device->type() != nullptr && device->type()->id == "limiter") return true;
+        }
+        return false;
+    };
+
+    constexpr float noticeable = 0.5f;                  // dB over what the output can play
+    if (! mayWarnOfPeaks || workspace.levels.master().highest < noticeable || hasLimiter()) return loudBar.hide();
+
+    loudBar.show ("The song is too loud for the output, so its peaks distort", {
+        { "Add a limiter", [this]
+          {
+              workspace.run ("Add a limiter to the master", "device.add(master, 'limiter')");
+              workspace.levels.clearHighest (masterChannel);
+              loudBar.hide();
+          } },
+        { "Ignore", [this] { mayWarnOfPeaks = false; loudBar.hide(); } } });
 }
 
 /** What the list of actions can't say: where the view in use goes, and the layouts. */

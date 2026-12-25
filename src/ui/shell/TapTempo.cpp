@@ -2,7 +2,7 @@
 
 namespace daw::ui
 {
-TapTempo::TapTempo (Workspace& w) : Button ("Tap the tempo", Icon::none, "Tap"), workspace (w)
+TapTempo::TapTempo (Workspace& w) : Button ("Tap the tempo", Icon::none, "Tap", Face::solid), workspace (w)
 {
     setTooltip ("Click in time with the music to set the tempo");
 }

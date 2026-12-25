@@ -156,8 +156,9 @@ void Dropdown::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
     const bool isOver = isMouseOver() && isEnabled();
-    if (isOpen) drawRaised (g, area, shade::onFace, size::radiusControl);
-    else        drawSunk (g, area, size::radiusControl, isOver ? color::wellHover : color::well);
+    if (isOpen)        drawRaised (g, area, shade::onFace, size::radiusControl);
+    else if (! isFlat) drawSunk (g, area, size::radiusControl, isOver ? color::wellHover : color::well);
+    else if (isOver)   fillRounded (g, area.withTrimmedBottom (1.0f), color::control, size::radiusControl);
 
     auto content = getLocalBounds().withTrimmedLeft (8).withTrimmedRight (4);
     g.setColour (isOpen ? color::ink : ! isEnabled() ? color::textOff : isOver ? color::text : color::text3);

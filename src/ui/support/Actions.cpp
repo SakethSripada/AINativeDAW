@@ -108,6 +108,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::showHints,         "Show hints again",     "Help",    {} },
         { Action::openDemo,          "Open the demo song",   "Help",    {} },
         { Action::soundCredits,      "Sound credits...",     "Help",    {} },
+        { Action::about,             "About SpritzDAW",      "Help",    {}, true },
 
         { Action::motionPace,        "Pace of motion",       "",        { key ('m', ctrl | juce::ModifierKeys::altModifier) } },
         { Action::maximizeSteps,     "Maximize steps",       "",        { key (K::F6Key, shift) } },

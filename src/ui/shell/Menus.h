@@ -23,6 +23,39 @@ public:
     std::function<juce::PopupMenu()> plugins;
     static constexpr const char* pluginsName = "Plugins";
 
+    /** On a Mac the menus are at the top of the screen, and what belongs to the program is in the menu with its name. */
+    void setInSystemBar()
+    {
+        isInSystemBar = true;
+        setApplicationCommandManagerToWatch (nullptr);  // each is made when it opens, so there is no need to make all of them after every action
+    }
+
+    /** An action as a row, with its state and shortcut. Nothing if it can't be performed at all. */
+    std::optional<juce::PopupMenu::Item> itemFor (Action a) const
+    {
+        juce::ApplicationCommandInfo info ((int) a);
+        if (manager.getTargetForCommand ((int) a, info) == nullptr) return {};
+
+        // addCommandItem would do, except that it spells shortcuts its own way.
+        juce::PopupMenu::Item item (findAction (a)->name);
+        item.itemID = (int) a;
+        item.commandManager = &manager;
+        item.isEnabled = (info.flags & juce::ApplicationCommandInfo::isDisabled) == 0;
+        item.isTicked = (info.flags & juce::ApplicationCommandInfo::isTicked) != 0;
+        item.shortcutKeyDescription = shortcutText (a);
+        return item;
+    }
+
+    /** These actions as one menu, with a line where there is Action::none. */
+    juce::PopupMenu menuOf (std::initializer_list<Action> actions) const
+    {
+        juce::PopupMenu menu;
+        for (auto a : actions)
+            if (a == Action::none)            menu.addSeparator();
+            else if (auto item = itemFor (a)) menu.addItem (std::move (*item));
+        return menu;
+    }
+
     juce::StringArray getMenuBarNames() override
     {
         juce::StringArray names;
@@ -37,20 +70,11 @@ public:
         juce::PopupMenu menu;
 
         for (auto& a : allActions())
-            if (name == a.menu)
+            if (name == a.menu && ! (isInSystemBar && isInApplicationMenu (a.action)))
             {
                 if (a.startsGroup) menu.addSeparator();
-                juce::ApplicationCommandInfo info ((int) a.action);
-                if (manager.getTargetForCommand ((int) a.action, info) == nullptr) continue;
-
-                // addCommandItem would do, except that it spells shortcuts its own way.
-                juce::PopupMenu::Item item (a.name);
-                item.itemID = (int) a.action;
-                item.commandManager = &manager;
-                item.isEnabled = (info.flags & juce::ApplicationCommandInfo::isDisabled) == 0;
-                item.isTicked = (info.flags & juce::ApplicationCommandInfo::isTicked) != 0;
-                item.shortcutKeyDescription = shortcutText (a.action);
-                menu.addItem (std::move (item));
+                if (auto item = itemFor (a.action)) menu.addItem (std::move (*item));
+                else continue;
                 if (a.action == Action::newProject && templates != nullptr) menu.addSubMenu ("New from template", templateMenu());
                 if (a.action == Action::openProject && recentSongs != nullptr) menu.addSubMenu ("Open recent", recentSongs());
             }
@@ -66,6 +90,9 @@ public:
 
 private:
     juce::ApplicationCommandManager& manager;
+    bool isInSystemBar = false;
+
+    static bool isInApplicationMenu (Action a)          { return a == Action::settings || a == Action::quit || a == Action::about; }
 
     juce::PopupMenu templateMenu() const
     {

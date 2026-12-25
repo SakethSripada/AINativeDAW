@@ -8,17 +8,19 @@ namespace daw::ui
 {
 namespace
 {
-constexpr std::array widths { 98, 84, 84, 58, 64 }, tightWidths { 74, 72, 72, 54, 60 };
+constexpr std::array widths { 98, 86, 78, 44, 62, 64 }, tightWidths { 76, 72, 66, 38, 48, 52 };
+
+constexpr int valueTop = 5, valueHeight = 20;
 
 void paintField (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& value, const char* label, bool isHovered)
 {
-    if (isHovered) fillRounded (g, area.reduced (2).toFloat(), color::panel, innerRadius (size::radiusGroup, 2.0f));
+    if (isHovered) fillRounded (g, area.reduced (2).toFloat(), color::panel, innerRadius (size::radiusSheet, 2.0f));
 
-    area.removeFromLeft (10);
-    g.setColour (color::text);
-    drawText (g, value, TextStyle::display, area.withHeight (20).translated (0, 2));
+    area.removeFromLeft (area.getWidth() < 60 ? 8 : 11);
+    g.setColour (value.isEmpty() ? color::textOff : color::text);
+    drawText (g, value.isEmpty() ? juce::String::fromUTF8 ("\xe2\x80\x93") : value, TextStyle::display, area.withHeight (valueHeight).translated (0, valueTop - 1));
     g.setColour (isHovered ? color::text2 : color::text3);
-    drawText (g, label, TextStyle::small, area.withTop (area.getBottom() - 13).withHeight (11));
+    drawText (g, label, TextStyle::small, area.withTop (area.getBottom() - 15).withHeight (11));
 }
 
 ValueSpec tempoSpec()
@@ -44,6 +46,7 @@ Readout::Readout (Workspace& w) : workspace (w)
 {
     setTitle ("Position and tempo");
     addAndMakeVisible (tempo);
+    addAndMakeVisible (tapKey);
     tempo.onBegin = [this] { drag.emplace (workspace, "Tempo"); };
     tempo.onChange = [this] (double v)
     {
@@ -83,24 +86,33 @@ Readout::Field Readout::fieldAt (int x) const
     return none;
 }
 
-void Readout::resized()             { tempo.setBounds (areaOf (tempoField).reduced (1)); }
+void Readout::resized()
+{
+    tempo.setBounds (areaOf (tempoField).reduced (1));
+    tapKey.setBounds (areaOf (tap).withSizeKeepingCentre (areaOf (tap).getWidth() - 8, 22).translated (-2, 0));
+}
 
 void Readout::paint (juce::Graphics& g)
 {
-    drawSunk (g, getLocalBounds().toFloat(), size::radiusGroup, color::deep);
+    drawSunk (g, getLocalBounds().toFloat(), size::radiusSheet, color::deep);
+
+    // The tap key belongs to the tempo, so there is nothing between them.
+    g.setColour (color::separator);
+    for (auto f : { time, tempoField, meter, key }) g.fillRect (areaOf (f).removeFromLeft (1).reduced (0, 10));
+
     const auto songKey = MusicalKey::parse (workspace.scene.key());
     paintField (g, areaOf (bar).reduced (1), barText, "Bar", false);
     paintField (g, areaOf (time).reduced (1), timeText, "Time", false);
-    paintField (g, areaOf (meter).reduced (1), workspace.scene.meter(), "Time sig", hovered == meter);
-    paintField (g, areaOf (key).reduced (1), songKey ? songKey->shortName() : juce::String ("None"), "Key", hovered == key);
+    paintField (g, areaOf (meter).reduced (1), workspace.scene.meter(), "Meter", hovered == meter);
+    paintField (g, areaOf (key).reduced (1), songKey ? songKey->shortName() : juce::String(), "Key", hovered == key);
 }
 
 void Readout::frame (double)
 {
     const auto position = ui::barText (workspace.scene, workspace.transport.position(), true);
     const auto clock = clockText (workspace.transport.seconds());
-    if (std::exchange (barText, position) != position) repaint (areaOf (bar).withHeight (26));
-    if (std::exchange (timeText, clock) != clock)      repaint (areaOf (time).withHeight (26));
+    if (std::exchange (barText, position) != position) repaint (areaOf (bar).withHeight (valueTop + valueHeight));
+    if (std::exchange (timeText, clock) != clock)      repaint (areaOf (time).withHeight (valueTop + valueHeight));
 }
 
 void Readout::sceneChanged (int parts)
@@ -163,6 +175,7 @@ Hint Readout::hintAt (juce::Point<int> p, juce::ModifierKeys)
         case meter:     return { "Time signature", { { "Click", "Change" } } };
         case key:       return { "Key of the song", { { "Click", "Change" } } };
         case tempoField:
+        case tap:
         case none:      break;
     }
 

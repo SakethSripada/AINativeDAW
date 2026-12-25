@@ -70,6 +70,7 @@ public:
         so that choices that differ only there can still be told apart. */
     juce::String shownText() const;
     bool showsAll() const;                  // false if some of the shown text is cut off
+    void setFlat (bool f)                   { if (std::exchange (isFlat, f) != f) repaint(); }          // it lies in a body with others, and has none of its own
     void setStrong (bool s)                 { if (std::exchange (isStrong, s) != s) repaint(); }
     void setIcon (Icon i)                   { icon = i; repaint(); }            // before the value, instead of a name
     /** Why there is nothing to choose, shown in its tooltip and in the hint bar while it is disabled. */
@@ -95,7 +96,7 @@ private:
     juce::String textWhenNone, reason;
     Icon icon = Icon::none;
     int selected = 0;
-    bool isOpen = false, isStrong = false;
+    bool isOpen = false, isStrong = false, isFlat = false;
     WheelSteps wheel;
 
     const Item* current() const;

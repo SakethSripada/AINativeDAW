@@ -51,7 +51,7 @@ private:
     mcp::AgentAccess agents { exporter };               // after the document, which must outlive it
     bool isRecoveryPostponed = false;                   // until the next start
     std::optional<Error> connectionProblem;             // why agents can't connect
-    std::unique_ptr<ToolWindow> settingsWindow, exportWindow, creditsWindow, shortcutsWindow;
+    std::unique_ptr<ToolWindow> settingsWindow, exportWindow, creditsWindow, shortcutsWindow, aboutWindow;
     ExportOptions exportOptions;                        // as last used
     ui::FileDialog fileDialog;
     std::atomic<bool> isClosing { false };              // stops a search through folders
@@ -78,6 +78,9 @@ private:
     void letAgentsConnect (bool);
     void showExport();
     void showCredits();
+    void showAbout();
+    void showIcon();
+    void setSystemMenu (bool isShown);
     void showShortcuts();
     void exportMidi();
     juce::File exportFolder() const;

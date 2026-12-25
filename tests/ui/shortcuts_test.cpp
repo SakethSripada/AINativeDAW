@@ -56,6 +56,41 @@ TEST_CASE_METHOD (daw::test::UiFixture, "what only the application can do reache
     view.reset();
     view = std::make_unique<MainView> (session, transport, std::move (host));
 
-    for (auto a : { Action::showShortcuts, Action::openDemo, Action::soundCredits }) view->perform (a);
-    CHECK (asked == std::vector { Action::showShortcuts, Action::openDemo, Action::soundCredits });
+    for (auto a : { Action::showShortcuts, Action::openDemo, Action::soundCredits, Action::about }) view->perform (a);
+    CHECK (asked == std::vector { Action::showShortcuts, Action::openDemo, Action::soundCredits, Action::about });
+}
+
+TEST_CASE_METHOD (daw::test::UiFixture, "the logo is in the corner, and on a Mac the menus are not in the window", "[ui][shortcuts]")
+{
+    const auto rowsOf = [&] (const char* name)
+    {
+        juce::StringArray rows;
+        const auto menu = view->menuModel().getMenuForIndex (view->menuModel().getMenuBarNames().indexOf (name), name);
+        for (juce::PopupMenu::MenuItemIterator i (menu); i.next();) rows.add (i.getItem().text);
+        return rows;
+    };
+
+    const auto* logo = find<LogoButton> (*view);
+    REQUIRE (logo != nullptr);
+    CHECK (find<juce::MenuBarComponent> (*view) != nullptr);
+    CHECK (logo->getRight() <= find<juce::MenuBarComponent> (*view)->getX());
+    CHECK (rowsOf ("File").contains ("Quit"));
+    CHECK (rowsOf ("Help").contains ("About SpritzDAW"));
+
+    MainView::Host host;
+    host.hasSystemMenuBar = true;
+    view.reset();
+    view = std::make_unique<MainView> (session, transport, std::move (host));
+    logo = find<LogoButton> (*view);
+    REQUIRE (logo != nullptr);
+    CHECK (find<juce::MenuBarComponent> (*view) == nullptr);
+    CHECK (logo->getRight() <= find<TransportBar> (*view)->getX());
+    CHECK (logo->getY() < size::transport);
+
+    // These have their place in the menu with the program's name.
+    CHECK_FALSE (rowsOf ("File").contains ("Quit"));
+    CHECK_FALSE (rowsOf ("File").contains ("Settings..."));
+    CHECK_FALSE (rowsOf ("Help").contains ("About SpritzDAW"));
+    CHECK (rowsOf ("File").contains ("Save"));
+    CHECK (view->applicationMenu().getNumItems() == 2);
 }

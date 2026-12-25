@@ -5,19 +5,18 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int exportWidth = 84;      // room for "Export 100%"
-constexpr int viewWidth = 32;
-constexpr int capsuleHeight = 32, capsuleInset = 2;
+constexpr int exportWidth = 88;      // room for "Export 100%"
+constexpr int keyWidth = 34, keyHeight = 30, playWidth = 48, chevronWidth = 24;
+constexpr int bodyHeight = 40, bodyInset = 3;           // of the keys for playback, the display and the meter
+constexpr float iconSize = 16.0f;
 enum LoopChoice { song = 1, bars, clip };
 
-/** From the first width on the views have their names. Below the second everything stands closer together and a
-    word goes, below the third the views are
-    left to their tabs and keys, and below the last what else can wait goes too. */
-constexpr int wideWindow = 1780, narrowWindow = 1500, withoutViews = 1330, smallWindow = 1260;
+/** Below the first width everything stands closer together and a word goes, below the second the views are left to
+    their tabs and keys, and below the last what else can wait goes too. */
+constexpr int narrowWindow = 1580, withoutViews = 1400, smallWindow = 1230;
 constexpr std::array viewRow { View::song, View::steps, View::notes, View::sound, View::mixer };
-constexpr std::array viewNames { "Song", "Steps", "Piano roll", "Sound", "Mixer" };
 
-Button buttonFor (View v)      { return { findAction (Views::actionOf (v))->name, Views::iconOf (v), {}, Button::Face::cell }; }
+Button buttonFor (View v)      { return { findAction (Views::actionOf (v))->name, Views::iconOf (v), {}, Button::Face::lamp }; }
 }
 
 TransportBar::MasterMeter::MasterMeter (Workspace& w) : workspace (w)
@@ -30,25 +29,32 @@ TransportBar::MasterMeter::~MasterMeter()       { workspace.clock.remove (*this)
 
 void TransportBar::MasterMeter::paint (juce::Graphics& g)
 {
-    auto area = getLocalBounds();
-    const auto label = area.removeFromRight (textWidth);
-    auto bars = area.withSizeKeepingCentre (area.getWidth(), 16).toFloat();
+    drawSunk (g, getLocalBounds().toFloat(), size::radiusSheet, color::deep);
+    auto both = bars().withSizeKeepingCentre (bars().getWidth(), 17).toFloat();
     const auto& levels = workspace.levels.master();
-    drawMeterBar (g, bars.removeFromTop (7.0f), levels.left.level, levels.left.peak, false);
-    drawMeterBar (g, bars.removeFromBottom (7.0f), levels.right.level, levels.right.peak, false);
+    drawMeterBar (g, both.removeFromTop (6.0f), levels.left.level, levels.left.peak, false, color::panel);
+    drawMeterBar (g, both.removeFromBottom (6.0f), levels.right.level, levels.right.peak, false, color::panel);
+
+    // Marks between the two, closer together toward the top as the levels are.
+    for (float db : { -36.0f, -24.0f, -12.0f, -6.0f, 0.0f })
+    {
+        g.setColour (db < 0.0f ? color::textOff : color::text3);
+        g.fillRect (both.getX() + (float) meterPixels (db, bars().getWidth() - 1), both.getY() + 1.0f, 1.0f, both.getHeight() - 2.0f);
+    }
+
     g.setColour (levels.highest > 0.0f ? color::meterHigh : color::text2);
-    drawText (g, text, TextStyle::body, label, juce::Justification::centredRight);
+    drawText (g, text, TextStyle::small, getLocalBounds().removeFromRight (textWidth).withTrimmedRight (9), juce::Justification::centredRight);
 }
 
 void TransportBar::MasterMeter::frame (double)
 {
     const auto& levels = workspace.levels.master();
-    const int length = getWidth() - textWidth;
+    const int length = bars().getWidth();
     const std::array<int, 4> now { meterPixels (levels.left.level, length), meterPixels (levels.left.peak, length),
                                    meterPixels (levels.right.level, length), meterPixels (levels.right.peak, length) };
-    if (std::exchange (drawn, now) != now) repaint (0, 0, length, getHeight());
+    if (std::exchange (drawn, now) != now) repaint (bars());
 
-    if (const auto next = decibelText (levels.highest); std::exchange (text, next) != next) repaint (length, 0, textWidth, getHeight());
+    if (const auto next = decibelText (levels.highest); std::exchange (text, next) != next) repaint (getLocalBounds().removeFromRight (textWidth));
 }
 
 Hint TransportBar::MasterMeter::hintAt (juce::Point<int>, juce::ModifierKeys)
@@ -59,12 +65,12 @@ Hint TransportBar::MasterMeter::hintAt (juce::Point<int>, juce::ModifierKeys)
 //==============================================================================
 TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p, std::function<juce::PopupMenu()> pluginsMenu)
     : workspace (w), perform (std::move (p)),
-      views { buttonFor (viewRow[0]), buttonFor (viewRow[1]), buttonFor (viewRow[2]), buttonFor (viewRow[3]), buttonFor (viewRow[4]) }, readout (w), tap (w),
+      views { buttonFor (viewRow[0]), buttonFor (viewRow[1]), buttonFor (viewRow[2]), buttonFor (viewRow[3]), buttonFor (viewRow[4]) }, readout (w),
       meter (w), master (ValueSpec::level ("Master level"), Knob::Size::bar)
 {
     setOpaque (true);
     setTitle ("Transport");
-    for (auto* c : std::initializer_list<juce::Component*> { &browser, &toStart, &play, &record, &loop, &loopChoice, &readout, &metronome, &metronomeMenu, &typing, &tap, &save, &undo, &redo, &plugins, &exportButton, &history, &review, &meter, &master }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &browser, &toStart, &play, &record, &loop, &loopChoice, &readout, &metronome, &metronomeMenu, &typing, &save, &undo, &redo, &plugins, &exportButton, &history, &review, &meter, &master }) addAndMakeVisible (c);
     for (auto& v : views) addAndMakeVisible (v);
 
     const auto connect = [this] (Button& b, Action a)
@@ -90,8 +96,13 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p, std::f
     plugins.setMenu (std::move (pluginsMenu));
     record.setTooltip (tooltipFor (Action::record) + "\nRecords the tracks that are ready, or else the current one");
     typing.setTooltip (tooltipFor (Action::typingKeyboard) + "\nLetters play notes instead of being shortcuts");
+    for (auto* b : { &browser, &toStart, &record, &loop, &metronome, &typing, &save, &undo, &redo, &plugins, &history, &review }) b->setIconSize (iconSize);
+    for (auto& v : views) v.setIconSize (iconSize);
+    for (auto* b : { &loop, &metronome, &typing }) b->setOnColor (color::lamp);
     for (auto* b : { &play, &record }) b->setFilledIcon (true);
-    play.setIconSize (16.0f);
+    play.setIconSize (18.0f);
+    play.setOnColor (color::lamp);
+    loopChoice.setFlat (true);
     play.setIconColor (color::text);
     record.setIconColor (color::record);
     record.setOnColor (color::record);
@@ -223,74 +234,81 @@ void TransportBar::paint (juce::Graphics& g)
 {
     g.fillAll (color::ground);
     drawRaised (g, capsule.toFloat(), shade::capsule, size::radiusSheet);
-    g.setColour (juce::Colours::white.withAlpha (0.055f));
-    g.fillRect (capsule.reduced (0, 1).withX (play.getX()).withWidth (play.getWidth()));
-    if (! viewGroup.isEmpty()) drawSunk (g, viewGroup.toFloat(), size::radiusControl);
+    drawSunk (g, viewGroup.toFloat(), size::radiusSheet);
+
+    // What is looped goes with the key that loops.
+    g.setColour (color::separator);
+    g.fillRect (capsule.withX (loop.getX() - 3).withWidth (1).reduced (0, 9));
 }
 
 void TransportBar::resized()
 {
     const int width = getWidth();
     const bool isNarrow = width < narrowWindow, isSmall = width < smallWindow, hasViews = width >= withoutViews;
-    const int groupGap = isNarrow ? size::inset : size::groupGap, option = isNarrow ? 28 : 32;
-    auto area = getLocalBounds().reduced (size::inset, 0);
-    const auto place = [&] (juce::Component& c, int w, int height, int gapAfter = 2)
-    {
-        c.setBounds (area.removeFromLeft (w).withSizeKeepingCentre (w, height));
-        area.removeFromLeft (gapAfter);
-    };
+    const int groupGap = isNarrow ? 10 : size::groupGap;
+    auto area = getLocalBounds().withTrimmedLeft (size::gutter).withTrimmedRight (size::inset);
+    const auto body = [] (juce::Rectangle<int> r) { return r.withSizeKeepingCentre (r.getWidth(), bodyHeight); };
 
-    const auto widthOf = [] (const Button& b) { return juce::jmax (viewWidth, b.idealWidth()); };
-
-    for (auto* b : { &save, &history, static_cast<Button*> (&tap) }) b->setVisible (! isSmall);
+    for (auto* b : { &save, &history, &typing }) b->setVisible (! isSmall);
+    readout.setHasTap (! isSmall);
     for (auto& v : views) v.setVisible (hasViews);
     plugins.setLabel (isNarrow ? "" : "Plugins");
 
-    place (browser, 30, 28, size::relatedGap);
-    if (! isSmall) place (save, 28, 28);
-    place (undo, 28, 28);
-    place (redo, 28, 28, groupGap - 4);
-
-    // The keys share one body, so there is nothing between them.
-    capsule = area.withHeight (capsuleHeight).withY ((getHeight() - capsuleHeight) / 2);
-    area.removeFromLeft (capsuleInset);
-    for (auto* key : { &toStart, &play, &record, &loop }) place (*key, key == &play ? 40 : 32, capsuleHeight - 2 * capsuleInset, 0);
-    capsule.setRight (area.getX() + capsuleInset);
-    area.removeFromLeft (capsuleInset + 4);
-    place (loopChoice, 108, size::controlHeight, 12);
-
-    place (readout, isNarrow ? Readout::tightWidth : Readout::idealWidth, 36, 6);
-    if (! isSmall) place (tap, 40, 28, groupGap - 4);
-    place (metronome, option, 30, 0);
-    place (metronomeMenu, 24, 30, 2);
-    place (typing, option, 30);
-
-    const auto placeRight = [&] (juce::Component& c, int w, int height, int gapBefore = 2)
+    const auto placeLeft = [&] (juce::Rectangle<int>& from, juce::Component& c, int w, int gapAfter = 0)
     {
-        c.setBounds (area.removeFromRight (w).withSizeKeepingCentre (w, height));
+        c.setBounds (from.removeFromLeft (w).withSizeKeepingCentre (w, keyHeight));
+        from.removeFromLeft (gapAfter);
+    };
+
+    const auto placeRight = [&] (juce::Component& c, int w, int gapBefore = 0)
+    {
+        c.setBounds (area.removeFromRight (w).withSizeKeepingCentre (w, keyHeight));
         area.removeFromRight (gapBefore);
     };
 
-    placeRight (review, 30, 28);
-    if (! isSmall) placeRight (history, 30, 28);
-    area.removeFromRight (6);
-    placeRight (master, 32, 32, 8);
+    // What one sees.
+    const int numCells = hasViews ? 1 + (int) views.size() : 1;
+    viewGroup = area.withWidth (2 * bodyInset + numCells * (keyWidth + 1) - 1).withSizeKeepingCentre (2 * bodyInset + numCells * (keyWidth + 1) - 1, keyHeight + 2 * bodyInset);
+    auto cells = viewGroup.reduced (bodyInset);
+    placeLeft (cells, browser, keyWidth, 1);
+    if (hasViews) for (auto& v : views) placeLeft (cells, v, keyWidth, 1);
+    area.removeFromLeft (viewGroup.getWidth() + groupGap - 4);
 
-    // Whatever the others leave is the meter's, up to where it says nothing more.
-    int cellsWidth = 0;
-    for (std::size_t i = 0; i < views.size(); ++i)
-    {
-        views[i].setLabel (width >= wideWindow ? viewNames[i] : "");
-        cellsWidth += widthOf (views[i]);
-    }
+    if (! isSmall) placeLeft (area, save, keyHeight);
+    placeLeft (area, undo, keyHeight);
+    placeLeft (area, redo, keyHeight, groupGap - 4);
 
-    const int viewsWidth = hasViews ? cellsWidth + 4 + groupGap : 0, pluginsWidth = isNarrow ? 32 : 94;
-    placeRight (meter, juce::jlimit (60, 190, area.getWidth() - viewsWidth - pluginsWidth - exportWidth - 3 * groupGap), 30, groupGap);
-    placeRight (exportButton, exportWidth, 24, size::relatedGap);
-    placeRight (plugins, pluginsWidth, 24, groupGap);
+    // What goes out.
+    placeRight (review, keyHeight);
+    if (! isSmall) placeRight (history, keyHeight);
+    area.removeFromRight (isNarrow ? 4 : 8);
+    placeRight (master, 32, 6);
 
-    viewGroup = hasViews ? area.withSizeKeepingCentre (viewsWidth - groupGap, 28) : juce::Rectangle<int>();
-    auto cells = viewGroup.reduced (2);
-    for (auto& v : views) v.setBounds (cells.removeFromLeft (widthOf (v)));
+    // Playing is in the middle of the window where there is room for that, and the meter takes what is left over.
+    const int loopWidth = isNarrow ? 86 : 104, readoutWidth = isNarrow ? Readout::tightWidth : Readout::idealWidth;
+    const int capsuleWidth = 2 * bodyInset + 3 * keyWidth + playWidth + 4 + loopWidth;
+    const int middle = capsuleWidth + 8 + readoutWidth + 8 + keyWidth + chevronWidth + (isSmall ? 0 : keyWidth);
+    const int pluginsWidth = isNarrow ? keyWidth : 96;
+    const int leftForMeter = area.getWidth() - middle - pluginsWidth - exportWidth - size::relatedGap - 2 * groupGap;
+
+    meter.setBounds (body (area.removeFromRight (juce::jlimit (84, 176, leftForMeter))));
+    area.removeFromRight (groupGap);
+    placeRight (exportButton, exportWidth, size::relatedGap);
+    placeRight (plugins, pluginsWidth, groupGap);
+
+    auto center = area.withX (juce::jlimit (area.getX(), juce::jmax (area.getX(), area.getRight() - middle), (width - middle) / 2)).withWidth (middle);
+    capsule = body (center.removeFromLeft (capsuleWidth));
+    center.removeFromLeft (8);
+    auto keys = capsule.reduced (bodyInset);
+    for (auto* key : { &toStart, &play, &record }) key->setBounds (keys.removeFromLeft (key == &play ? playWidth : keyWidth));
+    keys.removeFromLeft (4);
+    loop.setBounds (keys.removeFromLeft (keyWidth));
+    loopChoice.setBounds (keys);
+
+    readout.setBounds (body (center.removeFromLeft (readoutWidth)));
+    center.removeFromLeft (8);
+    placeLeft (center, metronome, keyWidth);
+    placeLeft (center, metronomeMenu, chevronWidth);
+    if (! isSmall) placeLeft (center, typing, keyWidth);
 }
 }

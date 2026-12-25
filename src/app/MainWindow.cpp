@@ -3,9 +3,11 @@
 #include "commands/PluginCommands.h"
 #include "engine/Backups.h"
 #include "engine/ProjectFile.h"
+#include "ui/shell/AboutPanel.h"
 #include "ui/shell/CreditsPanel.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/ShortcutsPanel.h"
+#include "ui/theme/Logo.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
 namespace daw::app
@@ -56,6 +58,7 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
 
     setResizeLimits (1100, 700, 16000, 16000);
     setVisible (true);
+    showIcon();
     view()->views().keep();                             // what is seen now stays, also when the window gets another size
     isPlaced = true;
 
@@ -70,6 +73,7 @@ MainWindow::~MainWindow()
     saveBrowser();
     sounds.removeListener (this);
     if (document != nullptr) document->session().removeListener (this);
+    setSystemMenu (false);
     clearContentComponent();
     agents.close();
     autosave.reset();
@@ -79,6 +83,7 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
 {
     const bool hadKeyboard = hasKeyboardFocus (true);   // it goes with the view that has it
     if (document != nullptr) document->session().removeListener (this);
+    setSystemMenu (false);
     clearContentComponent();
     agents.close();
 
@@ -127,7 +132,11 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     host.hintsLearned = [this] (const juce::String& learned) { settingsFile.setValue (hintsSetting, learned); };
     host.deviceWindows = settingsFile.getValue (deviceWindowsSetting);
     host.deviceWindowsChanged = [this] (const juce::String& all) { settingsFile.setValue (deviceWindowsSetting, all); };
+   #if JUCE_MAC
+    host.hasSystemMenuBar = true;
+   #endif
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
+    setSystemMenu (true);
     if (hadKeyboard) view()->takeFocus();
     updateTitle();
     offerRecovery();
@@ -141,6 +150,22 @@ void MainWindow::allowSampleFolders()
     if (document->file() != juce::File()) folders.push_back (document->file().getParentDirectory());
     for (auto& f : sounds.folders()) if (f.mayAgentsUse) folders.push_back (f.file);
     agents.setSampleFolders (std::move (folders));
+}
+
+/** Windows and macOS take it from the program's file. */
+void MainWindow::showIcon()
+{
+   #if JUCE_LINUX
+    juce::Image icon (juce::Image::ARGB, 128, 128, true);
+    {
+        juce::Graphics g (icon);
+        const auto area = icon.getBounds().toFloat();
+        g.setColour (juce::Colour (0xff0d0f0d));
+        g.fillRoundedRectangle (area.reduced (3.0f), 25.0f);
+        ui::drawLogo (g, area.reduced (20.0f));
+    }
+    if (auto* peer = getPeer()) peer->setIcon (icon);
+   #endif
 }
 
 void MainWindow::updateTitle()
@@ -185,6 +210,7 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::exportMidi:    return exportMidi();
         case ui::Action::settings:      return showSettings();
         case ui::Action::soundCredits:  return showCredits();
+        case ui::Action::about:         return showAbout();
         case ui::Action::showShortcuts: return showShortcuts();
         case ui::Action::openDemo:      return openDemo();
         default:                        return;
@@ -195,6 +221,22 @@ void MainWindow::showCredits()
 {
     if (creditsWindow != nullptr) return creditsWindow->toFront (true);
     creditsWindow = std::make_unique<ToolWindow> ("Sound credits", std::make_unique<ui::CreditsPanel>(), this, [this] { creditsWindow.reset(); });
+}
+
+void MainWindow::showAbout()
+{
+    if (aboutWindow != nullptr) return aboutWindow->toFront (true);
+    aboutWindow = std::make_unique<ToolWindow> ("About SpritzDAW", std::make_unique<ui::AboutPanel> (juce::JUCEApplication::getInstance()->getApplicationVersion(), [this] { showCredits(); }),
+                                                this, [this] { aboutWindow.reset(); });
+}
+
+/** On a Mac, where the menus are at the top of the screen. They belong to the view, so they go before it does. */
+void MainWindow::setSystemMenu ([[maybe_unused]] bool isShown)
+{
+   #if JUCE_MAC
+    const auto own = isShown ? view()->applicationMenu() : juce::PopupMenu();
+    juce::MenuBarModel::setMacMainMenu (isShown ? &view()->menuModel() : nullptr, isShown ? &own : nullptr);
+   #endif
 }
 
 void MainWindow::showShortcuts()

@@ -18,7 +18,7 @@ private:
 };
 
 /** Fills a bar up to a level in the three ranges of the meter, with a line at the peak. */
-void drawMeterBar (juce::Graphics&, juce::Rectangle<float> area, float level, float peak, bool isVertical);
+void drawMeterBar (juce::Graphics&, juce::Rectangle<float> area, float level, float peak, bool isVertical, juce::Colour rail = color::deep);
 
 /** The pixels from the quiet end that a bar covers; two bars that agree here look the same. */
 int meterPixels (float db, int length);

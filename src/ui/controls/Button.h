@@ -12,11 +12,13 @@ namespace daw::ui
 class Button : public juce::Button, public HintSource, public ToolItem
 {
 public:
-    enum class Face { solid, ghost, cell };     // ghost shows its face only under the pointer, and so does a cell of a sunk group
+    /** Ghost shows its face only under the pointer, and so does a cell of a sunk group. Lamp does too, and when it is on
+        the key is only a little lighter, with its icon and a small light under it in the color of what is on. */
+    enum class Face { solid, ghost, cell, lamp };
 
     Button (juce::String name, Icon, juce::String label = {}, Face = Face::ghost);
 
-    void setLabel (juce::String l)          { if (l == label) return; label = std::move (l); setTitle (label); repaint(); }
+    void setLabel (juce::String l)          { if (l == label) return; label = std::move (l); setTitle (label.isEmpty() ? getName() : label); repaint(); }
     void setIcon (Icon i)                   { if (std::exchange (icon, i) != i) repaint(); }
     void setIconSize (float s)              { iconSize = s; repaint(); }
     void setIconAfterLabel (bool a)         { isIconLast = a; repaint(); }     // for a chevron that says a menu opens

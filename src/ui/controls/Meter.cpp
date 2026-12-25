@@ -40,11 +40,11 @@ void Ballistics::update (float newLevel, double seconds)
 
 int meterPixels (float db, int length)      { return juce::roundToInt (place (db) * (float) length); }
 
-void drawMeterBar (juce::Graphics& g, juce::Rectangle<float> area, float level, float peak, bool isVertical)
+void drawMeterBar (juce::Graphics& g, juce::Rectangle<float> area, float level, float peak, bool isVertical, juce::Colour rail)
 {
     const auto length = isVertical ? area.getHeight() : area.getWidth();
     const auto radius = juce::jmin (1.5f, (isVertical ? area.getWidth() : area.getHeight()) / 2.0f);
-    fillRounded (g, area, color::deep, radius);
+    fillRounded (g, area, rail, radius);
 
     // Only the ends of the bar are round. The level itself ends straight, so that a view can
     // repaint just the pixels it moved over.

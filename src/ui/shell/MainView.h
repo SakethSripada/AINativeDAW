@@ -8,6 +8,7 @@
 #include "ui/review/ProposalsView.h"
 #include "ui/shell/HintBar.h"
 #include "ui/shell/LayoutHost.h"
+#include "ui/shell/LogoButton.h"
 #include "ui/shell/Menus.h"
 #include "ui/shell/NoticeBar.h"
 #include "ui/shell/TransportBar.h"
@@ -45,12 +46,16 @@ public:
         juce::String mixerChoices;                          // what it shows, also of earlier sessions
         std::function<void (const juce::String&)> mixerChosen;
         std::function<juce::PopupMenu()> recentSongs;
+        bool hasSystemMenuBar = false;                      // the menus are not in the window then, see menuModel()
     };
 
     MainView (commands::Session&, Transport&, Host);
     ~MainView() override;
 
     juce::MenuBarModel& menuModel()             { return menus; }
+
+    /** What a Mac adds to the menu with the program's name. */
+    juce::PopupMenu applicationMenu() const     { return menus.menuOf ({ Action::about, Action::none, Action::settings }); }
     Workspace& state()                          { return workspace; }
     FrameClock& frameClock()                    { return clock; }
     Views& views()                              { return allViews; }
@@ -101,8 +106,9 @@ private:
     TypingKeys typing { workspace.recording };
 
     juce::MenuBarComponent menuBar;
+    LogoButton logo { [this] { return menus.menuOf ({ Action::about, Action::none, Action::settings, Action::showShortcuts, Action::none, Action::openDemo, Action::soundCredits }); } };
     TransportBar transportBar;
-    NoticeBar deviceBar, questionBar;
+    NoticeBar deviceBar, questionBar, loudBar;
     HintBar hints { *this };
     PointerReadout playTip;                             // the hint at the button that plays
     PatternActions patternActions { workspace };
@@ -119,6 +125,12 @@ private:
 
     int proposalsSeen = 0, waitingSeen = 0, revisionSeen = 0;
     double lastStatus = -10.0;
+
+    bool mayWarnOfPeaks = true;                         // until the user has said that it's fine
+    double lastPeakCheck = -10.0;
+
+    /** Offers a limiter when the song is louder than the output can play. */
+    void checkPeaks (double seconds);
 
     void addViews();
     Pane& focusedPane() const                           { return *allViews.pane (focused()); }

@@ -1,4 +1,12 @@
+# macOS has a grid for icons that leaves room around them. Elsewhere they fill their square.
+if(APPLE)
+    set(app_icon ${PROJECT_SOURCE_DIR}/assets/icon/app-mac.png)
+else()
+    set(app_icon ${PROJECT_SOURCE_DIR}/assets/icon/app.png)
+endif()
+
 juce_add_gui_app(SpritzDAW
+    ICON_BIG ${app_icon}
     PRODUCT_NAME "SpritzDAW"
     VERSION ${PROJECT_VERSION}
     BUNDLE_ID org.spritzdaw.app
