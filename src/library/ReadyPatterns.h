@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/Result.h"
+#include "notation/BarMap.h"
 #include <juce_core/juce_core.h>
 #include <string>
 #include <vector>
@@ -29,6 +30,7 @@ struct ReadyPattern
     std::string sound;                                  // what plays it on a track of its own
     std::string key, chords;                            // one chord for each bar
     std::string notes;
+    notation::Meter meter;                              // 4/4 unless the file has a line for it, such as meter = 6/8
     double tempo = 120;                                 // it is meant for
     int swing = 0;                                      // percent
 };

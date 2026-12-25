@@ -1,0 +1,13 @@
+kind = drums
+role = fill
+style = blues shuffle slow 6/8
+tempo = 92
+meter = 6/8
+sound = Dry Funk Kit
+
+kick(v102): 1 3.5
+snare(v98): 2.5 2.75v70 3v96 3.75v108
+highTom(v88): 2
+midTom(v90): 3.25
+lowTom(v96): 3.5
+ride(v76): 1 1.5

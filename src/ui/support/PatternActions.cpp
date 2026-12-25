@@ -4,6 +4,7 @@
 #include "commands/TrackSound.h"
 #include "library/ReadyPatterns.h"
 #include "ui/support/Prompt.h"
+#include <map>
 
 namespace daw::ui
 {
@@ -63,7 +64,13 @@ juce::PopupMenu PatternActions::readyMenu (Ticks at)
     for (auto [kind, title] : { std::pair { "drums", "Beats" }, std::pair { "bass", "Bass lines" }, std::pair { "chords", "Chords" }, std::pair { "melody", "Melodies" } })
     {
         juce::PopupMenu names;
-        for (auto* p : library::findReadyPatterns ({}, kind)) names.addItem (toJuce (p->name), [this, name = p->name, at] { useReady (name, at); });
+        // What fits the bars of the song first, and the rest under its own time signature.
+        const auto meter = workspace.scene.bars().at (at).meter;
+        std::map<std::string, juce::PopupMenu> others;
+        for (auto* p : library::findReadyPatterns ({}, kind))
+            (p->meter == meter ? names : others[p->meter.toString()]).addItem (toJuce (p->name), [this, name = p->name, at] { useReady (name, at); });
+        if (! others.empty() && names.getNumItems() > 0) names.addSeparator();
+        for (auto& [title, list] : others) names.addSubMenu ("In " + toJuce (title), list);
         menu.addSubMenu (title, names);
     }
 

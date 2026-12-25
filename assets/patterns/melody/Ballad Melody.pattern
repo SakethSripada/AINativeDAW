@@ -1,0 +1,9 @@
+kind = melody
+style = ballad slow power 6/8
+tempo = 84
+meter = 6/8
+sound = Crystal Keys
+key = C
+chords = C Am F G
+
+G4@1:1 E4@2:.5 G4@2.5:1 A4@3.5:.5 | C5@1:1 B4@2:.5 A4@2.5:1.5 | A4@1:.5 G4@1.5:.5 F4@2:.5 C5@2.5:1 A4@3.5:.5 | B4@1:1 A4@2:.5 G4@2.5:1.5

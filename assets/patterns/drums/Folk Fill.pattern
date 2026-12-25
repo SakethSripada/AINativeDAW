@@ -1,0 +1,11 @@
+kind = drums
+role = fill
+style = folk acoustic country three 3/4
+tempo = 96
+meter = 3/4
+sound = Rainy Window Kit
+
+kick(v94): 1 3
+snare(v78): 2 2.5v60 3v84 3.25v66 3.5v90 3.75v96
+midTom(v80): 2.75
+shaker(v60): 1 1.5

@@ -1,0 +1,11 @@
+kind = drums
+role = basic
+style = ballad slow power 6/8
+tempo = 84
+meter = 6/8
+sound = Daylight Pop Kit
+
+kick(v104): 1 2.25v82 | 1 3v84 3.5v78
+snare(v106): 2.5 | 2.5
+hat(v80): 1 2.5 | 1 2.5
+hat(v54): 1.5 2 3 3.5 | 1.5 2 3 3.5

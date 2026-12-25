@@ -10,7 +10,7 @@ struct PatternUse
 {
     static constexpr std::string_view id = "pattern.use";
     static constexpr std::string_view doc = "Add a clip with a ready pattern: a beat, a fill, a bass line, chords or a melody. It follows the song's key. read(\"ready('trap')\") lists them. "
-                                             "Those of one style have the same chords and fit each other. A fill takes the place of what its track plays there.";
+                                             "Those of one style have the same chords and fit each other. A fill takes the place of what its track plays there. An empty song takes the time signature of the pattern.";
     static constexpr std::string_view example = "pattern.use('Trap Beat', at=1, len=8bar); pattern.use('Trap Bass Line', at=1, len=8bar)";
 
     struct Args { std::string pattern; std::optional<notation::Position> at; std::optional<Beats> len; std::optional<TrackRef> on; };

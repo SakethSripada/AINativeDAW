@@ -1,0 +1,9 @@
+kind = bass
+style = ballad slow power 6/8
+tempo = 84
+meter = 6/8
+sound = Picked Bass
+key = C
+chords = C Am F G
+
+C2@1:1.4 C2@2.5:.9 G1@3.5:.4 | A1@1:1.4 A1@2.5:.9 G1@3.5:.4 | F1@1:1.4 F1@2.5:.9 A1@3.5:.4 | G1@1:1.4 G1@2.5:.4 A1@3:.4 B1@3.5:.4

@@ -1,0 +1,9 @@
+kind = bass
+style = folk acoustic country three 3/4
+tempo = 96
+meter = 3/4
+sound = Upright Bass
+key = Am
+chords = Am F C G
+
+A1@1:1.9 E2@3:.9 | F2@1:1.9 C2@3:.9 | C2@1:1.9 G1@3:.9 | G1@1:1.4 A1@2.5:.4 B1@3:.9

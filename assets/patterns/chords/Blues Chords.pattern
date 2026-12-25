@@ -1,0 +1,9 @@
+kind = chords
+style = blues shuffle slow 6/8
+tempo = 92
+meter = 6/8
+sound = Stage Seventy
+key = Cm
+chords = Cm7 Fm7 Gm7 Cm7
+
+[Eb3 G3 Bb3 D4]@1:1.4v80 [Eb3 G3 Bb3 C4]@2.5:.4v66 [Eb3 G3 Bb3 C4]@3.5:.4v60 | [Eb3 Ab3 C4 F4]@1:1.4v80 [Eb3 Ab3 C4 F4]@2.5:.4v66 [Eb3 Ab3 C4 Eb4]@3.5:.4v60 | [D3 F3 Bb3 D4]@1:1.4v80 [D3 F3 G3 Bb3]@2.5:.4v66 [D3 F3 Bb3 D4]@3.5:.4v60 | [Eb3 G3 Bb3 C4]@1:2.4v76

@@ -1,0 +1,13 @@
+kind = drums
+role = basic
+style = waltz jazz three brushes 3/4
+tempo = 138
+meter = 3/4
+swing = 30%
+sound = Rainy Window Kit
+
+kick(v86): 1 | 1 3.5v64
+ride(v84): 1 2 3 | 1 2 3
+ride(v60): 2.5 | 2.5
+snare(v62): 3 | 2v50 3
+pedalHat(v68): 2 3 | 2 3

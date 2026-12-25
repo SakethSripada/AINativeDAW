@@ -54,6 +54,12 @@ Result<ReadyPattern> parseReadyPattern (std::string name, const juce::String& te
         auto* const field = key == "kind" ? &p.kind : key == "role" ? &p.role : key == "style" ? &p.style : key == "sound" ? &p.sound : key == "key" ? &p.key : key == "chords" ? &p.chords : nullptr;
 
         if (field != nullptr)       *field = value.toStdString();
+        else if (key == "meter")
+        {
+            const auto meter = notation::parseMeter (value.toStdString());
+            if (! meter) return meter.error();
+            p.meter = *meter;
+        }
         else if (key == "tempo")    p.tempo = value.getDoubleValue();
         else if (key == "swing")    p.swing = value.getIntValue();
         else                        return Error { "'" + lines[at].toStdString() + "' says nothing that a pattern has" };
@@ -78,7 +84,7 @@ std::vector<const ReadyPattern*> findReadyPatterns (std::string_view query, std:
 
     for (auto& p : readyPatterns())
     {
-        const auto known = wordsIn (p.name + " " + p.kind + " " + p.role + " " + p.style);
+        const auto known = wordsIn (p.name + " " + p.kind + " " + p.role + " " + p.style + " " + p.meter.toString());
         const auto isKnown = [&] (const juce::String& word) { return std::any_of (known.begin(), known.end(), [&] (auto& k) { return k.startsWith (word); }); };
         if ((kind.empty() || p.kind == kind) && std::all_of (wanted.begin(), wanted.end(), isKnown)) found.push_back (&p);
     }

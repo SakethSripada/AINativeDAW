@@ -1,0 +1,9 @@
+kind = melody
+style = blues shuffle slow 6/8
+tempo = 92
+meter = 6/8
+sound = Nylon
+key = Cm
+chords = Cm Fm Gm Cm
+
+G4@1.5:.4 Bb4@2:.4 C5@2.5:.9 Bb4@3.5:.4 | C5@1:.9 Ab4@2:.4 F4@2.5:1.4 | G4@1:.4 Bb4@1.5:.4 D5@2:.4 Bb4@2.5:.9 F4@3.5:.4 | G4@1:.4 F4@1.5:.4 Eb4@2:.4 C4@2.5:1.4

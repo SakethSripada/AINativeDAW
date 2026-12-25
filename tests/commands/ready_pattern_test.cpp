@@ -25,7 +25,7 @@ std::vector<Note> notesOf (const ReadyPattern& p)
     const auto lanes = p.kind == "drums" ? commands::kitLanes (0) : std::vector<notation::Lane>();
     notation::NotesContext context;
     context.lanes = lanes;
-    context.ticksPerBar = bar;
+    context.ticksPerBar = p.meter.bar();
     auto parsed = notation::parseNotes (p.notes, context);
     INFO (p.name);
     if (! parsed) FAIL (parsed.error().message);
@@ -62,7 +62,7 @@ std::set<int> chordNotes (const juce::String& name)
     return notes;
 }
 
-const std::vector<std::string> styles { "Hip Hop", "Trap", "House", "Techno", "Drill", "Lo-fi", "Drum and Bass", "Pop", "Funk", "Eighties", "Latin", "Afro", "Garage", "RnB" };
+const std::vector<std::string> styles { "Hip Hop", "Trap", "House", "Techno", "Drill", "Lo-fi", "Drum and Bass", "Pop", "Funk", "Eighties", "Latin", "Afro", "Garage", "RnB", "Ballad", "Blues", "Waltz", "Folk" };
 const ReadyPattern& named (const std::string& name)
 {
     const auto found = library::readyPattern (name);
@@ -82,7 +82,7 @@ TEST_CASE ("every style has a beat, a variation, a fill, a bass line, chords and
             const int bars = notation::countBars (p.notes);
             CHECK (bars == (p.kind != "drums" ? 4 : p.role == "fill" ? 1 : 2));
             CHECK (notes.front().start >= 0);
-            for (auto& n : notes) CHECK (n.start + (p.kind == "drums" ? 1 : n.length) <= bars * bar);
+            for (auto& n : notes) CHECK (n.start + (p.kind == "drums" ? 1 : n.length) <= bars * p.meter.bar());
 
             const auto sound = library::Catalog::get().choose (p.sound);
             if (! sound) FAIL_CHECK (sound.error().message);
@@ -153,11 +153,13 @@ TEST_CASE ("every beat can be played: it begins, hats don't fight, ghost notes a
         CHECK (likeness > 0.25);
         CHECK (likeness < 0.95);
 
+        const auto length = named (style + " Fill").meter.bar();
+
         // A fill gets busier toward its end, which leads into the next bar.
-        const auto lastHalf = std::ranges::count_if (fill, [] (auto& n) { return n.start >= bar / 2 && n.pitch != 42 && n.pitch != 36; });
-        const auto firstHalf = std::ranges::count_if (fill, [] (auto& n) { return n.start < bar / 2 && n.pitch != 42 && n.pitch != 36; });
+        const auto lastHalf = std::ranges::count_if (fill, [&] (auto& n) { return n.start >= length / 2 && n.pitch != 42 && n.pitch != 36; });
+        const auto firstHalf = std::ranges::count_if (fill, [&] (auto& n) { return n.start < length / 2 && n.pitch != 42 && n.pitch != 36; });
         CHECK (lastHalf > firstHalf);
-        CHECK (std::ranges::any_of (fill, [] (auto& n) { return n.start >= bar - beat / 2; }));
+        CHECK (std::ranges::any_of (fill, [&] (auto& n) { return n.start >= length - beat / 2; }));
     }
 }
 
@@ -173,6 +175,7 @@ TEST_CASE ("bass lines, chords and melodies are in key and fit their chords", "[
         const auto chords = juce::StringArray::fromTokens (juce::String (p.chords), " ", {});
         REQUIRE (chords.size() == 4);
         int strong = 0, fitting = 0;
+        const auto bar = p.meter.bar();
 
         for (auto& n : notes)
         {
@@ -275,6 +278,20 @@ TEST_CASE_METHOD (SessionFixture, "a ready pattern brings its own track, key, na
     CHECK (contains (get ("c1"), "8"));
     const auto notes = patterns::notesIn (session.project(), patterns::find (session.project(), 2)).at (2);
     CHECK (notes.front().pitch % 12 == 6);
+}
+
+TEST_CASE_METHOD (SessionFixture, "patterns in three and in six fill bars of their own length", "[ready]")
+{
+    CHECK (run ("pattern.use('House Beat', at=1)").notices.empty());
+    const auto other = run ("pattern.use('Waltz Beat', at=5)");
+    REQUIRE (other.notices.size() == 1);
+    CHECK (contains (other.notices.front(), "is in 3/4"));
+    run ("clip.delete(c1); clip.delete(c2); pattern.use('Blues Beat', at=1)");
+    CHECK (contains (get ("song.meter"), "6/8"));
+    CHECK (run ("pattern.use('Ballad Beat', at=9, len=4bar)").notices.empty());
+    CHECK (contains (get ("pat4.notes"), "kick(v104): 1 2.25v82 | 1 3v84 3.5v78"));
+    CHECK (patterns::placements (session.project()).back().length == 12 * beat);
+    CHECK (contains (*commands::listReadyPatterns ("6/8, kind=drums"), "\"Ballad Beat\" drums, basic, 2 bars, 6/8, 84 bpm"));
 }
 
 TEST_CASE_METHOD (SessionFixture, "a beat spreads over a group of drums, and one drum takes its part", "[ready]")

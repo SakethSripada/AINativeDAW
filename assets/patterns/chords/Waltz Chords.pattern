@@ -1,0 +1,10 @@
+kind = chords
+style = waltz jazz three brushes 3/4
+tempo = 138
+meter = 3/4
+swing = 30%
+sound = Felt Piano
+key = F
+chords = Fmaj7 Dm7 Gm7 C7
+
+[E3 A3 C4]@2:.8v66 [E3 A3 C4]@3:.8v60 | [F3 A3 C4]@2:.8v66 [F3 A3 C4]@3:.8v60 | [F3 Bb3 D4]@2:.8v66 [F3 Bb3 D4]@3:.8v60 | [E3 Bb3 C4]@2:.8v66 [E3 Bb3 C4]@3:.8v60

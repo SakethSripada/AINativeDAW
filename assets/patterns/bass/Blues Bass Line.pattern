@@ -1,0 +1,9 @@
+kind = bass
+style = blues shuffle slow 6/8
+tempo = 92
+meter = 6/8
+sound = Upright Bass
+key = Cm
+chords = Cm Fm Gm Cm
+
+C2@1:.9 Eb2@2:.45 G2@2.5:.9 Eb2@3.5:.45 | F2@1:.9 Ab2@2:.45 C3@2.5:.9 Ab2@3.5:.45 | G2@1:.9 F2@2:.45 D2@2.5:.9 Bb1@3.5:.45 | C2@1:.9 G2@2:.45 Eb2@2.5:.9 G1@3.5:.45

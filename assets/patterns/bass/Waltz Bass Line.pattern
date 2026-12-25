@@ -1,0 +1,10 @@
+kind = bass
+style = waltz jazz three brushes 3/4
+tempo = 138
+meter = 3/4
+swing = 30%
+sound = Upright Bass
+key = F
+chords = Fmaj7 Dm7 Gm7 C7
+
+F1@1:.9 A1@2:.9 C2@3:.9 | D2@1:.9 C2@2:.9 A1@3:.9 | G1@1:.9 Bb1@2:.9 D2@3:.9 | C2@1:.9 Bb1@2:.9 G1@3:.9

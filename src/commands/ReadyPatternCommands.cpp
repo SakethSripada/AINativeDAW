@@ -20,7 +20,6 @@ namespace
 using library::ReadyPattern;
 using notation::Note;
 using notation::Ticks;
-constexpr Ticks bar = 4 * notation::ticksPerBeat;     // they are all in 4/4
 
 /** What a track of a group is called or plays, for each drum of a kit. The first that is there gets its notes. */
 const std::map<std::string_view, std::vector<const char*>>& namesOfDrums()
@@ -153,7 +152,7 @@ Result<std::vector<Note>> notesOf (Transaction& t, const ReadyPattern& p)
     const auto lanes = isDrums ? kitLanes (0) : std::vector<notation::Lane>();
     notation::NotesContext context;
     context.lanes = lanes;
-    context.ticksPerBar = bar;
+    context.ticksPerBar = p.meter.bar();
     auto parsed = notation::parseNotes (p.notes, context);
     if (! parsed) return Error { p.name + ": " + parsed.error().message };
     auto notes = std::move ((*parsed)[0]);
@@ -221,6 +220,14 @@ Result<ClipRef> PatternUse::run (Transaction& t, const Args& a)
     const auto& p = **found;
     auto notes = notesOf (t, p);
     if (! notes) return notes.error();
+
+    // A song that has nothing in it yet takes the time signature of what it begins with.
+    if (patterns::placements (t.project).empty() && t.project.bars().at (0).meter.bar() != p.meter.bar())
+    {
+        if (const auto done = findProperty (t.project, { Kind::song }, "meter")->set (t, { Kind::song }, p.meter.toString()); ! done) return done.error();
+        t.notice ("the song is now in " + p.meter.toString() + ", as " + p.name + " is");
+    }
+
     const auto track = trackThatPlays (t, p, a.on);
     if (! track) return track.error();
     auto& target = *t.project.track (track->number);
@@ -243,11 +250,11 @@ Result<ClipRef> PatternUse::run (Transaction& t, const Args& a)
         values.values = notation::ChannelNotes { { track->number, std::move (*notes) } };
     }
 
-    const Beats length { notation::countBars (p.notes) * bar };
+    const Beats length { notation::countBars (p.notes) * p.meter.bar() };
     const auto at = a.at.value_or (notation::Position { 1 });
     const auto map = t.project.bars();
     const auto start = map.toTicks (at);
-    if (map.at (start).meter.bar() != bar) t.notice (p.name + " is in 4/4, which the song isn't there, so its bars and those of the song don't fall together");
+    if (map.at (start).meter.bar() != p.meter.bar()) t.notice (p.name + " is in " + p.meter.toString() + ", which the song isn't there, so its bars and those of the song don't fall together");
     if (p.role == "fill")
         if (const auto done = makeRoom (t, target, start, start + (a.len ? a.len->from (map, start) : length.ticks)); ! done) return done.error();
 
@@ -280,7 +287,7 @@ Result<std::string> listReadyPatterns (std::string_view query)
     for (auto* p : found)
     {
         const int bars = notation::countBars (p->notes);
-        text += (text.empty() ? "" : "\n") + quoteText (p->name) + " " + p->kind + (p->role.empty() ? "" : ", " + p->role) + ", " + std::to_string (bars) + (bars == 1 ? " bar, " : " bars, ")
+        text += (text.empty() ? "" : "\n") + quoteText (p->name) + " " + p->kind + (p->role.empty() ? "" : ", " + p->role) + ", " + std::to_string (bars) + (bars == 1 ? " bar, " : " bars, ") + (p->meter == notation::Meter() ? "" : p->meter.toString() + ", ")
                     + printNumber (p->tempo, Unit::none) + " bpm" + (p->swing > 0 ? ", swing " + std::to_string (p->swing) + "%" : "") + (p->chords.empty() ? "" : ", chords " + p->chords);
     }
 

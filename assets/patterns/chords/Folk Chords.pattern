@@ -1,0 +1,9 @@
+kind = chords
+style = folk acoustic country three 3/4
+tempo = 96
+meter = 3/4
+sound = Campfire Steel
+key = Am
+chords = Am F C G
+
+[E3 A3 C4]@1:.9v76 [A3 C4 E4]@2:.4v60 [A3 C4 E4]@2.5:.4v52 [A3 C4 E4]@3:.9v66 | [F3 A3 C4]@1:.9v76 [A3 C4 F4]@2:.4v60 [A3 C4 F4]@2.5:.4v52 [A3 C4 F4]@3:.9v66 | [E3 G3 C4]@1:.9v76 [G3 C4 E4]@2:.4v60 [G3 C4 E4]@2.5:.4v52 [G3 C4 E4]@3:.9v66 | [D3 G3 B3]@1:.9v76 [G3 B3 D4]@2:.4v60 [G3 B3 D4]@2.5:.4v52 [G3 B3 D4]@3:.9v66
