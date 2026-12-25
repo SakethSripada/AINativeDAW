@@ -12,7 +12,7 @@ namespace daw::ui
 namespace
 {
 constexpr int meterBar = 3, meterWidth = 2 * meterBar + 1;
-constexpr int tileWidth = 28, lineHeight = 20, switchWidth = 22, switchHeight = 18, knobSize = 24;
+constexpr int tileWidth = 18, lineHeight = 20, switchWidth = 22, switchHeight = 18, knobSize = 24;
 constexpr int indent = 10;                          // of tracks inside a group
 constexpr int thirdLine = 62;                       // rows from this height on have room for one
 
@@ -293,7 +293,8 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
         g.setColour (isUnderPointer (t.number, Part::tile) ? t.color.brighter (0.25f) : t.color);
         g.fillRect (p.tile);
         g.setColour (color::ink);
-        drawText (g, juce::String (placeOf (t)), TextStyle::strong, p.tile, juce::Justification::centred);
+        const juce::String number (placeOf (t));
+        drawText (g, number, textFits (number, TextStyle::smallStrong, p.tile.getWidth()) ? TextStyle::smallStrong : TextStyle::tiny, p.tile, juce::Justification::centred);
         paintSwitches (g, t, p);
         paintValues (g, t, p);
 

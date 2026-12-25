@@ -243,7 +243,7 @@ TEST_CASE_METHOD (Song, "swiping over the lights is one step", "[ui][tracks][ges
 {
     auto& list = view->song().trackList();
     selection().setTrack (kick);
-    const int x = 50;
+    const int x = 40;
     const auto y = [&] (int track) { return canvas().layout.rowOf (track)->y + 38; };
     const auto revision = session.revision();
     drag (list, { x, y (kick) }, { x, y (lead) });

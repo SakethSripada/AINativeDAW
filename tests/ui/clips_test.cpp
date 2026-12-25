@@ -545,9 +545,9 @@ TEST_CASE_METHOD (test::UiFixture, "a group of drums is one row with every hit u
     // The arrow shows its tracks, and hides them again.
     auto& list = view->song().trackList();
     look (list);
-    click (list, { 50, 18 });
+    click (list, { 40, 18 });
     CHECK (layout.rows().size() == 4);
-    click (list, { 50, 18 });
+    click (list, { 40, 18 });
     CHECK (layout.rows().size() == 2);
 
     // A clip on one of them wouldn't be in that one clip, so then nothing is folded by itself.
@@ -594,7 +594,7 @@ TEST_CASE_METHOD (test::UiFixture, "the song renders the same before and after f
     CHECK (open.getMagnitude (0, open.getNumSamples()) > 0.01f);
     const auto revision = session.revision();
     auto& list = view->song().trackList();
-    click (list, { 50, 18 });
+    click (list, { 40, 18 });
     REQUIRE (view->song().timeline().layout.isFolded (3));
     CHECK (session.revision() == revision);
 
@@ -669,7 +669,7 @@ TEST_CASE ("the grid, what clips do to others and folding are kept with the proj
     const auto revision = first.session.revision();
     first.view->song().performAction (Action::coarserGrid);
     const auto grid = first.view->song().viewState().grid;
-    test::UiFixture::click (first.view->song().trackList(), { 50, 18 });
+    test::UiFixture::click (first.view->song().trackList(), { 40, 18 });
     REQUIRE (first.view->song().timeline().layout.isFolded (2));
     CHECK (first.session.revision() == revision);
 

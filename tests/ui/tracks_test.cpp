@@ -38,7 +38,7 @@ clip.add(b, at=1, notes='C4@1:4'))")
     int top (int track)                     { const auto* row = layout().rowOf (track); REQUIRE (row != nullptr); return row->y - view->song().viewState().top(); }
     juce::Point<int> name (int track)       { return { 60, top (track) + 14 }; }
 
-    juce::Point<int> light (int track)      { return { 50, top (track) + 38 }; }
+    juce::Point<int> light (int track)      { return { 40, top (track) + 38 }; }
 
     std::string order()
     {
@@ -86,7 +86,7 @@ TEST_CASE_METHOD (Tracks, "a right click on the light hears only this track, and
 TEST_CASE_METHOD (Tracks, "the colored part of a row opens its sound", "[ui][tracks]")
 {
     REQUIRE_FALSE (view->views().isInFront (View::sound));
-    click (list(), { 20, top (a) + 28 });
+    click (list(), { 10, top (a) + 28 });
     CHECK (view->views().isInFront (View::sound));
     CHECK (selection().track() == a);
 }
