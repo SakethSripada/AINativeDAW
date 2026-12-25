@@ -50,8 +50,12 @@ jobs:
       - name: Set up MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: release-${{ matrix.system }}
+          max-size: 1G
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDAW_BUILD_TESTS=OFF -DDAW_FETCH_SOUNDS=ON ${{ matrix.options }}
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDAW_BUILD_TESTS=OFF -DDAW_FETCH_SOUNDS=ON ${{ matrix.options }}
         env:
           GH_TOKEN: ${{ github.token }}
       - run: cmake --build build --target SpritzDAW daw-mcp -- -k 0
