@@ -449,3 +449,30 @@ TEST_CASE_METHOD (Roll, "a quick press sounds long enough to be heard", "[ui][no
     CHECK_FALSE (grid().sound.isSounding());
     grid().mouseUp (event (grid(), place, place));
 }
+
+TEST_CASE_METHOD (Roll, "the notes of other tracks show through, at their times in this pattern", "[ui][notes][roll]")
+{
+    const auto& ghosts = grid().shownGhosts();
+    REQUIRE (ghosts.size() == 2);                       // a bar that is played twice
+    CHECK (ghosts[0].pitch == 36);
+    CHECK (ghosts[0].start == 0);
+    CHECK (ghosts[0].length == bar);
+    CHECK (ghosts[1].start == bar);
+    CHECK_FALSE (ghosts[0].sharesPattern);
+
+    // Seen from the bass it is the passage that repeats, but only as far as the bass plays.
+    const int bass = view->state().scene.trackList()[1].number;
+    view->state().selectTrack (bass);
+    CHECK (grid().shownGhosts().size() == 3);
+}
+
+TEST_CASE_METHOD (Roll, "velocities are drawn over all notes, also right after one was written", "[ui][notes][roll][gesture]")
+{
+    auto& lane = *find<VelocityLane> (pane());
+    press (at (3 * beat, 72));
+    REQUIRE (selection().notes().size() == 1);
+    const auto xOf = [&] (Ticks t) { return grid().getX() - lane.getX() + juce::roundToInt (state().axis.toX (t)); };
+    drag (lane, { xOf (0) - 2, 20 }, { xOf (3 * beat) + 2, 20 });
+    CHECK (notes().front().velocity != 100);
+    CHECK (notes().front().velocity == notes().back().velocity);
+}

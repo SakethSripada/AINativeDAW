@@ -106,6 +106,20 @@ public:
     void mouseMagnify (const juce::MouseEvent& e, float factor) override        { timeline.magnify (e, factor); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
+    /** A note of another track, at its time in this pattern. */
+    struct Ghost
+    {
+        int pitch = 0;
+        Ticks start = 0, length = 0;
+        juce::Colour color;
+        bool sharesPattern = false;
+        bool operator== (const Ghost&) const = default;
+    };
+
+    /** Looks again at what the other tracks play. Returns whether there is anything. */
+    bool updateGhosts();
+    const std::vector<Ghost>& shownGhosts() const       { return ghosts; }
+
 private:
     /** What was drawn last. Of the other tracks only their outlines, so as a whole. */
     struct Drawn
@@ -116,6 +130,8 @@ private:
         std::vector<bool> selected;                     // one for each note
         notation::ChannelNotes others;
     };
+
+    std::vector<Ghost> ghosts;
 
     /** What the pointer would do here: add a note, or cut one. */
     struct Aim

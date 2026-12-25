@@ -108,23 +108,55 @@ void NotesCanvas::paintRepeats (juce::Graphics& g, juce::Rectangle<int> visible)
         }
 }
 
+/** What the other tracks play while this clip does: those that share its pattern, and the clips beside it in the
+    song, at their times in this one. Hits have no pitch to go by, so drums are left out unless they share it. */
+bool NotesCanvas::updateGhosts()
+{
+    std::vector<Ghost> found;
+    const auto& scene = workspace.scene;
+
+    if (const auto* p = shown().item())
+        for (auto& [channel, lane] : p->notes)
+            if (const auto* t = scene.track (channel); t != nullptr && channel != shown().track())
+                for (auto& n : lane) found.push_back ({ n.pitch, n.start, n.length, t->color, true });
+
+    if (const auto* own = scene.clip (shown().clip()); own != nullptr && own->pattern != 0)
+        for (auto& c : scene.clipList())
+        {
+            const auto* p = c.number == own->number || c.pattern == own->pattern || c.mute ? nullptr : scene.pattern (c.pattern);
+            if (p == nullptr || p->length <= 0 || c.end() <= own->start || c.start >= own->end()) continue;
+            const auto from = std::max (c.start, own->start), to = std::min (c.end(), own->end());
+
+            for (auto& [channel, lane] : p->notes)
+            {
+                const auto* t = scene.track (channel);
+                if (t == nullptr || t->isDrums || t->mute || channel == shown().track()) continue;
+
+                for (auto round = c.start - c.offset + snap::down (from - c.start + c.offset, p->length); round < to; round += p->length)
+                    for (auto& n : lane)
+                        if (const auto start = std::max (from, round + n.start), end = std::min ({ to, round + n.start + n.length, round + p->length }); start < end && ! n.mute)
+                            found.push_back ({ n.pitch, start - own->start + own->offset, end - start, t->color, false });
+            }
+        }
+
+    if (std::exchange (ghosts, std::move (found)) != ghosts) repaint();
+    return ! ghosts.empty();
+}
+
 void NotesCanvas::paintGhosts (juce::Graphics& g, juce::Rectangle<int> visible) const
 {
-    const auto* p = shown().item();
-    if (p == nullptr || ! state.showsGhosts) return;
+    if (! state.showsGhosts) return;
 
-    for (auto& [channel, lane] : p->notes)
+    for (auto& ghost : ghosts)
     {
-        const auto* t = workspace.scene.track (channel);
-        if (channel == shown().track() || t == nullptr) continue;
-        g.setColour (t->color.withAlpha (0.55f));
+        const auto area = areaOf (Note { .start = ghost.start, .pitch = ghost.pitch, .length = ghost.length });
+        if (! state.rows.isShown (ghost.pitch) || ! area.toNearestInt().intersects (visible)) continue;
+        const auto body = area.withTrimmedBottom (1.0f).reduced (0.6f);
+        const float radius = cornerRadius (body.getWidth(), body.getHeight(), size::radiusNote);
 
-        for (auto& n : lane)
-            if (const auto area = areaOf (n); state.rows.isShown (n.pitch) && area.toNearestInt().intersects (visible))
-            {
-                const auto outline = area.withTrimmedBottom (1.0f).reduced (0.6f);
-                g.drawRoundedRectangle (outline, cornerRadius (outline.getWidth(), outline.getHeight(), size::radiusNote), 1.25f);
-            }
+        if (! ghost.sharesPattern) fillRounded (g, body, ghost.color.withAlpha (0.16f), radius);
+        g.setColour (ghost.color.withAlpha (ghost.sharesPattern ? 0.55f : 0.32f));
+        g.drawRoundedRectangle (body, radius, ghost.sharesPattern ? 1.25f : 1.0f);
     }
 }
 

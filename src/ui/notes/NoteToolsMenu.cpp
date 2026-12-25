@@ -56,8 +56,12 @@ juce::PopupMenu NoteActions::toolsMenu()
         chord.addSeparator();
     }
 
+    juce::PopupMenu extended;
     for (auto& shape : dsp::chordShapes())
-        add (chord, juce::String (shape.name.data(), shape.name.size()), "Chords", [&shape] (NoteList& n) { tools::addChords (n, [&] (int pitch) { return chordIntervals (pitch, shape); }); });
+        add (shape.size > 3 ? extended : chord, juce::String (shape.name.data(), shape.name.size()), "Chords", [&shape] (NoteList& n) { tools::addChords (n, [&] (int pitch) { return chordIntervals (pitch, shape); }); });
+
+    chord.addSeparator();
+    chord.addSubMenu ("Sevenths and more", extended);
 
     for (auto& [name, amount] : { std::pair ("A little", 1), std::pair ("More", 2), std::pair ("Loose", 4) })
         add (humanize, name, "Humanize", [=, amount = amount] (NoteList& n)

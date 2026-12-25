@@ -1,6 +1,7 @@
 #include "NotesView.h"
 #include "ui/notes/NoteValues.h"
 #include "ui/support/KeyMenu.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Snap.h"
 
 namespace daw::ui
@@ -75,7 +76,7 @@ NotesView::NotesView (Workspace& w)
     fold.onClick = [this] { performAction (Action::foldToScale); };
     ghosts.setClickingTogglesState (true);
     ghosts.setToggleState (true, juce::dontSendNotification);
-    ghosts.setTooltip ("Ghosts\t\nOutlines the notes of the pattern's other tracks");
+    ghosts.setTooltip ("Ghosts\t\nShows what the other tracks play at the same time");
     ghosts.onClick = [this] { state.showsGhosts = ghosts.getToggleState(); canvas.repaint(); };
     quantize.setTooltip (tooltipFor (Action::quantize) + "\nMoves notes to the nearest grid line");
     quantize.onClick = [this] { if (canPerform (Action::quantize)) performAction (Action::quantize); };
@@ -142,7 +143,9 @@ void NotesView::update()
     if (isOpen)
     {
         std::vector<Dropdown::Item> lanes;
-        for (int channel : p->channels) if (const auto* t = workspace.scene.track (channel)) lanes.push_back ({ channel, t->name, t->color });
+        const auto add = [&] (int channel) { if (const auto* t = workspace.scene.track (channel)) lanes.push_back ({ channel, t->name, t->color }); };
+        if (p->channels.size() > 1) for (int channel : p->channels) add (channel);
+        else for (auto& t : workspace.scene.trackList()) if (t.number == shownTrack || workspace.viewFor (t.number) == View::notes) add (t.number);
         laneChoice.setItems (std::move (lanes));
         laneChoice.setSelected (shownTrack);
         empty.setVisible (false);
@@ -203,7 +206,7 @@ void NotesView::update()
 void NotesView::updateTools()
 {
     const auto* p = state.shown.item();
-    const bool isOpen = p != nullptr, isShared = isOpen && p->channels.size() > 1, hasNotes = isOpen && ! canvas.notes().empty();
+    const bool isOpen = p != nullptr, hasNotes = isOpen && ! canvas.notes().empty();
     const auto allow = [&] (auto& tool, bool isUseful, const char* reason)
     {
         tool.setEnabled (isUseful);
@@ -212,8 +215,8 @@ void NotesView::updateTools()
 
     tools.setEnabled (isOpen);
     snapChoice.setEnabled (isOpen);
-    allow (laneChoice, isShared, "Only one track plays this clip");
-    allow (ghosts, isShared, "Only one track plays this clip");
+    allow (laneChoice, isOpen, noPattern);
+    allow (ghosts, canvas.updateGhosts(), "No other track plays notes at this time");
     allow (fold, isOpen && state.key, "Choose a key first");
     allow (quantize, hasNotes, "Write some notes first");
     allow (noteTools, hasNotes, "Write some notes first");
@@ -275,7 +278,7 @@ void NotesView::setTool (NoteTool t)
 
 void NotesView::showMenu()
 {
-    noteActions.menu().showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (190).withStandardItemHeight (24));
+    noteActions.menu().showMenuAsync (menuAtPointer().withMinimumWidth (190).withStandardItemHeight (24));
 }
 
 //==============================================================================
