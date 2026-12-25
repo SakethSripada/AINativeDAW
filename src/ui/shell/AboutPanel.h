@@ -16,9 +16,11 @@ public:
 
     AboutPanel (juce::String versionToShow, std::function<void()> showCredits) : version (std::move (versionToShow))
     {
-        for (auto* b : { &toWebsite, &toSource, &credits }) addAndMakeVisible (b);
+        for (auto* b : buttons()) addAndMakeVisible (b);
+        licenses.setVisible (licenseFile().existsAsFile());
         toWebsite.onClick = [] { juce::URL (website).launchInDefaultBrowser(); };
         toSource.onClick = [] { juce::URL (source).launchInDefaultBrowser(); };
+        licenses.onClick = [] { licenseFile().startAsProcess(); };
         credits.onClick = std::move (showCredits);
         setTitle ("About SpritzDAW");
         setSize (idealWidth, idealHeight);
@@ -49,19 +51,30 @@ public:
         constexpr int gap = 8;
         auto row = getLocalBounds().removeFromBottom (52).withTrimmedBottom (24);
         int width = -gap;
-        for (auto* b : { &toWebsite, &toSource, &credits }) width += b->idealWidth() + gap;
+        for (auto* b : buttons()) if (b->isVisible()) width += b->idealWidth() + gap;
         row = row.withSizeKeepingCentre (width, row.getHeight());
 
-        for (auto* b : { &toWebsite, &toSource, &credits })
+        for (auto* b : buttons())
         {
+            if (! b->isVisible()) continue;
             b->setBounds (row.removeFromLeft (b->idealWidth()));
             row.removeFromLeft (gap);
         }
     }
 
+    /** Those of everything that is built in, which cmake/Licenses.cmake collects. Beside the program, or in the resources of a bundle. */
+    static juce::File licenseFile()
+    {
+        const auto folder = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
+        const auto beside = folder.getChildFile ("Licenses.txt");
+        return beside.existsAsFile() ? beside : folder.getSiblingFile ("Resources/Licenses.txt");
+    }
+
 private:
+    std::array<Button*, 4> buttons()        { return { &toWebsite, &toSource, &licenses, &credits }; }
+
     const juce::String version;
     Button toWebsite { "Website", Icon::none, "Website", Button::Face::solid }, toSource { "Source code", Icon::none, "Source code", Button::Face::solid },
-           credits { "Sound credits", Icon::none, "Sound credits", Button::Face::solid };
+           licenses { "Licenses", Icon::none, "Licenses", Button::Face::solid }, credits { "Sound credits", Icon::none, "Sound credits", Button::Face::solid };
 };
 }

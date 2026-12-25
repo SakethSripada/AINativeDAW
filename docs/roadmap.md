@@ -76,7 +76,8 @@ What is left before the program is announced, in this order.
 - [x] No silence when a block takes too long
 - [x] New songs have a limiter on the master, and a song that distorts at the output says so
 - [x] Starting, stopping, jumping and looping without clicks, and changing settings that need a device prepared again
-- [ ] Changes of tempo, and freezing, checked for clicks
+- [x] Changes of tempo, and freezing, checked for clicks
+- [x] A song plays on when a keyboard or another sound card is connected, and a recording is finished first
 
 **Every interaction**
 - [x] Menus in the system's menu bar on a Mac
@@ -97,12 +98,13 @@ What is left before the program is announced, in this order.
 
 **Sounds**
 - [x] Patterns in 3/4 and 6/8
-- [ ] Drum kits that differ more, a demo song that shows the instruments
+- [x] Drum kits that differ more: 25 drums to build them from, among them shakers, rides and crashes
+- [x] A demo song that shows the instruments
 
 **Installing**
-- [ ] A signed and notarized app for Apple and Intel Macs
-- [ ] An installer for Windows, a package for Linux
-- [ ] Releases built from a tag
+- [ ] The Mac app signed and notarized
+- [x] A disk image for Apple and Intel Macs, an installer for Windows, a package for Linux
+- [x] Releases built from a tag, with the licenses of everything inside
 
 ## 5. Later
 

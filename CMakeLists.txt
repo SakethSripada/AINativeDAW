@@ -27,6 +27,7 @@ endif()
 include(cmake/Dependencies.cmake)
 if(NOT DAW_DSP_ONLY)
     include(cmake/Sounds.cmake)
+    include(cmake/Licenses.cmake)
 endif()
 add_subdirectory(src)
 

@@ -14,7 +14,7 @@ folder=$(mktemp -d)
 trap 'rm -rf "$folder"' EXIT
 
 mkdir "$folder/SpritzDAW"
-cp "$built/SpritzDAW" "$1/src/mcp/daw-mcp" "$root/LICENSE" "$root/tools/linux/install.sh" "$folder/SpritzDAW/"
+cp "$built/SpritzDAW" "$1/src/mcp/daw-mcp" "$root/LICENSE" "$1/Licenses.txt" "$root/tools/linux/install.sh" "$folder/SpritzDAW/"
 strip "$folder/SpritzDAW/SpritzDAW" "$folder/SpritzDAW/daw-mcp"
 cp -r "$built/Sounds" "$folder/SpritzDAW/"
 cp "$root/assets/icon/app.png" "$folder/SpritzDAW/icon.png"

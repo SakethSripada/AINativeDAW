@@ -36,6 +36,7 @@ Source: "{#Build}\src\app\SpritzDAW_artefacts\Release\SpritzDAW.exe"; DestDir: "
 Source: "{#Build}\src\mcp\daw-mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Build}\src\app\SpritzDAW_artefacts\Release\Sounds\*"; DestDir: "{app}\Sounds"; Flags: ignoreversion recursesubdirs
 Source: "..\..\LICENSE"; DestDir: "{app}"
+Source: "{#Build}\Licenses.txt"; DestDir: "{app}"
 
 [Icons]
 Name: "{group}\SpritzDAW"; Filename: "{app}\SpritzDAW.exe"

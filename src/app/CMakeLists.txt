@@ -40,3 +40,4 @@ target_compile_definitions(SpritzDAW PRIVATE
 target_link_libraries(SpritzDAW PRIVATE daw_ui daw_mcp daw_plugins)
 daw_use_precompiled_headers(SpritzDAW)
 daw_add_sounds(SpritzDAW)
+daw_add_licenses(SpritzDAW)
