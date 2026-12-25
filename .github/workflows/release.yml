@@ -1,0 +1,117 @@
+name: Release
+
+# A tag such as v0.1.0 builds everything that people download and puts it into a draft of a release, for someone to look at
+# and publish. Started by hand it builds the same without a release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: macos-15, options: '"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' }
+          - { system: windows-2022, options: '' }
+          - { system: ubuntu-22.04, options: '' }       # the oldest there is, as programs run only where the system library is as new
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the version
+        run: |
+          version=$(sed -n 's/^project(SpritzDAW VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "The tag is $GITHUB_REF_NAME, but CMakeLists.txt says $version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-12 libasound2-dev libjack-jackd2-dev libfreetype-dev \
+            libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev \
+            libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+          echo "CC=gcc-12" >> "$GITHUB_ENV"
+          echo "CXX=g++-12" >> "$GITHUB_ENV"
+      - name: Install Ninja on macOS
+        if: runner.os == 'macOS'
+        run: brew install ninja
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDAW_BUILD_TESTS=OFF -DDAW_FETCH_SOUNDS=ON ${{ matrix.options }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: cmake --build build --target SpritzDAW daw-mcp
+
+      # Without the certificate the application is made all the same, signed only for the machine it runs on.
+      - name: Put the certificate into a keychain
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          [ -n "$CERTIFICATE" ] || exit 0
+          keychain=$RUNNER_TEMP/release.keychain-db
+          secret=$(uuidgen)
+          base64 --decode <<< "$CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$secret" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$secret" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$secret" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          echo "SIGN_IDENTITY=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application.*\)"/\1/p' | head -1)" >> "$GITHUB_ENV"
+      - name: Pack for macOS
+        if: runner.os == 'macOS'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM: ${{ secrets.APPLE_TEAM }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+        run: |
+          tools/mac/pack.sh build SpritzDAW.app
+          lipo SpritzDAW.app/Contents/MacOS/SpritzDAW -verify_arch arm64 x86_64
+          lipo SpritzDAW.app/Contents/MacOS/daw-mcp -verify_arch arm64 x86_64
+          test -f SpritzDAW.app/Contents/Resources/Sounds/core-piano/pack.json
+          tools/mac/image.sh SpritzDAW.app "SpritzDAW-$VERSION-mac.dmg"
+      - name: Pack for Windows
+        if: runner.os == 'Windows'
+        run: |
+          MSYS2_ARG_CONV_EXCL='*' "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Q "/DVersion=$VERSION" '/DBuild=..\..\build' 'tools\windows\installer.iss'
+          mv tools/windows/SpritzDAW-*.exe .
+      - name: Pack for Linux
+        if: runner.os == 'Linux'
+        run: tools/linux/pack.sh build "SpritzDAW-$VERSION-linux.tar.xz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ runner.os }}
+          path: SpritzDAW-${{ env.VERSION }}-*
+          retention-days: 7
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: |
+          sha256sum SpritzDAW-* > SHA256.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "SpritzDAW ${GITHUB_REF_NAME#v}" SpritzDAW-* SHA256.txt
+        env:
+          GH_TOKEN: ${{ github.token }}

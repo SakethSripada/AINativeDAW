@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.28)
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "Minimum macOS version")
+
+# Programs for Windows bring the C++ library along, so that nothing else has to be installed.
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 project(SpritzDAW VERSION 0.1.0 LANGUAGES C CXX)
 
 option(DAW_BUILD_TESTS "Build the test suite" ON)
