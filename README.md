@@ -68,6 +68,8 @@ sudo apt install build-essential cmake ninja-build libasound2-dev libjack-jackd2
 - [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)
 
-Built on [JUCE](https://github.com/juce-framework/JUCE) and [Tracktion Engine](https://github.com/Tracktion/tracktion_engine).
+## License
+
+[AGPL-3.0](LICENSE). Built on [JUCE](https://github.com/juce-framework/JUCE) and [Tracktion Engine](https://github.com/Tracktion/tracktion_engine).
 
 Playing out? [Spritz DJ](https://github.com/SakethSripada/SpritzDJ) is the DJ software from the same workshop.
