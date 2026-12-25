@@ -74,7 +74,8 @@ void matchLoudness (Workspace& w, const LoudnessTarget& target, float measured)
     juce::String script = ref + ".gain = " + decibels (gain) + "\n" + ref + ".ceiling = " + decibels (target.truePeak);
     if (! limiter.isActive) script << "\n" << ref << ".active = on";
     if (isFaderFree) script << "\nmaster.vol = " << decibels (juce::jlimit (-100.0, 0.0, wanted - gain));
-    w.run ("Match " + juce::String (target.name).toLowerCase() + " loudness", script);
+    if (! w.run ("Match " + juce::String (target.name).toLowerCase() + " loudness", script) || ! w.onDone) return;
+    w.onDone ("The song was at " + decibelText (measured) + " LUFS and is " + (std::abs (missing) < 0.05 ? juce::String ("as loud as it was") : juce::String (std::abs (missing), 1) + " dB " + (missing > 0 ? "louder" : "quieter")) + " now");
 }
 
 std::vector<double> masterSettings (const Workspace& w)

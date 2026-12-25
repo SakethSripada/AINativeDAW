@@ -1,4 +1,5 @@
 #include "MixerStrip.h"
+#include "MasterPanel.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/support/ChannelValues.h"
 #include "ui/support/KnobMenu.h"
@@ -67,6 +68,13 @@ MixerStrip::MixerStrip (Workspace& w, StripGroup& g, int number) : channel (numb
     menuFor (fader, "vol");
     menuFor (pan, "pan");
     update();
+}
+
+StripLayout MixerStrip::layout() const
+{
+    StripLayout l (getLocalBounds(), widthMode(), group.rows());
+    if (isMaster()) l.giveSendsToSlots ((int) workspace.scene.devicesOn (channel).size(), MasterPanel::height);
+    return l;
 }
 
 juce::String MixerStrip::channelName() const

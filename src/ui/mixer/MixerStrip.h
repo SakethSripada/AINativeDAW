@@ -27,7 +27,7 @@ public:
     int insertionAt (juce::Point<int> position) const;
     void showInsertion (int index);         // -1 for none
 
-    StripLayout layout() const              { return { getLocalBounds(), widthMode(), group.rows() }; }
+    StripLayout layout() const;
 
     void paint (juce::Graphics&) override;
     void resized() override;

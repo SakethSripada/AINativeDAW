@@ -101,6 +101,17 @@ struct StripLayout
         if (hasOutput)  output = text (area.removeFromTop (19));
     }
 
+    /** For a strip without sends and pan, whose devices can have their place too, with this height left for
+        what is beside the fader. Everything else stays in line with the others. */
+    void giveSendsToSlots (int wanted, int heightBeside)
+    {
+        if (addSlot.isEmpty()) return;
+        const int end = juce::jmin ((toggles.isEmpty() ? fader : toggles).getY(), fader.getBottom() - heightBeside) - sectionGap;
+        visibleSlots = juce::jmax (visibleSlots, juce::jmin (wanted, (end - slots.getY()) / slotStep));
+        slots.setHeight (visibleSlots * slotStep);
+        addSend = sends = pan = {};
+    }
+
     /** Fader caps travel between the middles of their end positions, and scale and meter with them. */
     float yOf (double db) const
     {

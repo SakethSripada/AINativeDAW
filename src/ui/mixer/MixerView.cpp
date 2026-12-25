@@ -180,6 +180,7 @@ void MixerView::updateStrips()
 {
     for (auto& s : strips) s->update();
     master.update();
+    placeMasterPanel();
     masterPanel.update();
     labels.repaint();
     const auto* to = workspace.scene.track (receiverOnFaders);
@@ -246,6 +247,15 @@ MixerStrip* MixerView::stripAt (juce::Point<int> screenPosition)
 //==============================================================================
 juce::Rectangle<int> MixerView::stripArea() const   { return getLocalBounds().withTrimmedTop (size::toolbar); }
 
+/** Beside the lower end of the master's fader, so that it stays where it is whatever devices come above it. */
+void MixerView::placeMasterPanel()
+{
+    const auto l = master.layout();
+    const int top = l.slots.isEmpty() ? l.name.getBottom() : l.slots.getBottom() + StripLayout::sectionGap;
+    const auto area = l.fader.withTop (juce::jmax (top, l.fader.getBottom() - MasterPanel::height));
+    masterPanel.setBounds (area.withTrimmedLeft (72).withTrimmedRight (4).translated (master.getX(), master.getY()));
+}
+
 void MixerView::resized()
 {
     auto area = stripArea();
@@ -284,8 +294,7 @@ void MixerView::resized()
     labels.setBounds (left.withHeight (height));
     right.setHeight (height);
     if (master.getBounds() == right) master.arrange(); else master.setBounds (right);
-    const auto l = master.layout();
-    masterPanel.setBounds (l.addSend.getUnion (l.pan).getUnion (l.toggles).getUnion (l.fader).withTrimmedLeft (72).withTrimmedRight (4).translated (right.getX(), right.getY()));
+    placeMasterPanel();
     scrollSends (0);
     repaint();
 }

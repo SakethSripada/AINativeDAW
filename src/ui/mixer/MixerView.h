@@ -80,6 +80,7 @@ private:
     void selectShown();
     bool feeds (int from, int to) const;
     void updateStrips();
+    void placeMasterPanel();
     StripRows rowsNow() const;
     bool isHidden (const TrackItem&) const;
     void choose (const std::function<void (MixerChoices&)>& change);

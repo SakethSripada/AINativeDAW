@@ -346,7 +346,10 @@ TEST_CASE_METHOD (Strips, "a mastering chain is one step, keeps what is there an
 
     const auto before = measured();
     INFO (before.integrated);
+    juce::String done;
+    view->state().onDone = [&] (juce::String text) { done = text; };
     matchLoudness (view->state(), target, before.integrated);
+    CHECK (done.contains (before.integrated < target.loudness ? "dB louder" : "dB quieter"));
     const auto after = measured();
     CHECK (after.integrated == Approx (target.loudness).margin (1.0));
     CHECK (after.truePeak <= target.truePeak + 0.1f);
@@ -354,4 +357,19 @@ TEST_CASE_METHOD (Strips, "a mastering chain is one step, keeps what is there an
     // Too loud, it comes down as well, by the fader once the limiter does nothing more.
     matchLoudness (view->state(), loudnessTargets()[3], after.integrated);
     CHECK (measured().integrated == Approx (-23.0).margin (1.0));
+}
+
+TEST_CASE_METHOD (Strips, "the master shows all of its devices, and the loudness stays in place beside its fader", "[ui][mixer]")
+{
+    view->setSize (1500, 900);
+    auto& panel = *find<MasterPanel> (mixer());
+    const auto place = panel.getBounds();
+    CHECK (place.getHeight() == MasterPanel::height);
+
+    addMasteringChain (view->state(), loudnessTargets().front());
+    const auto l = strip (masterChannel).layout();
+    CHECK (l.visibleSlots == (int) scene().devicesOn (masterChannel).size());
+    CHECK (panel.getBounds() == place);
+    CHECK (l.slots.getBottom() + strip (masterChannel).getY() < place.getY());
+    CHECK (l.fader.getY() == strip (1).layout().fader.getY());
 }

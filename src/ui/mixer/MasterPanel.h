@@ -12,6 +12,8 @@ class MasterPanel final : public juce::Component
 public:
     explicit MasterPanel (Workspace&);
 
+    static constexpr int height = LoudnessReadout::height + 2 * (size::relatedGap + size::controlHeight);
+
     std::function<void (int target)> onTarget;
 
     void setTarget (int);                           // reports nothing
