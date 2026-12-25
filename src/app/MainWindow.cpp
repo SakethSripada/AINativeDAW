@@ -17,7 +17,6 @@ namespace
 const juce::String filePattern = juce::String ("*") + projectfile::extension;
 constexpr const char* placeSetting = "windowPlace";
 constexpr const char* layoutSetting = "layout";
-constexpr const char* hintsSetting = "hintsFollowed";
 constexpr const char* deviceWindowsSetting = "deviceWindows";
 constexpr const char* mixerSetting = "mixer";
 constexpr const char* recentSetting = "recentSongs";
@@ -126,10 +125,8 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
             juce::MessageManager::callAsync ([window, song] { if (window != nullptr) window->openInstead (song); });
         });
     };
-    host.learnedHints = settingsFile.getValue (hintsSetting);
     host.mixerChoices = settingsFile.getValue (mixerSetting);
     host.mixerChosen = [this] (const juce::String& chosen) { settingsFile.setValue (mixerSetting, chosen); };
-    host.hintsLearned = [this] (const juce::String& learned) { settingsFile.setValue (hintsSetting, learned); };
     host.deviceWindows = settingsFile.getValue (deviceWindowsSetting);
     host.deviceWindowsChanged = [this] (const juce::String& all) { settingsFile.setValue (deviceWindowsSetting, all); };
    #if JUCE_MAC

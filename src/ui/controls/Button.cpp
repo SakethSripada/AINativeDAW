@@ -93,7 +93,8 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 Hint Button::hintAt (juce::Point<int>, juce::ModifierKeys)
 {
     if (! isEnabled() && reason.isNotEmpty()) return { getName() + ": " + reason, {} };
-    return { getName(), { { "Click", isToggleable() || getClickingTogglesState() ? "Switch" : "Run" } } };
+    if (isToggleable() || getClickingTogglesState()) return { getName(), { { "Click", "Switch" } } };
+    return { getName(), {} };
 }
 
 void drawFocusRing (juce::Graphics& g, const juce::Component& c, juce::Rectangle<float> around, float radius)

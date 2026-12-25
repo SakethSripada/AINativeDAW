@@ -253,21 +253,6 @@ void NotesCanvas::paint (juce::Graphics& g)
     paintAim (g);
     paintMarks (g, visible);
 
-    if (workspace.hints.shows (Hints::Topic::addNote))
-    {
-        // Beside what a press would add, or in the middle while the pointer is elsewhere.
-        const auto text = Hints::textOf (Hints::Topic::addNote);
-        auto area = getLocalBounds();
-        if (aim.added)
-        {
-            const int width = juce::roundToInt (textWidth (text, TextStyle::body)) + 4;
-            area = areaOf (*aim.added).toNearestInt();
-            area = area.getRight() + 10 + width <= getWidth() ? area.withX (area.getRight() + 10).withWidth (width) : area.withX (area.getX() - 10 - width).withWidth (width);
-        }
-        g.setColour (color::text2);
-        drawText (g, text, TextStyle::body, area, juce::Justification::centred);
-    }
-
     if (cutLine)
     {
         g.setColour (color::select);
@@ -404,7 +389,6 @@ void NotesCanvas::setAim (Aim now)
 {
     if (now == aim) return;
     const auto mark = [this] { for (auto* n : { &aim.added, &aim.cut }) if (*n) repaintNote (**n); };
-    if (workspace.hints.shows (Hints::Topic::addNote)) repaint();       // its text follows
     mark();
     aim = std::move (now);
     mark();

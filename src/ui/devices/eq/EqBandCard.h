@@ -26,13 +26,10 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    /** What a band does to the sound, such as "Brings words forward". */
-    static juce::String effectOf (dsp::eq::BandType, double hz, double gain, bool reacts);
-
 private:
     Page page = Page::simple;
     int number = 0, count = 0;
-    juce::String zone, effect, reaction;
+    juce::String zone;
     bool isOn = false;
     ParameterChoice typeMenu;                           // in the chain, where the pictures have no room
     SidechainChoice sidechain { device, {}, "Choose a track" };

@@ -28,32 +28,6 @@ EqBandCard::EqBandCard (ShownDevice& d, int b) : ControlGroup (d), band (b), typ
     refresh();
 }
 
-juce::String EqBandCard::effectOf (BandType type, double hz, double gain, bool reacts)
-{
-    static constexpr std::array<std::array<const char*, 2>, 6> words
-    {{
-        { "Adds weight you can feel", "Takes out rumble" }, { "Makes it fuller", "Makes it leaner" }, { "Adds body", "Clears up mud" },
-        { "Brings it to the front", "Moves it back" }, { "Brings words forward", "Softens what is harsh" }, { "Adds air and shine", "Makes it darker" }
-    }};
-
-    switch (type)
-    {
-        case BandType::lowCut:      return "Takes away what is below";
-        case BandType::highCut:     return "Takes away what is above";
-        case BandType::notch:       return "Takes out one narrow tone";
-        case BandType::bandPass:    return "Leaves only this range";
-        case BandType::allPass:     return "Moves the phase alone";
-        case BandType::tilt:        return gain == 0.0 ? "Changes nothing yet" : gain > 0.0 ? "Leans toward the highs" : "Leans toward the lows";
-        case BandType::bell: case BandType::lowShelf: case BandType::highShelf: break;
-    }
-
-    if (std::abs (gain) < 0.05) return reacts ? "Moves when it gets loud" : "Changes nothing yet";
-
-    // A shelf is heard on its open side, not where its corner is.
-    const int zone = EqGraph::zoneOf (type == BandType::lowShelf ? hz * 0.6 : type == BandType::highShelf ? hz * 1.6 : hz);
-    return words[(std::size_t) zone][gain > 0.0 ? 0 : 1];
-}
-
 void EqBandCard::setPlace (int n, int of)
 {
     if (n == number && of == count) return;
@@ -83,17 +57,10 @@ void EqBandCard::refresh()
 
     const double hz = device.value (idOf ("freq"));
     const juce::String nowZone = EqGraph::zones()[(std::size_t) EqGraph::zoneOf (hz)].name;
-    const auto nowEffect = effectOf (type, hz, device.value (idOf ("gain")), reacts);
-    const juce::String nowReaction = device.isOn ("phase") ? "Bands can't react with linear phase"
-                                   : ! hasGain (type) ? "This shape has no gain to move"
-                                   : ! reacts ? "Reacts moves the gain when it is loud"
-                                   : (range < 0.0f ? "Goes down by up to " : "Goes up by up to ") + juce::String (std::abs (range), 1) + " dB when it is loud";
     const bool nowOn = device.isOn (idOf ("on"));
-    if (nowZone == zone && nowEffect == effect && nowReaction == reaction && nowOn == isOn) return;
+    if (nowZone == zone && nowOn == isOn) return;
     isOn = nowOn;
     zone = nowZone;
-    effect = nowEffect;
-    reaction = nowReaction;
     repaint();
 }
 
@@ -162,12 +129,7 @@ void EqBandCard::paint (juce::Graphics& g)
 {
     ControlGroup::paint (g);
 
-    if (page == Page::full)
-    {
-        g.setColour (color::text3);
-        drawText (g, reaction, TextStyle::small, { 240, 103, 292, 14 });
-        return;
-    }
+    if (page == Page::full) return;
 
     const juce::Point<int> badge { page == Page::docked ? 18 : 22, page == Page::docked ? 20 : 22 };
     drawDot (g, badge.toFloat(), 18.0f, isOn ? EqGraph::colorOf (band) : color::thumb);
@@ -182,7 +144,6 @@ void EqBandCard::paint (juce::Graphics& g)
     }
 
     g.setColour (color::text2);
-    drawText (g, effect, TextStyle::small, { 14, 35, 140, 14 });
-    drawText (g, "Band " + juce::String (number) + " of " + juce::String (count), TextStyle::small, { 34, 54, 76, 14 }, juce::Justification::centred);
+    drawText (g, "Band " + juce::String (number) + " of " + juce::String (count), TextStyle::small, { 38, 36, 110, 14 });
 }
 }

@@ -158,7 +158,7 @@ void GateHistory::draw (juce::Graphics& g)
         drawText (g, text, TextStyle::small, label, juce::Justification::centred);
     }
 
-    const auto text = hasPlayed ? (held >= 0.05f ? decibelText (-held) + " dB" : juce::String()) : juce::String ("Play to see your sound");
+    const auto text = hasPlayed && held >= 0.05f ? decibelText (-held) + " dB" : juce::String();
     if (text.isEmpty()) return;
     const int w = juce::roundToInt (textWidth (text, TextStyle::small)) + 14;
     const juce::Rectangle<int> label (8, 12, w, 17);

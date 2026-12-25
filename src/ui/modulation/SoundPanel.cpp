@@ -236,12 +236,6 @@ void SoundPanel::paint (juce::Graphics& g)
         g.setColour (color::text);
         drawText (g, "Macros and movement", TextStyle::strong, header.withTrimmedLeft (DeviceView::margin));
     }
-
-    if (! macros.empty() || ! chips.empty()) return;
-    g.setColour (color::text3);
-    const auto lines = wrapText ("Nothing moves here yet. Add a macro or an LFO, then drag its name onto any knob.", TextStyle::body, getWidth() - 2 * DeviceView::margin, 4);
-    for (int i = 0; i < lines.size(); ++i)
-        drawText (g, lines[i], TextStyle::body, { DeviceView::margin, DevicePanel::headerHeight + DeviceView::margin + i * 17, getWidth() - 2 * DeviceView::margin, 17 });
 }
 
 void SoundPanel::paintOverChildren (juce::Graphics& g)      { drawSheetCorners (g, getLocalBounds(), color::recess); }

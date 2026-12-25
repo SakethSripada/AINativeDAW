@@ -112,8 +112,8 @@ void DevicesView::update()
     viewport.setVisible (! panels.empty());
     pane.show (track);
     pane.setVisible (! panels.empty() || ! modulatorsOn (workspace, track).empty());
-    if (track == 0)             empty.show ("Add a track, then choose its instrument and effects here");
-    else if (panels.empty())    empty.show ((track == masterChannel ? juce::String ("The master") : workspace.scene.track (track)->name) + " has no devices yet", "Add a device", [this] { pick(); });
+    if (track == 0)             empty.show ("No track");
+    else if (panels.empty())    empty.show ("No devices", "Add a device", [this] { pick(); });
     else                        empty.setVisible (false);
 
     resized();

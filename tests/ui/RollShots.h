@@ -87,7 +87,6 @@ clip.add(b, at=1, len=8bar, notes='A2@1:2 | F2@1:2 | C2@1:2 | G2@1:2'))";
         f.view->setSize (1440, 900);
         f.view->state().selectTrack (1);
         f.view->views().open (ui::View::notes);
-        f.view->state().hints.setLearned ("9 9 9 9 9");
         f.view->views().maximize (ui::View::notes, true);
         run (60);
 

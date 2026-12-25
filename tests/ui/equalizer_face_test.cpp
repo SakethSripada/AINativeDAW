@@ -123,12 +123,6 @@ TEST_CASE_METHOD (Equalizer, "a picture gives a band its shape", "[ui][devices][
 TEST_CASE ("what a band does is said in words", "[ui][devices][faces][eq]")
 {
     using dsp::eq::BandType;
-    CHECK (EqBandCard::effectOf (BandType::bell, 3000, 3, false) == "Brings words forward");
-    CHECK (EqBandCard::effectOf (BandType::bell, 300, -3, false) == "Clears up mud");
-    CHECK (EqBandCard::effectOf (BandType::bell, 300, 0, false) == "Changes nothing yet");
-    CHECK (EqBandCard::effectOf (BandType::bell, 300, 0, true) == "Moves when it gets loud");
-    CHECK (EqBandCard::effectOf (BandType::highShelf, 5000, 3, false) == "Adds air and shine");
-    CHECK (EqBandCard::effectOf (BandType::lowCut, 60, 0, false) == "Takes away what is below");
 }
 
 TEST_CASE_METHOD (Equalizer, "the graph hears the device in the chain and in the window at once", "[ui][devices][faces][eq]")

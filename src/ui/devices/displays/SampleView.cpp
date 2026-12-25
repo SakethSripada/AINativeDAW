@@ -53,7 +53,7 @@ void SampleView::drawWords (juce::Graphics& g) const
 {
     g.setColour (state == State::failed ? color::meterHigh : color::text3);
     const auto text = state == State::loading ? juce::String ("Loading...")
-                      : state == State::failed ? problem : juce::String ("Drop a sample here, or click to choose one");
+                      : state == State::failed ? problem : juce::String ("Drop or choose a sample");
     drawText (g, text, TextStyle::body, getLocalBounds().reduced (10, 0), juce::Justification::centred);
 }
 

@@ -23,7 +23,6 @@ StepsCanvas::StepsCanvas (Workspace& w, const ShownNotes& s, StepLayout& l, Time
     setOpaque (true);
     setTitle ("Steps");
     timeline.left = headerWidth;
-    workspace.hints.addListener (this);
 }
 
 bool StepsCanvas::canAdd() const
@@ -33,7 +32,7 @@ bool StepsCanvas::canAdd() const
     return owner != nullptr && owner->isGroup;
 }
 
-int StepsCanvas::idealHeight() const        { return ((int) rows.size() + (canAdd() || workspace.hints.shows (Hints::Topic::placeHits) || workspace.hints.shows (Hints::Topic::nothingToHear) ? 1 : 0)) * layout.rowHeight; }
+int StepsCanvas::idealHeight() const        { return ((int) rows.size() + (canAdd() ? 1 : 0)) * layout.rowHeight; }
 
 void StepsCanvas::rebuild()
 {
@@ -149,14 +148,6 @@ void StepsCanvas::paint (juce::Graphics& g)
         drawIcon (g, Icon::plus, row.withX (6).withWidth (12).toFloat(), 12.0f);
         drawText (g, "Add a drum", TextStyle::body, row.withTrimmedLeft (nameX));
     }
-
-    // Below the squares, where nothing is covered.
-    for (auto topic : { Hints::Topic::nothingToHear, Hints::Topic::placeHits })
-        if (workspace.hints.shows (topic))
-        {
-            g.setColour (color::text2);
-            drawText (g, Hints::textOf (topic), TextStyle::body, boundsOf ((int) rows.size()).withTrimmedLeft (headerWidth + 8));
-        }
 
     if (playingStep >= 0 && ! rows.empty())
     {

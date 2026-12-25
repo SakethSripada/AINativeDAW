@@ -134,9 +134,6 @@ void ArrangementView::paint (juce::Graphics& g)
     g.setColour (color::text);
     drawText (g, "Song", TextStyle::strong, titleArea());
 
-    g.setColour (color::text3);
-    drawText (g, "Sections", TextStyle::small, { size::inset, sections.getY(), size::trackHeader - 2 * size::inset, SectionStrip::height });
-
     if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in a row of tabs
 }
 
@@ -149,7 +146,7 @@ void ArrangementView::resized()
 
     auto top = area.removeFromTop (rulersHeight());
     auto corner = top.removeFromLeft (size::trackHeader).reduced (size::inset, 0);
-    corner = corner.removeFromBottom (rulerHeight).withSizeKeepingCentre (corner.getWidth(), size::controlHeight);
+    corner = corner.withSizeKeepingCentre (corner.getWidth(), size::primaryHeight);
     addTrack.setBounds (corner.removeFromLeft (addTrack.idealWidth()));
     soloOff.setBounds (corner.removeFromRight (soloOff.idealWidth()));
     sections.setBounds (top.removeFromTop (SectionStrip::height));
@@ -240,7 +237,7 @@ void ArrangementView::sceneChanged (int parts)
 void ArrangementView::showSolo()
 {
     const bool isAny = trackactions::isAnySoloed (workspace.scene);
-    soloOff.setEnabled (isAny);
+    soloOff.setVisible (isAny);
     soloOff.setToggleState (isAny, juce::dontSendNotification);
 }
 

@@ -94,9 +94,7 @@ void ShortcutsPanel::paint (juce::Graphics& g)
 {
     g.fillAll (color::panel);
     g.setColour (color::text3);
-    drawText (g, "What the mouse can do with a thing, and with which keys, is at the bottom of the main window while the pointer is over it.", TextStyle::small,
-              getLocalBounds().reduced (size::inset, 0).removeFromBottom (size::toolbar));
-    if (list.areas.empty()) drawText (g, "No shortcut has these words", TextStyle::body, view.getBounds().removeFromTop (headingHeight));
+    if (list.areas.empty()) drawText (g, "No matches", TextStyle::body, view.getBounds().removeFromTop (headingHeight));
 }
 
 void ShortcutsPanel::resized()

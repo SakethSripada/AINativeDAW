@@ -66,7 +66,7 @@ TEST_CASE ("a song that is too loud for the output offers a limiter", "[ui][star
     CHECK (notice() == nullptr);
     play (3.0f);
     REQUIRE (notice() != nullptr);
-    CHECK (notice()->getTitle().contains ("too loud"));
+    CHECK (notice()->getTitle().contains ("clipping"));
 
     REQUIRE (ui.session.run ("device.add(master, 'limiter')", {}));
     ui.frame (0.3);

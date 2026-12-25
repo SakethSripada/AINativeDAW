@@ -114,7 +114,7 @@ void StepsView::update()
     }
     else if (workspace.selection.track() <= 0)
     {
-        empty.show ("Add a track, then draw its steps here");
+        empty.show ("No track");
     }
     else
     {

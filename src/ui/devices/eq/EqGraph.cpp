@@ -326,12 +326,6 @@ void EqGraph::paint (juce::Graphics& g)
     for (int b = 0; b < dsp::eq::numBands; ++b) if (b != current && exists (b)) paintHandle (g, b);
     if (current >= 0 && exists (current)) paintHandle (g, current);
 
-    if (usedBands().empty() && ! grab)
-    {
-        g.setColour (color::text2);
-        drawText (g, "Double-click to add a band", TextStyle::body, getLocalBounds().withTrimmedTop (getHeight() / 2 + 10).withHeight (20), juce::Justification::centred);
-    }
-
     finishGlass (g, getLocalBounds(), colorBehind (*this, 0), colorBehind (*this, getHeight() - 1));
 }
 

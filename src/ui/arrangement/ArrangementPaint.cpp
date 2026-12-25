@@ -255,7 +255,6 @@ void ArrangementCanvas::paint (juce::Graphics& g)
     lanes.paint (g, visible);
     paintMarks (g);
     if (workspace.recording.isRecording()) paintRecording (g);
-    if (workspace.scene.clipList().empty() && workspace.marks().clips.empty()) paintEmptyState (g);
 
     if (! marquee.isEmpty())
     {
@@ -296,9 +295,6 @@ void ArrangementCanvas::paintNewClip (juce::Graphics& g) const
     fillRounded (g, *area, t->color.withAlpha (0.08f), size::radiusItem);
     g.setColour (t->color.withAlpha (0.8f));
     drawDashed (g, *area);
-
-    g.setColour (color::text2);
-    if (area->getWidth() > 60.0f) drawText (g, "New clip. The first note makes it", TextStyle::small, area->getSmallestIntegerContainer().reduced (8, 3).withHeight (14));
 }
 
 /** What has been recorded so far. */
@@ -370,15 +366,5 @@ void ArrangementCanvas::paintMarks (juce::Graphics& g) const
         if (area->getWidth() > markTabSize + 3.0f) drawMarkTab (g, *area, m.type);
         if (workspace.selection.hasClip (m.shown().number)) drawSolidRing (g, *area, size::radiusItem);
     }
-}
-
-/** Unless the clip that the editors offer says what to do. */
-void ArrangementCanvas::paintEmptyState (juce::Graphics& g) const
-{
-    if (newClipArea()) return;
-    const auto& rows = layout.rows();
-    g.setColour (color::text2);
-    drawText (g, rows.empty() ? "Drag sounds here, or add a track" : "Drag sounds here, or double-click a lane to add a clip", TextStyle::body,
-              juce::Rectangle<int> (12, rows.empty() ? 0 : rows.front().y - state.top(), 400, 44));
 }
 }

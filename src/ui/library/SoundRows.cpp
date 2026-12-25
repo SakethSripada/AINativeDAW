@@ -189,7 +189,7 @@ void SoundRows::addEntries (const Entries& entries, int depth, bool showsKind)
 {
     for (auto& e : entries) if (! e.isRough) addEntry (e, depth, showsKind);
     if (std::ranges::none_of (entries, &library::SoundEntry::isRough)) return;
-    addHeading ("More, less polished", depth);
+    addHeading ("More", depth);
     for (auto& e : entries) if (e.isRough) addEntry (e, depth, showsKind);
 }
 
@@ -277,7 +277,7 @@ void SoundRows::listSamples()
         if (isOpen && directory != nullptr) addDirectory (*directory, id, 1);
     }
 
-    if (folders.empty())            addNote ("Your own samples and loops go here");
+    if (folders.empty())            addNote ("No folders");
     else if (! index->isComplete)   addNote ("Reading folders");
     else if (index->sounds.empty()) addNote ("No audio in your folders");
     list.push_back ({ Type::action, addFolder, "Add a folder", {}, Icon::plus });
@@ -442,12 +442,12 @@ void SoundRows::listPlace()
                 addHeading (isPlugin (e) ? juce::String ("Plugins") : nameOfSecond (query.page, group));
             addEntry (e, 0, false);
         }
-        if (! rough.empty()) addHeading ("More, less polished");
+        if (! rough.empty()) addHeading ("More");
         for (auto& e : rough) addEntry (e, 0, true);
     }
 
     if (query.place == "plugins") addPluginActions (list.empty(), 0);
-    if (list.empty()) addNote (query.isNarrowed() ? "None has all of these" : "Nothing here yet");
+    if (list.empty()) addNote (query.isNarrowed() ? "None has all of these" : "Empty");
 }
 
 void SoundRows::toggle (int branch)

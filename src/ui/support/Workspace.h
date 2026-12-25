@@ -7,7 +7,6 @@
 #include "ui/support/AutomationWriter.h"
 #include "ui/support/Destination.h"
 #include "ui/support/EditorTarget.h"
-#include "ui/support/Hints.h"
 #include "ui/support/Levels.h"
 #include "ui/support/Marks.h"
 #include "ui/support/Recording.h"
@@ -189,7 +188,6 @@ private:
     JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
 
 public:
-    Hints hints { *this };                  // last, because it reads all the others
 };
 
 /** A drag that changes the project. It becomes one undo step when finished, and is taken back

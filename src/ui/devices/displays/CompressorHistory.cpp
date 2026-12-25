@@ -165,12 +165,5 @@ void CompressorHistory::draw (juce::Graphics& g)
         const int w = juce::roundToInt (textWidth (text, TextStyle::small)) + 12, at = juce::roundToInt (y);
         drawLabel (g, text, { getWidth() - w - 8, at - 21 < 4 ? at + 5 : at - 21, w, 16 });
     }
-
-    if (! hasPlayed)
-    {
-        const juce::String text ("Play to see your sound");
-        const int w = juce::roundToInt (textWidth (text, TextStyle::small)) + 16;
-        drawLabel (g, text, juce::Rectangle<int> (w, 16).withCentre ({ getWidth() / 2, juce::roundToInt (bottom * 0.80f) }));
-    }
 }
 }

@@ -12,14 +12,12 @@ NotesCanvas::NotesCanvas (Workspace& w, NotesState& s)
     setTitle ("Note grid");
     addChildComponent (tip);
     timeline.keepPicture();
-    workspace.hints.addListener (this);
 }
 
 /** What is held goes first, while everything that it gives back is still here. */
 NotesCanvas::~NotesCanvas()
 {
     timeline.cancel();
-    workspace.hints.removeListener (this);
 }
 
 int NotesCanvas::frame (double seconds)
@@ -224,8 +222,6 @@ void NotesCanvas::mouseDrag (const juce::MouseEvent& e)      { timeline.drag (e)
 void NotesCanvas::mouseUp (const juce::MouseEvent& e)
 {
     timeline.release (e);
-    if (const auto hit = hitTest (e.position); hit && ! e.mods.isPopupMenu() && ! isRealDrag (e) && pressed == placeOf (*hit.note))
-        workspace.hints.noteClicked (shown().keyOf (*hit.note));
     mouseMove (e);
 }
 
@@ -251,21 +247,12 @@ bool NotesCanvas::cancelDrag()
     return true;
 }
 
-/** Beside the pointer. Without words it says the hint again, if there is one about a note. */
+/** Beside the pointer. */
 void NotesCanvas::say (const juce::String& text, juce::Point<int> at)
 {
-    if (text.isNotEmpty()) return tip.show (text, at);
-    if (! workspace.hints.shows (Hints::Topic::removeNote)) return tip.hide();
-    const auto chosen = shown().selected();
-    for (auto& n : notes())
-        if (chosen.size() == 1 && chosen.front() == shown().keyOf (n)) return tip.show (Hints::textOf (Hints::Topic::removeNote), areaOf (n).getTopRight().toInt());
+    if (text.isNotEmpty()) tip.show (text, at); else tip.hide();
 }
 
-void NotesCanvas::hintChanged()
-{
-    repaint();
-    say ({}, {});
-}
 
 /** Marks the note that was lit and the one that is now, and nothing else. */
 void NotesCanvas::setHovered (std::optional<NoteKey> now)

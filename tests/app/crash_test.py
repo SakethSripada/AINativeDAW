@@ -63,7 +63,7 @@ def test_save(desk):
 
 with tempfile.TemporaryDirectory() as home:
     desk = Desk(home, seconds=1)
-    desk.recover_button = (1421, 129)
+    desk.recover_button = (1421, 137)
     try:
         test_recovery(desk)
         test_save(desk)

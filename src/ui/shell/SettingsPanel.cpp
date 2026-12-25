@@ -109,16 +109,12 @@ SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::C
 
     connectRow = agentForm.addRow ("Connections", connect, connect.idealWidth());
     permissionRow = agentForm.addRow ("Changes", permission, permission.idealWidth());
-    const int samplesRow = agentForm.addRow ("Load files from", samples, 0, FolderList::height);
-    const int exportsRow = agentForm.addRow ("Export files to", exports, 0, FolderList::height);
-    agentForm.setNote (samplesRow, "Agents can use files in these folders, and in the folder of the project");
-    agentForm.setNote (exportsRow, "Agents can add audio files there, but never replace one");
+    agentForm.addRow ("Load files from", samples, 0, FolderList::height);
+    agentForm.addRow ("Export files to", exports, 0, FolderList::height);
 
-    const int autosaveRow = generalForm.addRow ("Recovery copy", autosave, 160);
-    generalForm.setNote (autosaveRow, "Offered at the next start if the application stops unexpectedly. Your own file isn't touched");
+    generalForm.addRow ("Recovery copy", autosave, 160);
 
-    const int motionRow = generalForm.addRow ("Motion", movement, 160);
-    generalForm.setNote (motionRow, "Reduced puts everything in its place at once. Colors still fade");
+    generalForm.addRow ("Motion", movement, 160);
     movement.setItems ({ { 1 + (int) motion::Setting::system, "Same as the system" }, { 1 + (int) motion::Setting::full, "Full" }, { 1 + (int) motion::Setting::reduced, "Reduced" } });
 
     playbackForm.addRow ("When stopped", afterStop, afterStop.idealWidth());
@@ -187,7 +183,6 @@ void SettingsPanel::updateNotes()
     }
 
     agentForm.setNote (connectRow, text);
-    agentForm.setNote (permissionRow, settings.agentsMayApply ? "Every edit is one undo step, listed in the history" : "Their changes wait under Proposals until you accept them");
 }
 
 void SettingsPanel::paint (juce::Graphics& g)       { g.fillAll (color::panel); }

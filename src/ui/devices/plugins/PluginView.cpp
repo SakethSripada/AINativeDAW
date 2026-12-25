@@ -133,7 +133,7 @@ void PluginView::paint (juce::Graphics& g)
 {
     DeviceView::paint (g);
     g.setColour (color::text2);
-    drawText (g, bars.empty() ? "This plugin has no parameters to show" : "Parameters. Move one in the window and it comes here", TextStyle::small,
+    drawText (g, bars.empty() ? "No parameters" : "Parameters", TextStyle::small,
               getLocalBounds().reduced (margin).withTrimmedTop (size::controlHeight + 8).withHeight (16));
 }
 }

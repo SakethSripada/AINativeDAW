@@ -228,10 +228,10 @@ TEST_CASE_METHOD (Tracks, "Alt and S hears only one track and brings back the so
     juce::Button* off = nullptr;
     for (auto* child : view->song().getChildren()) if (auto* button = dynamic_cast<ui::Button*> (child); button != nullptr && button->getName() == "Hear all tracks") off = button;
     REQUIRE (off != nullptr);
-    CHECK (off->isEnabled());
+    CHECK (off->isVisible());
     off->onClick();
     CHECK_FALSE (trackactions::isAnySoloed (scene()));
-    CHECK_FALSE (off->isEnabled());
+    CHECK_FALSE (off->isVisible());
 }
 
 TEST_CASE_METHOD (Tracks, "clips of tracks that can't be heard are dimmed", "[ui][tracks]")

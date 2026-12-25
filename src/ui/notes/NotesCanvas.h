@@ -36,7 +36,7 @@ struct NewNote
 };
 
 /** The note grid: one lane of a pattern, with the others behind it as outlines. NotesPaint.cpp draws it. */
-class NotesCanvas final : public juce::Component, public HintSource, private Hints::Listener
+class NotesCanvas final : public juce::Component, public HintSource
 {
 public:
     NotesCanvas (Workspace&, NotesState&);
@@ -152,7 +152,6 @@ private:
     void setHovered (std::optional<NoteKey>);
     void setAim (Aim);
     void say (const juce::String&, juce::Point<int> at);
-    void hintChanged() override;
     juce::MouseCursor cursorFor (const Hit&) const;
 
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;

@@ -11,13 +11,12 @@ namespace daw::ui
 {
 /** The rows of the step sequencer: one for each track that the pattern plays, with its name
     and levels on the left. A track that plays a kit has one for each of its drums. */
-class StepsCanvas final : public juce::Component, public HintSource, public DropReceiver, private Hints::Listener
+class StepsCanvas final : public juce::Component, public HintSource, public DropReceiver
 {
 public:
     static constexpr int headerWidth = 212;
 
     StepsCanvas (Workspace&, const ShownNotes&, StepLayout&, TimeAxis&, double& scrollY);
-    ~StepsCanvas() override                 { workspace.hints.removeListener (this); }
 
     StepShape shape;                        // which the timeline measures by, so before it
     Timeline timeline;
@@ -98,7 +97,6 @@ private:
     void paintMelody (juce::Graphics&, int row);
     void paintMarks (juce::Graphics&, int row);
     void applyTo (const Spot&);
-    void hintChanged() override             { repaint(); }
     void dragTo (const juce::MouseEvent&);
     void endDrag();
     void showMenu (int row);

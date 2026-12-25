@@ -124,7 +124,7 @@ void SoundPicker::openMenu()
     {
         const bool isCurrent = file.empty() && sounds[i].id == soundId;
         hasCurrent = hasCurrent || isCurrent;
-        if (sounds[i].isRough && (group.getNumItems() == 0 || ! sounds[i - 1].isRough)) group.addSectionHeader ("More, less polished");
+        if (sounds[i].isRough && (group.getNumItems() == 0 || ! sounds[i - 1].isRough)) group.addSectionHeader ("More");
         group.addItem (toJuce (sounds[i].name), true, isCurrent, [safe = SafePointer (this), id = sounds[i].id] { if (safe != nullptr) safe->pick (id, {}); });
         if (i + 1 < sounds.size() && sounds[i + 1].category == sounds[i].category) continue;
         menu.addSubMenu (heading (sounds[i].category), std::exchange (group, {}), true, nullptr, std::exchange (hasCurrent, false));
@@ -181,9 +181,9 @@ void SoundPicker::resized()
 
 juce::String SoundPicker::text() const
 {
-    if (! hasPacks && sound == nullptr) return "No recorded sounds are installed yet. Add a sound pack with the menu, or drop a SoundFont or your own recordings here.";
+    if (! hasPacks && sound == nullptr) return "No sounds installed";
     if (problem.isNotEmpty()) return problem;
-    return sound == nullptr ? juce::String ("Choose a sound, or drop files here") : about;
+    return sound == nullptr ? juce::String ("No sound") : about;
 }
 
 juce::String SoundPicker::keyRange() const

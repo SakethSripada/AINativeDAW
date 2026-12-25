@@ -8,7 +8,7 @@ namespace daw::ui
 {
 namespace
 {
-constexpr std::array widths { 98, 86, 78, 44, 62, 64 }, tightWidths { 76, 72, 66, 38, 48, 52 };
+constexpr std::array widths { 98, 86, 78, 44, 62, 64 }, tightWidths { 72, 70, 74, 38, 48, 50 };
 
 constexpr int valueTop = 5, valueHeight = 20;
 

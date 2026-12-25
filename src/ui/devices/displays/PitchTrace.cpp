@@ -129,11 +129,7 @@ void PitchTrace::draw (juce::Graphics& g)
 {
     const auto trace = getLocalBounds().withTrimmedLeft (keyWidth);
     if (quietColumns > (int) columns.size())
-    {
-        g.setColour (color::text2);
-        drawText (g, "Play a voice to see its melody", TextStyle::body, trace, juce::Justification::centred);
         return;
-    }
 
     const auto line = [&] (float Column::* pitch)
     {

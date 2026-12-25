@@ -288,7 +288,7 @@ void ModulationList::paint (juce::Graphics& g)
 {
     g.setColour (color::text3);
 
-    if (rows.empty()) return drawText (g, "Drag a source onto a knob to move it", TextStyle::body, getLocalBounds(), juce::Justification::centred);
+    if (rows.empty()) return drawText (g, "No connections", TextStyle::body, getLocalBounds(), juce::Justification::centred);
 
     const int width = getWidth() - 20;
     drawText (g, "Source", TextStyle::small, { 0, 0, width * 21 / 100, 14 });

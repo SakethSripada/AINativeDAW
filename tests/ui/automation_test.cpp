@@ -462,5 +462,5 @@ TEST_CASE_METHOD (Automated, "the editors say what is missing on the track that 
     auto* empty = find<EmptyState> (*view->views().pane (View::steps));
     REQUIRE (empty != nullptr);
     CHECK (empty->isVisible());
-    CHECK (empty->shownText() == "Silent has no sound yet");
+    CHECK (empty->shownText() == "No sound");
 }

@@ -181,7 +181,7 @@ void ProposalsView::reviewChanged()
     heard.setEnabled (! hasProblem);
     matchLoudness.setToggleState (review.matchesLoudness(), juce::dontSendNotification);
 
-    if (p == nullptr) empty.show ("No proposals are waiting"); else empty.setVisible (false);
+    if (p == nullptr) empty.show ("No proposals"); else empty.setVisible (false);
     resized();
     repaint();
 }

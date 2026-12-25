@@ -127,10 +127,9 @@ void MashupPanel::paint (juce::Graphics& g)
 {
     g.fillAll (color::panel);
     g.setColour (color::text2);
-    drawText (g, "Finds the tempo, the key and the bars of each and makes them fit with as little change as possible.", TextStyle::body, { size::inset, 8, getWidth() - 2 * size::inset, 18 });
 
     if (list.empty())
-        drawText (g, "Add two songs or loops, or drop them here", TextStyle::body, getLocalBounds(), juce::Justification::centred);
+        drawText (g, "Drop two or more songs", TextStyle::body, getLocalBounds(), juce::Justification::centred);
 
     for (int i = 0; auto& row : list)
     {

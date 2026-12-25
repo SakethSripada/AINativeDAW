@@ -128,10 +128,7 @@ void NoteActions::perform (Action a)
         {
             auto kept = edits::take (notes(), selected()).others;
             if (setNotes (workspace, p->number, "Delete notes", { { state.shown.track(), std::move (kept) } }))
-            {
                 workspace.selection.setNotes ({});
-                workspace.hints.noteRemoved();
-            }
 
             break;
         }

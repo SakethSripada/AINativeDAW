@@ -147,7 +147,7 @@ void ResonancePicture::draw (juce::Graphics& g)
     if (! hasLabels && ! device.isOn ("removed")) return;
     const auto text = getLocalBounds().reduced (10, 0).withTop (22).withHeight (14);
     g.setColour (color::reduction);
-    if (device.isOn ("removed"))    drawText (g, "You hear only what is taken away", TextStyle::smallStrong, text);
+    if (device.isOn ("removed"))    drawText (g, "Removed only", TextStyle::smallStrong, text);
     else if (most > 0.05f)          drawText (g, "Taken away: up to " + decibelText (most) + " dB", TextStyle::small, text);
 }
 }

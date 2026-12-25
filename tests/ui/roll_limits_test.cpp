@@ -155,7 +155,6 @@ TEST_CASE_METHOD (Limits, "a click on one of several selected notes leaves only 
 //==============================================================================
 TEST_CASE_METHOD (Limits, "the outline scrolls with the grid, stays at the pointer and leaves nothing behind", "[ui][notes][roll][paint]")
 {
-    view->state().hints.setLearned ("9 9 9 9 9");
     const auto place = at (6 * beat + beat / 8, 66);
     hover (place);
     picture();
@@ -328,7 +327,6 @@ TEST_CASE ("zooming to fit shows all of a long pattern, and to the selection jus
 
 TEST_CASE_METHOD (Limits, "a clip that ends before its pattern does shows so, and is made longer by writing there", "[ui][notes][roll][extend]")
 {
-    view->state().hints.setLearned ("9 9 9 9 9");
     const auto place = at (3 * bar + beat, 72);
     const auto whole = grid().createComponentSnapshot (grid().getLocalBounds());
     REQUIRE (session.run ("clip.trim(c1, end=3)", {}));

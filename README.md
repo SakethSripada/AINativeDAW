@@ -12,7 +12,7 @@ A desktop studio for making beats, songs, remixes and mashups.
 - **Write**: a timeline, a step sequencer and a piano roll with scales, swing and grooves
 - **Play**: wavetable and FM synths, an 808, drum kits, a sampler and a slicer, and an electric piano, organ, mallets and
   strings that are modeled instead of recorded
-- **Record**: audio and MIDI in takes, with warping, pitch correction and slicing afterwards
+- **Record**: audio and MIDI in takes, with warping, pitch correction and slicing afterward
 - **Mix**: groups, sends, sidechains and automation, with equalizers, compressors, delays and reverbs that show what they do
 - **Plugins**: VST3, CLAP, Audio Units and LV2
 - **Export**: WAV, AIFF or FLAC, as a mix or a file per track, at the loudness you ask for

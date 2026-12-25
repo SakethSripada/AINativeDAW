@@ -22,7 +22,6 @@ public:
 
     std::function<Ticks()> grid;                    // what dragging sticks to
     Ticks end = 0;                                  // shades everything after this; 0 for no end
-    Ticks repeatsFrom = 0;                          // where a pattern begins to be repeated up to the end; 0 if it isn't
 
     std::optional<notation::BarMap> ownBars;        // instead of the song's, for a pattern
     bool showsLoop = true;                          // false where there is none, and all of it moves the playhead

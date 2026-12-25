@@ -210,7 +210,6 @@ TEST_CASE_METHOD (Roll, "one second after any action nothing is painted", "[ui][
         for (int i = 0; i < 30; ++i) frame();
         return marks.isEmpty();
     };
-    view->state().hints.setLearned ("9 9 9 9 9");
     settle();
 
     click (grid(), at (5 * beat, 65));
@@ -232,7 +231,6 @@ TEST_CASE_METHOD (Roll, "one second after any action nothing is painted", "[ui][
 
 TEST_CASE_METHOD (Roll, "a moving note marks only itself", "[ui][notes][motion]")
 {
-    view->state().hints.setLearned ("9 9 9 9 9");
     drag (grid(), at (beat / 2, 60), at (beat / 2 + 40, 60), juce::ModifierKeys::leftButtonModifier, false);
     settle();
     grid().mouseDrag (event (grid(), at (beat / 2 + 2 * beat / 4 * 2, 60), at (beat / 2, 60)));

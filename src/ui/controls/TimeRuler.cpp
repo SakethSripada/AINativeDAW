@@ -140,17 +140,6 @@ void TimeRuler::paint (juce::Graphics& g)
         drawText (g, juce::String (bar + 1), TextStyle::small, { x + 5, getHeight() - 21, 40, 12 });
     }
 
-    // Said where there is room for it before the next number.
-    if (repeatsFrom > 0)
-        for (const char* text : { "Repeats to the end of the clip", "Repeats" })
-        {
-            const int x = juce::roundToInt (axis.toX (repeatsFrom)) + 26, width = juce::roundToInt (textWidth (text, TextStyle::small)) + 4;
-            if (width + 34 > axis.pixels (labelStep * usual)) continue;
-            g.setColour (color::text3);
-            drawText (g, text, TextStyle::small, { x, getHeight() - 21, width, 12 });
-            break;
-        }
-
     const auto drawRange = [&] (const TimeRange& range, float y, juce::Colour c) { drawPill (g, { (float) axis.toX (range.start), y, (float) axis.pixels (range.end - range.start), 3.0f }, c); };
     if (loop.end > loop.start) drawRange (loop, 2.0f, isLoopOn ? color::on : color::thumb);
     if (proposed) drawRange (*proposed, height - 4.0f, color::proposal);

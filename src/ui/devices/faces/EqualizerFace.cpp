@@ -106,7 +106,6 @@ void EqualizerFace::layOut (Page page, juce::Point<int> size)
         card->setPage (page);
         putComponent (*card, area);
     }
-    cardArea = area.translated (0, isDocked ? -dockedTop : -windowTop);
 
     if (isDocked)
     {
@@ -153,7 +152,6 @@ void EqualizerFace::paint (juce::Graphics& g)
 {
     DeviceFace::paint (g);
     g.setColour (color::text2);
-    if (card == nullptr) drawText (g, "Double-click the graph to add a band", TextStyle::body, cardArea, juce::Justification::centred);
     if (page() != Page::full) return;
 
     const auto label = [&] (const char* text, juce::Component& c) { drawText (g, text, TextStyle::body, c.getBounds().withX (572).withWidth (84)); };

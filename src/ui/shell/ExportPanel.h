@@ -50,7 +50,7 @@ private:
     Button file { "Choose the file", Icon::folder, " ", Button::Face::solid };
     Segmented format, files;
     Dropdown depth { "Bit depth" }, rate { "Sample rate" }, range { "Range" }, ending { "End" }, level { "Loudness" };
-    int fileRow = 0, filesRow = 0, levelRow = 0;
+    int fileRow = 0, filesRow = 0;
     Button exportButton { "Export", Icon::none, "Export", Button::Face::solid }, cancelButton { "Cancel the export", Icon::none, "Cancel", Button::Face::solid },
            closeButton { "Close", Icon::none, "Close", Button::Face::solid }, showButton { "Show in folder", Icon::none, "Show in folder" },
            againButton { "Export again below -1 dB", Icon::none, "Export again below -1 dB", Button::Face::solid };
@@ -65,7 +65,6 @@ private:
     void start();
     void say (juce::String, bool isAProblem, juce::String warningBelow = {});
     void tellResult();
-    juce::String noteOnLevel() const;
     juce::Rectangle<int> statusArea() const;
     void timerCallback() override;
 };

@@ -89,7 +89,6 @@ void Picker::paint (juce::Graphics& g)
     // What just happened, or what is going on, beside the choices.
     auto said = added;
     if (const auto status = pluginStatus (workspace); status.isNotEmpty()) said = status;
-    if (said.isEmpty() && ! phrase.isVisible() && ! save.isVisible() && ! showsInputs()) said = (list.canHear() ? "Up and Down to hear, Enter to " : "Enter to ") + juce::String (goal.isChange() ? "use" : "add") + ", Space plays the song";
     int left = footer.getX();
     for (auto* c : std::initializer_list<juce::Component*> { &phrase, &save }) if (c->isVisible()) left = juce::jmax (left, c->getRight() + 12);
     const int right = target.isVisible() ? target.getX() - 72 : add.getX() - 12;
@@ -99,7 +98,7 @@ void Picker::paint (juce::Graphics& g)
     if (places.chosen() == emptyTrack)
     {
         g.setColour (color::text2);
-        drawText (g, "A track without a sound, for a plugin or for recording", TextStyle::body, list.getBounds().withHeight (60), juce::Justification::centred);
+        drawText (g, "Empty track", TextStyle::body, list.getBounds().withHeight (60), juce::Justification::centred);
     }
 }
 

@@ -74,7 +74,7 @@ def test_crash(desk):
 with tempfile.TemporaryDirectory() as home:
     os.environ["CLAP_PATH"] = ""
     desk = Desk(home, seconds=1)
-    desk.recover_button = (1421, 129)
+    desk.recover_button = (1421, 137)
     try:
         test_search(desk)
         test_crash(desk)

@@ -24,7 +24,7 @@ void HistoryView::update()
 {
     if (! isVisible()) return;
     list.update (getWidth());
-    if (list.isEmpty()) empty.show ("Nothing has been done yet"); else empty.setVisible (false);
+    if (list.isEmpty()) empty.show ("No changes"); else empty.setVisible (false);
 }
 
 void HistoryView::resized()

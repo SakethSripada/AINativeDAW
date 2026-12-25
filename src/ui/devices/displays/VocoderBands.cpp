@@ -106,6 +106,6 @@ void VocoderBands::drawMouth (juce::Graphics& g) const
     g.setColour (juce::Colour (0xff170c0b));
     g.fillPath (lips (0.0f, open));
     g.setColour (color::text2);
-    drawText (g, device.isOn ("freeze") ? "Vowel held" : "The mouth follows the whole voice, without bands", TextStyle::small, getLocalBounds().removeFromBottom (24), juce::Justification::centred);
+    if (device.isOn ("freeze")) drawText (g, "Vowel held", TextStyle::small, getLocalBounds().removeFromBottom (24), juce::Justification::centred);
 }
 }

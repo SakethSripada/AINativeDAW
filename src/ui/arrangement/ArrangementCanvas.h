@@ -159,6 +159,5 @@ private:
     void paintNewClip (juce::Graphics&) const;
     void paintMarks (juce::Graphics&) const;
     void paintRecording (juce::Graphics&) const;
-    void paintEmptyState (juce::Graphics&) const;
 };
 }

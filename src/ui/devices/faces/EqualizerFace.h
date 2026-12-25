@@ -22,7 +22,6 @@ public:
 private:
     EqGraph graph { device };
     std::unique_ptr<EqBandCard> card;                   // none while no band is chosen
-    juce::Rectangle<int> cardArea;
     EqBandTabs tabs;
     Button previous { "Band before", Icon::chevronLeft }, next { "Band after", Icon::chevronRight }, another { "New band", Icon::plus, "Band" };
     Dropdown rangeChoice { "Range of the graph" }, compare { "Compare with" };

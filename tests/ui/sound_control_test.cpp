@@ -250,7 +250,7 @@ TEST_CASE ("the arrows beside a preset's name load the next one, which is heard 
     CHECK (heard == "Clean 808");
 }
 
-TEST_CASE ("a recorded instrument says how to get sounds when there are no packs", "[ui][sampled]")
+TEST_CASE ("a recorded instrument offers to get sounds when there are no packs", "[ui][sampled]")
 {
     const auto before = sampled::packFolder();
     const juce::TemporaryFile empty ("packs");
@@ -261,8 +261,7 @@ TEST_CASE ("a recorded instrument says how to get sounds when there are no packs
         auto* picker = Sound::find<SoundPicker> (*s.devices().panel (1));
         REQUIRE (picker != nullptr);
         CHECK (picker->title() == "Get sounds");
-        CHECK (picker->text().contains ("sound pack"));
-        CHECK (picker->text().contains ("SoundFont"));
+        CHECK (picker->text() == "No sounds installed");
     }
 
     sampled::setPackFolder (before);

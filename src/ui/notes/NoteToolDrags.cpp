@@ -59,7 +59,6 @@ public:
         if (std::exchange (written, count) == count) return;
         set (notes);
         text = juce::String (count) + " deleted";
-        workspace.hints.noteRemoved();
     }
 
     juce::MouseCursor cursor() const override   { return eraserCursor(); }

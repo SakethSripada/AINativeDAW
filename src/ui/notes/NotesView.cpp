@@ -147,7 +147,6 @@ void NotesView::update()
         laneChoice.setSelected (shownTrack);
         empty.setVisible (false);
         ruler.end = state.shown.playedTo();
-        ruler.repeatsFrom = ruler.end > p->length ? p->length : 0;
         ruler.ownBars = state.shown.bars();
     }
     else if (const auto* t = workspace.scene.track (workspace.selection.track()))
@@ -156,7 +155,7 @@ void NotesView::update()
     }
     else
     {
-        empty.show ("Add a track, then write its notes here");
+        empty.show ("No track");
     }
 
     if (! isOpen) laneChoice.setItems ({});

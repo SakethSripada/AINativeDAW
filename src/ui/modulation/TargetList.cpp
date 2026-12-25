@@ -178,7 +178,6 @@ void TargetList::paint (juce::Graphics& g)
 {
     if (! rows.empty()) return;
     g.setColour (color::text3);
-    const auto lines = wrapText ("Moves nothing yet. Drag its name onto any knob.", TextStyle::body, getWidth(), 3);
-    for (int i = 0; i < lines.size(); ++i) drawText (g, lines[i], TextStyle::body, { 0, i * 17, getWidth(), 17 });
+    drawText (g, "No targets", TextStyle::body, { 0, 0, getWidth(), 17 });
 }
 }

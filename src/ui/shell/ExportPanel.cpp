@@ -50,7 +50,7 @@ ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vect
     form.addRow ("Range", range, 230);
     form.addRow ("End", ending, 230);
     filesRow = form.addRow ("Files", files, files.idealWidth());
-    levelRow = form.addRow ("Loudness", level, 230);
+    form.addRow ("Loudness", level, 230);
 
     rate.setItems ({ { 44100, "44.1 kHz" }, { 48000, "48 kHz" }, { 88200, "88.2 kHz" }, { 96000, "96 kHz" } });
     ending.setItems ({ { idOf (ExportOptions::Ending::ring), "Until it is silent" }, { idOf (ExportOptions::Ending::cut), "Exactly at the end" }, { idOf (ExportOptions::Ending::wrap), "Repeats without a gap" } });
@@ -77,6 +77,7 @@ std::vector<Dropdown::Item> levels { { idOf (ExportOptions::Level::asMixed), "As
     files.onChange = [this] (int) { update(); };
     for (auto* menu : { &depth, &rate, &range, &ending, &level }) menu->onChange = [this] (int) { update(); };
 
+    exportButton.setToggleState (true, juce::dontSendNotification);      // the main one
     exportButton.onClick = [this] { start(); };
     exportButton.addShortcut (juce::KeyPress (juce::KeyPress::returnKey));
     cancelButton.onClick = [this] { exporter.cancel(); };
@@ -135,7 +136,6 @@ void ExportPanel::update()
     form.setNote (filesRow, options.files == ExportOptions::Files::mix ? juce::String (" ")
                                                                        : "Tracks go to the folder \"" + options.file.getFileNameWithoutExtension() + " tracks\", without the master's devices");
     form.setNote (fileRow, hasMix && options.file.existsAsFile() ? "Replaces the file with that name" : "");
-    form.setNote (levelRow, noteOnLevel());
 
     const bool isRunning = exporter.progress().has_value(), hasFiles = exporter.latest() && *exporter.latest() && message.isNotEmpty() && ! isProblem;
     exportButton.setVisible (! isRunning);
@@ -146,24 +146,6 @@ void ExportPanel::update()
     form.setEnabled (! isRunning);
     setSize (idealWidth, idealHeight());
     repaint();
-}
-
-juce::String ExportPanel::noteOnLevel() const
-{
-    using Level = ExportOptions::Level;
-    const bool isMixAlone = options.files == ExportOptions::Files::mix;
-    const juce::String all = isMixAlone ? "" : ", all files by one amount";
-
-    switch (options.level)
-    {
-        case Level::asMixed:    return " ";
-        case Level::headroom:   return "Turned down if a true peak is above -1 dB" + all;
-        case Level::fullPeak:   return "Turned up or down until the highest true peak is at -1 dB" + all;
-        case Level::loudness:   break;
-    }
-
-    if (options.files == ExportOptions::Files::tracks) return "Tracks have no loudness of the song, so they only stay below -1 dB";
-    return "Turned up or down, with true peaks below -1 dB. Nothing is limited" + all;
 }
 
 void ExportPanel::start()
