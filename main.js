@@ -11,7 +11,8 @@ beatView($('.beat'))
 // The film plays silently while it is in view, and from the beginning once it is asked for with sound.
 {
   const video = $('.shot video'), button = $('#playFilm'), still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const quiet = () => { video.muted = true; button.textContent = 'Play with sound' }
+  const label = (text, path) => { $('span', button).textContent = text; $('path', button).setAttribute('d', path); button.classList.toggle('on', !video.muted) }
+  const quiet = () => { video.muted = true; label('Play with sound', 'M7 4.5v15l12-7.5z') }
   new IntersectionObserver(([e]) => {
     if (e.isIntersecting && !still) video.play().catch(() => {})
     else if (!e.isIntersecting) { video.pause(); if (!video.muted) take(null) }
@@ -19,7 +20,7 @@ beatView($('.beat'))
   button.onclick = () => {
     if (!video.muted) return take(null)
     take(quiet)
-    video.muted = false; video.currentTime = 0; video.play(); button.textContent = 'Sound off'
+    video.muted = false; video.currentTime = 0; video.play(); label('Sound off', 'M7 6h10v12H7z')
     video.scrollIntoView({ block: 'center' })
   }
 }
