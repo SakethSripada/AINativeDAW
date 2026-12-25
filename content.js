@@ -36,9 +36,9 @@ export const beats = {
 }
 
 export const faces = [
-  { id: 'epiano', name: 'Electric Piano', text: 'Hammer, tine and pickup', size: [1400, 854] },
-  { id: 'organ', name: 'Organ', text: 'Drawbars, two manuals and pedals', size: [1400, 895] },
-  { id: 'mallet', name: 'Mallets and Strings', text: 'Marimba to harp, struck and plucked', size: [1400, 888] },
+  { id: 'epiano', name: 'Electric Piano', text: 'Hammer, tine and pickup', size: [1400, 907] },
+  { id: 'organ', name: 'Organ', text: 'Drawbars, two manuals and pedals', size: [1400, 907] },
+  { id: 'mallet', name: 'Mallets and Strings', text: 'Marimba to harp, struck and plucked', size: [1400, 907] },
   { id: 'synth', name: 'Synth', text: 'Three wavetable oscillators', size: [1400, 907] },
   { id: 'bass808', name: '808 Bass', text: 'Punch, slide and dirt', size: [1400, 907] },
   { id: 'fm', name: 'FM Synth', text: 'Eight operators', size: [1400, 907] },
