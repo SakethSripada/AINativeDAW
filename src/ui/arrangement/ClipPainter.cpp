@@ -373,4 +373,48 @@ void ClipPainter::paintFadedInto (juce::Graphics& g, const Scene& scene, const A
 
     if (style.isSelected) drawSolidRing (g, area, size::radiusItem);
 }
+
+void ClipPainter::paintHeard (juce::Graphics& g, const recording::Heard& heard, int track, std::pair<Ticks, Ticks> range, Ticks now, juce::Rectangle<float> area,
+                              const TimeAxis& axis, juce::Rectangle<int> visible)
+{
+    const auto& colors = TrackColors::of (color::record);
+    const bool hasBody = area.getHeight() >= (float) clipHeightForBody;
+    drawClip (g, area, colors.base, colors.body, hasBody ? clipBandHeight : (int) area.getHeight());
+    if (! hasBody) return;
+    g.setColour (colors.mark);
+    const auto content = area.withTrimmedTop ((float) clipBandHeight + 3.0f).withTrimmedBottom (3.0f);
+
+    if (heard.hasSound (track))
+    {
+        rectangles.clear();
+        const float middle = content.getCentreY(), half = content.getHeight() / 2.0f;
+        const int right = juce::jmin (visible.getRight(), (int) content.getRight());
+        for (int x = juce::jmax (visible.getX(), (int) content.getX()); x < right; ++x)
+            if (const auto peak = heard.peak (track, axis.toTicks (x), axis.toTicks (x + 1)))
+            {
+                const float top = juce::jmin (1.0f, peak->high) * half + 0.5f, bottom = juce::jmin (1.0f, -peak->low) * half + 0.5f;
+                rectangles.addWithoutMerging ({ (float) x, middle - top, 1.0f, top + bottom });
+            }
+        g.fillRectList (rectangles);
+        return;
+    }
+
+    PatternItem pattern;
+    pattern.length = range.second - range.first;
+    pattern.channels = { track };
+    auto& notes = pattern.notes[track];
+    for (auto& n : heard.notes (track))
+    {
+        notation::Note note;
+        note.start = n.start - range.first;
+        note.length = std::max<Ticks> (1, (n.isHeld ? std::max (now, n.start) : n.end) - n.start);
+        note.pitch = n.pitch;
+        notes.push_back (note);
+    }
+
+    ArrangementLayout::Block block;
+    block.start = range.first;
+    block.end = range.second;
+    paintMarks (g, ClipOverview::of (pattern, track), block, pattern.length, content, axis, visible);
+}
 }

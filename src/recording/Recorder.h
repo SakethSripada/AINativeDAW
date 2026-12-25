@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Transport.h"
+#include "recording/Heard.h"
 #include "recording/Inputs.h"
 #include "recording/Takes.h"
 
@@ -32,6 +33,9 @@ public:
 
     bool isRecording() const;
 
+    /** What has come in so far, once it is asked to update. */
+    Heard& heard()                                      { return sofar; }
+
     /** For a recording that ended without stop(), with its clips or why the project couldn't take it. The
         transport ends one when the playhead goes elsewhere, and the sound card when it goes or changes. */
     enum class Ending { transport, soundCard };
@@ -43,6 +47,7 @@ private:
     Inputs& inputs;
     te::TransportControl& control;
     Takes takes;
+    Heard sofar { control, transport };
     bool isStopping = false, keepsPasses = false;
     Ending ending = Ending::transport;
 

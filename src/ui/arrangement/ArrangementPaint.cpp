@@ -300,18 +300,19 @@ void ArrangementCanvas::paintNewClip (juce::Graphics& g) const
     drawDashed (g, *area);
 }
 
-/** What has been recorded so far. */
-void ArrangementCanvas::paintRecording (juce::Graphics& g) const
+/** What has been recorded so far. After a round of a loop the rest of it is there as well. */
+void ArrangementCanvas::paintRecording (juce::Graphics& g)
 {
-    const auto left = (float) state.axis.toX (workspace.recording.start());
-    if ((float) playheadX <= left) return;
+    const auto& heard = workspace.recording.heard();
+    const auto start = workspace.recording.start(), now = workspace.transport.position(), end = std::max (now, heard.reached());
+    if (end <= start || (now < start && heard.reached() <= start)) return;
 
     for (auto& row : layout.rows())
     {
         if (! workspace.recording.isArmed (row.track)) continue;
-        const auto area = juce::Rectangle<float>::leftTopRightBottom (std::round (left) + 1.0f, (float) (row.y - state.top()) + 2.0f, (float) playheadX, (float) (row.bottom() - state.top()) - 3.0f);
-        const auto& colors = TrackColors::of (color::record);
-        drawClip (g, area, colors.base, colors.body, area.getHeight() >= (float) clipHeightForBody ? clipBandHeight : (int) area.getHeight());
+        const auto area = juce::Rectangle<float>::leftTopRightBottom (std::round ((float) state.axis.toX (start)) + 1.0f, (float) (row.y - state.top()) + 2.0f,
+                                                                      std::round ((float) state.axis.toX (end)), (float) (row.bottom() - state.top()) - 3.0f);
+        if (area.getWidth() >= 1.0f && g.clipRegionIntersects (area.getSmallestIntegerContainer())) painter.paintHeard (g, heard, row.track, { start, end }, now, area, state.axis, g.getClipBounds());
     }
 }
 

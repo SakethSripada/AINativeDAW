@@ -16,7 +16,17 @@ TEST_CASE_METHOD (Fixture, "played notes become a pattern of whole bars", "[reco
     REQUIRE (inputs.arm (1));
     transport.setPosition (4 * beat);
     REQUIRE (recorder.start());
-    play (3.0, { { 0.5, 1.0, 60 }, { 2.5, 2.9, 64 } });
+    play (0.7, { { 0.5, 9.0, 60 } });
+    CHECK (recorder.heard().update());
+    REQUIRE (recorder.heard().notes (1).size() == 1);
+    CHECK (recorder.heard().notes (1).front().isHeld);
+    CHECK (beats (recorder.heard().notes (1).front().start) == Approx (5).margin (0.05));
+    play (0.3);
+    inputs.noteOff (60);
+    play (2.0, { { 1.5, 1.9, 64 } });
+    CHECK (recorder.heard().update());
+    REQUIRE (recorder.heard().notes (1).size() == 2);
+    CHECK_FALSE (recorder.heard().notes (1).back().isHeld);
 
     const int revision = session.revision();
     REQUIRE (stop() == std::vector<Ref> { { Kind::clip, 1 } });
@@ -85,6 +95,20 @@ TEST_CASE_METHOD (Fixture, "sound is recorded where it was heard", "[recording]"
     transport.setPosition (2 * beat);
     REQUIRE (recorder.start());
     play (2.0, {}, { 1.0 });
+
+    // What came in can be seen while it is recorded, a moment later because a thread of its own writes it down.
+    recorder.heard().update();
+    const auto loudestAt = [&]
+    {
+        std::pair<float, notation::Ticks> most;
+        for (notation::Ticks t = 2 * beat; t < 6 * beat; t += beat / 8)
+            if (const auto p = recorder.heard().peak (2, t, t + beat / 8); p && p->high > most.first) most = { p->high, t };
+        return most;
+    };
+    for (int i = 0; i < 200 && loudestAt().first < 0.5f; ++i) juce::Thread::sleep (5);
+    CHECK (loudestAt().first == Approx (0.9).margin (0.05));
+    CHECK (beats (loudestAt().second) == Approx (4).margin (0.2));
+
     REQUIRE (stop() == std::vector<Ref> { { Kind::clip, 1 } });
 
     const auto clips = audioclips::all (session.project());

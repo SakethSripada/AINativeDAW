@@ -1,5 +1,6 @@
 #pragma once
 
+#include "recording/Heard.h"
 #include "ui/arrangement/ArrangementLayout.h"
 #include "ui/support/Waveforms.h"
 #include "ui/theme/TrackColors.h"
@@ -42,6 +43,9 @@ public:
 
     /** The end of a clip over the start of the next, which was painted over it. */
     void paintFadedInto (juce::Graphics&, const Scene&, const ArrangementLayout::Block&, juce::Rectangle<float>, const ArrangementLayout::Block& next, const TimeAxis&, juce::Rectangle<int> visible, Style);
+
+    /** What a recording has taken in on a track, as the clip that it will be. */
+    void paintHeard (juce::Graphics&, const recording::Heard&, int track, std::pair<Ticks, Ticks> range, Ticks now, juce::Rectangle<float> area, const TimeAxis&, juce::Rectangle<int> visible);
 
 private:
     /** The chain of linked clips, which would take longer to draw than the rest of a clip. By pixels of the screen for one of ours. */

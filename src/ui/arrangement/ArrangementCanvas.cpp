@@ -78,11 +78,18 @@ int ArrangementCanvas::frame (double seconds)
 
     const int x = state.axis.pixelAt (workspace.transport.position());
     if (const bool isRecording = workspace.recording.isRecording(); std::exchange (wasRecording, isRecording) != isRecording) repaint();
+    const bool haveNotesChanged = wasRecording && workspace.recording.heard().update();
+    if (haveNotesChanged)                       // the others may move closer together for one that is higher or lower
+        for (auto& row : layout.rows()) if (workspace.recording.isArmed (row.track)) repaint (0, row.y - state.top(), getWidth(), row.height);
     if (x == playheadX) return x;
 
     // While recording, everything between the two places has to be filled in, and what was the
-    // rounded end before.
-    if (wasRecording) repaint (juce::jmin (x, playheadX) - 12, 0, std::abs (x - playheadX) + 14, getHeight());
+    // rounded end before. The picture of a sound comes a little after it.
+    if (wasRecording)
+    {
+        const int late = 12 + juce::roundToInt (state.axis.pixels (workspace.scene.tempoAt (workspace.transport.position()) / 60.0 * 0.4 * notation::ticksPerBeat));
+        repaint (juce::jmin (x, playheadX) - late, 0, std::abs (x - playheadX) + late + 2, getHeight());
+    }
     const auto repaintPlayhead = [this] { repaint (playheadX - playheadGlow, 0, 2 * playheadGlow + 1, getHeight()); };
     repaintPlayhead();
     playheadX = x;

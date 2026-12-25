@@ -101,8 +101,10 @@ Status Recorder::start (int countInBars)
         return Error { "a loop has to be at least half a second long to record in it" };
 
     inputs.connect();
+    const auto from = transport.position();
     transport.record (countInBars);
     if (! isRecording()) return Error { "recording could not start" };
+    sofar.start (from, keepsPasses);
     return Ok {};
 }
 

@@ -158,6 +158,6 @@ private:
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
     void paintNewClip (juce::Graphics&) const;
     void paintMarks (juce::Graphics&) const;
-    void paintRecording (juce::Graphics&) const;
+    void paintRecording (juce::Graphics&);
 };
 }

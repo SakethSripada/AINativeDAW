@@ -26,6 +26,9 @@ public:
     /** Where the recording began, or the loop it goes around. */
     Ticks start() const;
 
+    /** What has come in so far. */
+    recording::Heard& heard()                           { return recorder.heard(); }
+
     //==============================================================================
     bool isArmed (int track) const                      { return inputs.isArmed (track); }
     void setArmed (int track, bool);
