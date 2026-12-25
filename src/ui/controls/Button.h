@@ -12,9 +12,9 @@ namespace daw::ui
 class Button : public juce::Button, public HintSource, public ToolItem
 {
 public:
-    /** Ghost shows its face only under the pointer, and so does a cell of a sunk group. Lamp does too, and when it is on
-        the key is only a little lighter, with its icon and a small light under it in the color of what is on. */
-    enum class Face { solid, ghost, cell, lamp };
+    /** Ghost shows its face only under the pointer, and so does a cell of a sunk group. Lit is for
+        the keys of the top bar, which lie flat: one that is on glows in the color of what is on. */
+    enum class Face { solid, ghost, cell, lit };
 
     Button (juce::String name, Icon, juce::String label = {}, Face = Face::ghost);
 
@@ -26,6 +26,9 @@ public:
     void setFilledIcon (bool f)             { filled = f; repaint(); }
     void setIconColor (juce::Colour c)      { iconColor = c; repaint(); }
     void setOnColor (juce::Colour c)        { onColor = c; repaint(); }
+
+    /** How strongly a lit key that is on glows, up to 1. */
+    void setGlow (float g)                  { if (std::exchange (glow, g) != g) repaint(); }
 
     /** Why the button can't be used, shown in its tooltip and in the hint bar while it is disabled. */
     void setReasonWhenDisabled (juce::String r)     { reason = std::move (r); }
@@ -44,7 +47,7 @@ private:
     Icon icon;
     juce::String label, reason;
     Face face;
-    float iconSize = 14.0f;
+    float iconSize = 14.0f, glow = 0.6f;
     bool filled = false, isIconLast = false, isHeading = false;
     juce::Colour iconColor, onColor = color::on;
     std::function<juce::PopupMenu()> makeMenu;

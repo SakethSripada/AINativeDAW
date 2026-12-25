@@ -57,12 +57,12 @@ private:
     Workspace& workspace;
     std::function<void (Action)> perform;
 
-    Button browser { "Library", Icon::panelLeft, {}, Button::Face::lamp }, toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play },
-           record { "Record", Icon::record }, loop { "Loop", Icon::loop, {}, Button::Face::lamp }, metronome { "Metronome", Icon::metronome, {}, Button::Face::lamp },
-           metronomeMenu { "Metronome and recording", Icon::chevronDown }, typing { "Typing keyboard", Icon::keyboard, {}, Button::Face::lamp },
-           save { "Save", Icon::save }, undo { "Undo", Icon::undo }, redo { "Redo", Icon::redo },
-           exportButton { "Export", Icon::none, "Export", Button::Face::solid }, plugins { "Plugins", Icon::plug, "Plugins", Button::Face::solid },
-           history { "History", Icon::history, {}, Button::Face::lamp }, review { "Proposals", Icon::panelRight, {}, Button::Face::lamp };
+    Button browser { "Library", Icon::panelLeft, {}, Button::Face::lit }, toStart { "Return to start", Icon::skipBack, {}, Button::Face::lit }, play { "Play", Icon::play, {}, Button::Face::lit },
+           record { "Record", Icon::record, {}, Button::Face::lit }, loop { "Loop", Icon::loop, {}, Button::Face::lit }, metronome { "Metronome", Icon::metronome, {}, Button::Face::lit },
+           metronomeMenu { "Metronome and recording", Icon::chevronDown, {}, Button::Face::lit }, typing { "Typing keyboard", Icon::keyboard, {}, Button::Face::lit },
+           save { "Save", Icon::save, {}, Button::Face::lit }, undo { "Undo", Icon::undo, {}, Button::Face::lit }, redo { "Redo", Icon::redo, {}, Button::Face::lit },
+           exportButton { "Export", Icon::none, "Export", Button::Face::lit }, plugins { "Plugins", Icon::plug, "Plugins", Button::Face::lit },
+           history { "History", Icon::history, {}, Button::Face::lit }, review { "Proposals", Icon::panelRight, {}, Button::Face::lit };
     std::array<Button, 5> views;                        // in the order of the row
     Readout readout;
     Dropdown loopChoice { "What to loop" };
@@ -70,7 +70,8 @@ private:
     MasterMeter meter;
     Knob master;
     std::optional<ProjectDrag> masterDrag;
-    juce::Rectangle<int> capsule, viewGroup;            // the one body of the keys for playback, and that of the library and the views
+    juce::Rectangle<int> console, viewGroup;            // the glass of the keys for playback and the display, and that of the library and the views
+    int displayStart = 0;
 
     void update();
     void updateLoop();

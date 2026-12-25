@@ -102,8 +102,6 @@ void Readout::resized()
 
 void Readout::paint (juce::Graphics& g)
 {
-    drawSunk (g, getLocalBounds().toFloat(), size::radiusSheet, color::deep);
-
     // The tap key belongs to the tempo, so there is nothing between them.
     g.setColour (color::separator);
     for (auto f : { time, tempoField, meter, key }) g.fillRect (areaOf (f).removeFromLeft (1).reduced (0, 10));

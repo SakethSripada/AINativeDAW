@@ -95,8 +95,6 @@ inline const Shade faceOff      { juce::Colour (0xff303336) };                  
 inline const Shade onFace       { juce::Colour (0xfff4efe4), juce::Colour (0xffe2ddd0) };      // anything active, with ink on it
 inline const Shade row          { juce::Colour (0xff383c40), juce::Colour (0xff32363a) };      // current row
 inline const Shade strip        { juce::Colour (0xff41464b), juce::Colour (0xff33373b) };      // selected mixer strip
-inline const Shade capsule      { juce::Colour (0xff3a3e42), juce::Colour (0xff313437) };      // transport keys
-inline const Shade litKey       { juce::Colour (0xff4a4f54), juce::Colour (0xff3d4145) };      // a key that is on and says so with its light
 inline const Shade header       { juce::Colour (0xff3a3e42), juce::Colour (0xff32363a) };      // of a device
 inline const Shade stepEven     { juce::Colour (0xff44484d), juce::Colour (0xff3b3f43) };      // empty steps, by beat
 inline const Shade stepOdd      { juce::Colour (0xff363a3e), juce::Colour (0xff2f3236) };

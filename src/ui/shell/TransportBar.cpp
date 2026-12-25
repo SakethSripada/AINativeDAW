@@ -1,13 +1,14 @@
 #include "TransportBar.h"
 #include "ui/shell/Views.h"
+#include "ui/support/Motion.h"
 
 namespace daw::ui
 {
 namespace
 {
 constexpr int exportWidth = 88;      // room for "Export 100%"
-constexpr int keyWidth = 34, keyHeight = 30, playWidth = 48, chevronWidth = 24;
-constexpr int bodyHeight = 40, bodyInset = 3;           // of the keys for playback, the display and the meter
+constexpr int keyWidth = 34, keyHeight = 32, playWidth = 42, chevronWidth = 24;
+constexpr int bodyHeight = 40, bodyInset = 4, keyGap = 3;           // of the glass that keys, the display and the meter lie on
 constexpr float iconSize = 16.0f;
 enum LoopChoice { song = 1, bars, clip };
 
@@ -16,7 +17,7 @@ enum LoopChoice { song = 1, bars, clip };
 constexpr int narrowWindow = 1580, withoutViews = 1400, smallWindow = 1230;
 constexpr std::array viewRow { View::song, View::steps, View::notes, View::sound, View::mixer };
 
-Button buttonFor (View v)      { return { findAction (Views::actionOf (v))->name, Views::iconOf (v), {}, Button::Face::lamp }; }
+Button buttonFor (View v)      { return { findAction (Views::actionOf (v))->name, Views::iconOf (v), {}, Button::Face::lit }; }
 }
 
 TransportBar::MasterMeter::MasterMeter (Workspace& w) : workspace (w)
@@ -99,6 +100,10 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p, std::f
     for (auto* b : { &browser, &toStart, &record, &loop, &metronome, &typing, &save, &undo, &redo, &plugins, &history, &review }) b->setIconSize (iconSize);
     for (auto& v : views) v.setIconSize (iconSize);
     for (auto* b : { &loop, &metronome, &typing }) b->setOnColor (color::lamp);
+
+    // Playing and recording stand out from what is only switched on.
+    for (auto* b : { &browser, &loop, &metronome, &typing, &history, &review }) b->setGlow (0.15f);
+    for (auto& v : views) v.setGlow (0.15f);
     for (auto* b : { &play, &record }) b->setFilledIcon (true);
     play.setIconSize (18.0f);
     play.setOnColor (color::lamp);
@@ -219,13 +224,18 @@ void TransportBar::setExportProgress (std::optional<float> progress)
     if (exportButton.getTitle() != text) exportButton.setLabel (text);
 }
 
-void TransportBar::frame (double)
+void TransportBar::frame (double seconds)
 {
     const bool isPlaying = workspace.transport.isPlaying();
     play.setToggleState (isPlaying, juce::dontSendNotification);
     play.setIcon (isPlaying ? Icon::stop : Icon::play);
     updateLoop();
-    record.setToggleState (workspace.recording.isRecording(), juce::dontSendNotification);
+    const bool isRecording = workspace.recording.isRecording();
+    record.setToggleState (isRecording, juce::dontSendNotification);
+
+    // It breathes, in steps that nobody can tell apart.
+    const auto breath = 0.65f + 0.35f * (float) std::sin (seconds * juce::MathConstants<double>::twoPi / 1.6);
+    record.setGlow (motion::isReduced ? 1.0f : isRecording ? std::round (breath * 24.0f) / 24.0f : 0.6f);
     loop.setToggleState (workspace.transport.isLooping(), juce::dontSendNotification);
     metronome.setToggleState (workspace.transport.isMetronomeOn(), juce::dontSendNotification);
 }
@@ -233,12 +243,11 @@ void TransportBar::frame (double)
 void TransportBar::paint (juce::Graphics& g)
 {
     g.fillAll (color::ground);
-    drawRaised (g, capsule.toFloat(), shade::capsule, size::radiusSheet);
-    drawSunk (g, viewGroup.toFloat(), size::radiusSheet);
+    for (auto& glass : { viewGroup, console }) drawSunk (g, glass.toFloat(), size::radiusSheet, color::deep);
 
-    // What is looped goes with the key that loops.
+    // What is looped goes with the key that loops, and the display begins after it.
     g.setColour (color::separator);
-    g.fillRect (capsule.withX (loop.getX() - 3).withWidth (1).reduced (0, 9));
+    for (int x : { loop.getX() - 5, displayStart }) g.fillRect (console.withX (x).withWidth (1).reduced (0, 10));
 }
 
 void TransportBar::resized()
@@ -267,10 +276,10 @@ void TransportBar::resized()
 
     // What one sees.
     const int numCells = hasViews ? 1 + (int) views.size() : 1;
-    viewGroup = area.withWidth (2 * bodyInset + numCells * (keyWidth + 1) - 1).withSizeKeepingCentre (2 * bodyInset + numCells * (keyWidth + 1) - 1, keyHeight + 2 * bodyInset);
+    viewGroup = area.withWidth (2 * bodyInset + numCells * (keyWidth + keyGap) - keyGap).withSizeKeepingCentre (2 * bodyInset + numCells * (keyWidth + keyGap) - keyGap, bodyHeight);
     auto cells = viewGroup.reduced (bodyInset);
-    placeLeft (cells, browser, keyWidth, 1);
-    if (hasViews) for (auto& v : views) placeLeft (cells, v, keyWidth, 1);
+    placeLeft (cells, browser, keyWidth, keyGap);
+    if (hasViews) for (auto& v : views) placeLeft (cells, v, keyWidth, keyGap);
     area.removeFromLeft (viewGroup.getWidth() + groupGap - 4);
 
     if (! isSmall) placeLeft (area, save, keyHeight);
@@ -285,8 +294,9 @@ void TransportBar::resized()
 
     // Playing is in the middle of the window where there is room for that, and the meter takes what is left over.
     const int loopWidth = isNarrow ? 86 : 104, readoutWidth = readout.setFields (isNarrow, ! isSmall);
-    const int capsuleWidth = 2 * bodyInset + 3 * keyWidth + playWidth + 4 + loopWidth;
-    const int middle = capsuleWidth + 8 + readoutWidth + 8 + keyWidth + chevronWidth + (isSmall ? 0 : keyWidth);
+    const int playingWidth = bodyInset + 3 * keyWidth + playWidth + 2 * keyGap + 9 + loopWidth;
+    const int consoleWidth = playingWidth + 5 + readoutWidth;
+    const int middle = consoleWidth + 8 + keyWidth + chevronWidth + (isSmall ? 0 : keyWidth);
     const int pluginsWidth = isNarrow ? keyWidth : 96;
     const int leftForMeter = area.getWidth() - middle - pluginsWidth - exportWidth - size::relatedGap - 2 * groupGap;
 
@@ -296,16 +306,19 @@ void TransportBar::resized()
     placeRight (plugins, pluginsWidth, groupGap);
 
     auto center = area.withX (juce::jlimit (area.getX(), juce::jmax (area.getX(), area.getRight() - middle), (width - middle) / 2)).withWidth (middle);
-    capsule = body (center.removeFromLeft (capsuleWidth));
+    console = body (center.removeFromLeft (consoleWidth));
     center.removeFromLeft (8);
-    auto keys = capsule.reduced (bodyInset);
-    for (auto* key : { &toStart, &play, &record }) key->setBounds (keys.removeFromLeft (key == &play ? playWidth : keyWidth));
-    keys.removeFromLeft (4);
+    readout.setBounds (console.withLeft (console.getRight() - readoutWidth));
+    auto keys = console.withWidth (playingWidth).withTrimmedLeft (bodyInset).reduced (0, bodyInset);
+    for (auto* key : { &toStart, &play, &record })
+    {
+        key->setBounds (keys.removeFromLeft (key == &play ? playWidth : keyWidth));
+        keys.removeFromLeft (key == &record ? 9 : keyGap);
+    }
     loop.setBounds (keys.removeFromLeft (keyWidth));
     loopChoice.setBounds (keys);
+    displayStart = keys.getRight() + 2;
 
-    readout.setBounds (body (center.removeFromLeft (readoutWidth)));
-    center.removeFromLeft (8);
     placeLeft (center, metronome, keyWidth);
     placeLeft (center, metronomeMenu, chevronWidth);
     if (! isSmall) placeLeft (center, typing, keyWidth);

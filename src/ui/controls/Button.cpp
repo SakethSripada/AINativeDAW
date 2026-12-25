@@ -42,16 +42,18 @@ juce::String Button::getTooltip()
 void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 {
     const auto area = getLocalBounds().toFloat();
-    const bool isLit = getToggleState() && face == Face::lamp;
+    const bool isLit = getToggleState() && face == Face::lit;
     const bool isOn = getToggleState() && ! isLit;
     const float radius = face == Face::cell ? size::radiusNote : size::radiusControl;
 
     if (isOn && ! isEnabled())
         fillRounded (g, area.withTrimmedBottom (1.0f), color::onButOff (onColor), radius);
-    else if (isLit)
+    else if (face == Face::lit)
     {
-        drawRaised (g, area, shade::litKey, radius);
-        drawPill (g, area.withSizeKeepingCentre (juce::jmin (14.0f, area.getWidth() - 12.0f), 2.0f).withY (area.getBottom() - 5.0f), isEnabled() ? onColor : color::textOff);
+        // Light on glass has no edge of its own.
+        const auto light = isLit ? (onColor == color::on ? juce::Colours::white : onColor).withAlpha (isEnabled() ? 0.08f + 0.18f * glow : 0.08f) : juce::Colours::white.withAlpha (label.isNotEmpty() && isEnabled() ? 0.09f : 0.0f);
+        const float more = ! isEnabled() ? 0.0f : isDown ? 0.03f : isOver ? 0.07f : 0.0f;
+        if (const auto fill = light.withAlpha (juce::jmin (1.0f, light.getFloatAlpha() + more)); ! fill.isTransparent()) fillRounded (g, area, fill, size::radiusGroup);
     }
     else if (isOn)
         drawRaised (g, area, onColor == color::on ? shade::onFace : shade::of (onColor), radius);
@@ -68,12 +70,11 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 
     const auto textColor = isOn ? color::ink
                           : ! isEnabled() ? color::textOff
-                          : face == Face::solid || isHeading || isOver || isDown ? color::text : color::text2;
+                          : face == Face::solid || (face == Face::lit && label.isNotEmpty()) || isHeading || isOver || isDown ? color::text : color::text2;
     auto content = getLocalBounds();
 
     if (icon != Icon::none)
     {
-        if (isLit && isEnabled()) content = content.withTrimmedBottom (3);
         g.setColour (isLit && isEnabled() ? onColor : iconColor.isTransparent() || isOn || ! isEnabled() ? textColor : iconColor);
         const int width = 8 + juce::roundToInt (iconSize);
         const auto place = label.isEmpty() ? content : isIconLast ? content.removeFromRight (width).withTrimmedRight (8) : content.removeFromLeft (width).withTrimmedLeft (8);
