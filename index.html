@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spritz: a studio for making music</title>
+<meta name="description" content="A music production studio with its own synths, drums, keys and effects, for recording, arranging and mixing whole songs.">
+<meta property="og:title" content="Spritz">
+<meta property="og:description" content="A music production studio with its own synths, drums, keys and effects, for recording, arranging and mixing whole songs.">
+<meta property="og:image" content="https://sakethsripada.github.io/SpritzDAW/img/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#134a31">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="green">
+  <header>
+    <a href="#top"><img src="img/logo.svg" alt="Spritz" height="34"></a>
+    <nav>
+      <a href="#sounds">Instruments</a>
+      <a href="#beat">Beats</a>
+      <a href="#song">Demo song</a>
+      <a href="#mix">Mixing</a>
+      <a href="https://github.com/SakethSripada/SpritzDAW">GitHub</a>
+    </nav>
+  </header>
+  <section class="hero" id="top">
+    <h1>A whole studio for your&nbsp;songs</h1>
+    <p>Write the beat, play the keys, record the voice, mix it and send it out. The instruments and effects are inside, so
+    you can start with nothing but a laptop.</p>
+    <p class="actions"><button type="button" id="playFilm">Play with sound</button> <a href="#build">Get Spritz</a></p>
+  </section>
+</div>
+<figure class="shot"><video src="media/film.mp4" poster="img/film.jpg" width="1600" height="970" muted loop playsinline preload="metadata"
+  aria-label="Spritz plays its demo song: the notes of an electric piano, the instrument itself, a drum pattern in steps and the mixer"></video></figure>
+
+<main>
+
+<section id="sounds" class="wide">
+  <div class="intro">
+    <h2>Instruments you can see&nbsp;into</h2>
+    <p>Press one to hear it. The piano, organ and mallets aren't recordings: Spritz works out the hammers, wheels and bars
+    as you play, so every note answers to your touch.</p>
+  </div>
+  <div class="faces"></div>
+  <p class="after">There's a sampler, a slicer, a drum synth and an arpeggiator as well, and over 500 finished sounds to begin with.
+  Your own plugins open next to them: VST3, CLAP, Audio Units and LV2.</p>
+</section>
+
+<section id="beat">
+  <div class="intro">
+    <h2>Tap in a beat</h2>
+    <p>One bar, sixteen steps, just like the step view in the program. These drums are its Warehouse Sunday Kit. When a beat
+    is in, give it swing, or borrow the groove of another pattern.</p>
+  </div>
+  <div class="beat">
+    <div class="tools"><button type="button" class="go" aria-label="Play the beat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><div class="tries"></div>
+      <label>Tempo <input type="range" min="80" max="160" value="124"><output>124</output></label></div>
+    <div class="grid" role="group" aria-label="Steps"></div>
+  </div>
+</section>
+
+<section id="song">
+  <div class="intro">
+    <h2>Take a finished song apart</h2>
+    <p>First Light comes with Spritz, and every sound in it was made with the instruments above. This is the end of the break
+    and the last chorus. Switch parts off, or hear one alone.</p>
+  </div>
+  <div class="song">
+    <div class="transport"><button type="button" class="go" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><output>41.1</output><span>116 BPM, A minor</span></div>
+    <div class="rows"></div>
+    <div class="line" aria-hidden="true"></div>
+  </div>
+</section>
+
+<section id="mix" class="wide">
+  <div class="intro">
+    <h2>Mix it in the same window</h2>
+    <p>Faders, sends, groups and sidechains sit right under the song. Every effect draws what it does to the sound, and the
+    master tells you how loud you are for where the song is going.</p>
+  </div>
+  <img class="desk" src="img/mixer.webp" width="1600" height="481" alt="The mixer with the tracks of the demo song" loading="lazy">
+  <div class="pair">
+    <figure><img src="img/eq.webp" width="1400" height="871" alt="" loading="lazy"><figcaption><b>Parametric EQ</b> Any number of bands, which can react to the sound</figcaption></figure>
+    <figure><img src="img/character.webp" width="1400" height="875" alt="" loading="lazy"><figcaption><b>Character Compressor</b> Four kinds of old circuits, from slow light to fast transistors</figcaption></figure>
+  </div>
+</section>
+
+<section id="rest">
+  <h2>Everything a song needs</h2>
+  <dl>
+    <div><dt>Recording</dt><dd>Audio and MIDI, in takes you choose from afterwards. No keyboard? The one on your computer plays notes too</dd></div>
+    <div><dt>Audio</dt><dd>Warp markers, stretching for drums and voices, pitch correction, slicing to keys, loops that follow the tempo and key</dd></div>
+    <div><dt>Notes</dt><dd>Piano roll with scales and ghost notes, steps, swing, strums and quantize</dd></div>
+    <div><dt>Movement</dt><dd>Draw automation, or let LFOs and envelopes move any knob</dd></div>
+    <div><dt>To start from</dt><dd>Beats, bass lines, chords and melodies in 14 styles, and templates for whole songs</dd></div>
+    <div><dt>Export</dt><dd>WAV, AIFF or FLAC, as a mix or one file per track, at the loudness you ask for</dd></div>
+    <div><dt>Agents</dt><dd>If you like, Claude, ChatGPT or another AI agent can work in the project with you over MCP. You see and undo whatever it
+    changes. <a href="https://github.com/SakethSripada/SpritzDAW/blob/main/docs/agents.md">How that works</a></dd></div>
+  </dl>
+</section>
+
+<section id="build">
+  <div class="intro">
+    <h2>It's early, and you can have it now</h2>
+    <p>Spritz is in development and has no releases yet, so for now it's built from source. On a Mac one script does it, puts the
+    program into Applications, and says first if something has to be installed. The first build takes a while.</p>
+  </div>
+  <pre><code>git clone https://github.com/SakethSripada/SpritzDAW
+cd SpritzDAW
+tools/mac/build.sh</code></pre>
+  <p>For Windows and Linux, and to work on it, see the <a href="https://github.com/SakethSripada/SpritzDAW#building">readme</a>.</p>
+</section>
+
+</main>
+
+<footer>
+  <img src="img/logo.svg" alt="Spritz" height="34">
+  <p>Playing out? <a href="https://sakethsripada.github.io/SpritzDJ/">Spritz DJ</a> is the DJ software from the same workshop.</p>
+  <p class="small">Built on <a href="https://juce.com">JUCE</a> and <a href="https://github.com/Tracktion/tracktion_engine">Tracktion Engine</a>.
+  Everything you hear on this page was rendered by Spritz. Typefaces: Funnel Display and Hanken Grotesk, under the Open Font License.</p>
+</footer>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
