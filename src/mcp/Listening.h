@@ -18,7 +18,7 @@ public:
     /** Answers later. */
     void call (ToolCall, ToolHandler::Reply);
 
-    static constexpr int usualBars = 8, maxBars = 64;
+    static constexpr int usualBars = 8, maxBars = 64, maxBarsOverTime = 256, maxTries = 10;
 
 private:
     struct Job
@@ -27,26 +27,50 @@ private:
         ToolHandler::Reply reply;
     };
 
-    /** For telling what changed since the last time. */
+    /** What was asked for. */
+    struct Request
+    {
+        commands::BarRange bars;
+        std::set<int> among;                    // the tracks that are compared for masking; none for all
+        std::optional<int> track;               // that the numbers are about, instead of the mix
+        std::vector<std::string> tries;         // scripts, each measured on a copy of its own
+        std::vector<std::string> partNames;     // for measurements over time
+        MixAnalysis::Options options;
+        std::string proposal;                   // its script, or nothing
+        commands::Session::ScriptOptions scriptOptions;
+        bool showsStrips = false;
+        std::string missing;                    // lines about what can't be heard
+    };
+
     struct Heard
     {
         std::string name;
         commands::BarRange bars;
-        std::set<int> among;                    // the tracks that were compared for masking; none for all
+        std::set<int> among;
+        std::optional<int> track;
         MixReport report;
     };
 
     commands::Session& session;
     ai::Proposals& proposals;
-    std::deque<Job> jobs;                       // the first is being measured if there is an analysis
+    std::deque<Job> jobs;                       // the first is being measured if there is a request
+    std::optional<Request> request;
     std::unique_ptr<MixAnalysis> analysis;
-    std::optional<Heard> last;
+    std::optional<Heard> current, last;         // last is for telling what changed since then
+    std::string answer;
+    std::size_t nextTry = 0;
 
     void startNext();
     Status start (const Json& arguments);
+    Result<Request> understand (const Json& arguments, std::string& name) const;
+    Result<std::unique_ptr<commands::Session>> copyWith (const std::string& script) const;
+    Status measure (const Project&, MixAnalysis::Options, std::function<void (const MixReport&)>);
+    void measureNextTry();
     void finish (ToolResult);
     std::string describe (const Heard&) const;
     static std::string describeStrips (const Heard&);
+    static std::string describeParts (const MixReport&, const std::vector<std::string>& names);
+    static std::string describeReference (const MixReport&, const std::string& file);
     void timerCallback() override;
 };
 

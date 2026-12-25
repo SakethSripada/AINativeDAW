@@ -84,12 +84,12 @@ What is left before the program is announced, in this order.
 - [ ] Dragging, snapping, scrolling and opening gone through view by view, with a song made by hand from nothing
 
 **Hearing a song in numbers**, for agents, which can't listen
-- [ ] A song compared with a reference: tone, width, dynamics and loudness, at the same loudness
-- [ ] Measurements for each section, or for each bar, instead of one for everything
-- [ ] The tone of one track, and what each of its effects does to it
-- [ ] What is lost in mono and on small speakers, and from which track
-- [ ] Several versions of an edit measured in one call, without touching the project
-- [ ] Whether kick and bass cancel each other, and the shift that helps
+- [x] A song compared with a reference: tone, width, dynamics and loudness, at the same loudness
+- [x] Measurements for each section, or for each bar, instead of one for everything
+- [x] The tone of one track, and what each of its effects does to it
+- [x] What is lost in mono and on small speakers, and from which track
+- [x] Several versions of an edit measured in one call, without touching the project
+- [ ] Whether kick and bass cancel each other, and a delay for tracks that brings them together
 
 **Plugins**
 - [ ] A plugin that crashes while playing doesn't take the program with it ([plugin-processes.md](plugin-processes.md))

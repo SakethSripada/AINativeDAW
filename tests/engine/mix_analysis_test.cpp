@@ -9,10 +9,12 @@ namespace
 {
 struct Fixture : test::SessionFixture
 {
-    MixReport measure (std::set<int> among = {})
+    MixReport measure (std::set<int> among = {})        { return measureWith ({ std::move (among), {}, {} }); }
+
+    MixReport measureWith (MixAnalysis::Options options)
     {
         const auto bar = session.project().ticksPerBar();
-        auto analysis = MixAnalysis::create (session.project(), { bar, 5 * bar }, std::move (among));
+        auto analysis = MixAnalysis::create (session.project(), { bar, 5 * bar }, std::move (options));
         if (! analysis) FAIL (analysis.error().message);
         auto report = (*analysis)->runNow();
         if (! report) FAIL (report.error().message);
@@ -78,4 +80,61 @@ TEST_CASE_METHOD (Fixture, "the strips of the mixer are measured with groups, ma
     REQUIRE (r.reductions.size() == 1);                                 // the limiter had nothing to do
     CHECK (r.reductions[0].channel == r.strips[0].channel);
     CHECK (r.reductions[0].most > 5.0f);
+}
+
+TEST_CASE_METHOD (Fixture, "parts of a song are measured by themselves", "[analysis]")
+{
+    run ("a = track.add('Bass'); device.add(a, 'bass808'); clip.add(a, at=1, len=3bar, notes='A1@1:4')\n"
+         "b = track.add('Late'); device.add(b, 'bass808'); clip.add(b, at=3, len=1bar, notes='A2@1:4')");
+    const auto bar = session.project().ticksPerBar();
+    const auto report = measureWith ({ {}, { bar, 2 * bar, 3 * bar, 4 * bar }, {} });      // bars 2, 3, 4 and 5
+    REQUIRE (report.parts.size() == 4);
+    REQUIRE (report.parts[0].tracks.size() == 1);
+    CHECK (report.parts[0].tracks[0].first == 1);
+    CHECK (report.parts[0].tracks[0].second == Approx (report.parts[0].mix.loudness).margin (0.3));
+    CHECK (report.parts[1].tracks.size() == 2);
+    CHECK (report.parts[1].mix.loudness > report.parts[0].mix.loudness + 1.0f);
+    CHECK (report.parts[3].mix.loudness < report.parts[0].mix.loudness - 10.0f);           // only what rings on
+}
+
+TEST_CASE_METHOD (Fixture, "a report says what is lost in mono and on small speakers", "[analysis]")
+{
+    run ("a = track.add('Bass'); device.add(a, 'bass808'); clip.add(a, at=1, len=8bar, notes='A1@1:4')\n"
+         "b = track.add('Wide'); device.add(b, 'wavetable'); u = device.add(b, 'utility'); clip.add(b, at=1, len=8bar, notes='C5@1:4')\n"
+         "u.invertRight = on");
+    const auto report = measure();
+    CHECK (track (report, 1).sound.lostInMono < 0.1f);
+    CHECK (track (report, 1).sound.lostOnPhone > 10.0f);
+    CHECK (track (report, 2).sound.lostInMono > 10.0f);
+    CHECK (track (report, 2).sound.lostOnPhone < 1.0f);
+}
+
+TEST_CASE_METHOD (Fixture, "a mix is held against the loudest stretch of another recording", "[analysis]")
+{
+    run ("a = track.add('Bass'); device.add(a, 'bass808'); clip.add(a, at=1, len=8bar, notes='A1@1:4')");
+
+    // Noise that is louder from 20 to 40 seconds.
+    const juce::TemporaryFile other (".wav");
+    {
+        juce::AudioBuffer<float> noise (2, 44100 * 60);
+        juce::Random random (1);
+        for (int n = 0; n < noise.getNumSamples(); ++n)
+            for (int channel = 0; channel < 2; ++channel) noise.setSample (channel, n, (random.nextFloat() - 0.5f) * (n / 44100 >= 20 && n / 44100 < 40 ? 0.5f : 0.05f));
+        const std::unique_ptr<juce::AudioFormatWriter> writer (juce::WavAudioFormat().createWriterFor (other.getFile().createOutputStream().release(), 44100, 2, 16, {}, 0));
+        REQUIRE (writer != nullptr);
+        REQUIRE (writer->writeFromAudioSampleBuffer (noise, 0, noise.getNumSamples()));
+    }
+
+    const auto found = measureWith ({ {}, {}, MixAnalysis::Reference { other.getFile(), {} } });
+    REQUIRE (found.reference);
+    CHECK (found.reference->start >= 19.6);
+    CHECK (found.reference->end <= 40.4);
+    CHECK (found.reference->sound.sideShare == Approx (0.5f).margin (0.02));
+    CHECK (found.bands[0] > found.reference->sound.bands[0] + 10.0f);
+    CHECK (found.bands[6] < found.reference->sound.bands[6] - 10.0f);
+
+    const auto chosen = measureWith ({ {}, {}, MixAnalysis::Reference { other.getFile(), 5.0 } });
+    REQUIRE (chosen.reference);
+    CHECK (chosen.reference->start == Approx (5.0));
+    CHECK (chosen.reference->sound.loudness == Approx (found.reference->sound.loudness - 20.0f).margin (0.5));
 }

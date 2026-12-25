@@ -391,6 +391,55 @@ TEST_CASE_METHOD (Fixture, "listen answers with numbers, of proposals too, and s
     CHECK (answers[0].text.size() < 700);
 }
 
+TEST_CASE_METHOD (Fixture, "listen measures one track, parts, a reference and several tries, and leaves the song alone", "[mcp]")
+{
+    const sampled::test::Folder folder ("reference");
+    const juce::File samples (juce::String (folder.path.string()));
+    const auto song = samples.getChildFile ("Song.wav");
+    test::writeConstant (song, 0.5f, 48000 * 12);
+    proposals.setSampleFolders ({ samples });
+
+    edit ("b = track.add('Bass'); device.add(b, 'bass808'); clip.add(b, at=1, len=4bar, notes='A1@1:4')\n"
+          "k = track.add('Keys'); device.add(k, 'wavetable'); f = device.add(k, 'filter'); f.cutoff = 300Hz; clip.add(k, at=3, len=2bar, notes='A4@1:4')\n"
+          "section.add('Intro', at=1); section.add('Hook', at=3)");
+    const auto revision = session.revision();
+
+    const std::vector<Json> questions {
+        Json::object ({ { "bars", "3..5" }, { "of", "Keys" }, { "tries", Json::array ({ "d3.active = off", "t2.vol = -6dB", "t9.vol = 0" }) } }),
+        Json::object ({ { "show", "time" } }),
+        Json::object ({ { "reference", song.getFullPathName().toStdString() }, { "referenceAt", "0:02" } }),
+        Json::object ({ { "reference", "/etc/song.wav" } }),
+        Json::object ({ { "referenceAt", "1:00" } })
+    };
+
+    std::vector<ToolResult> answers;
+    for (auto& q : questions)
+        tools.call ({ "listen", q, "agent" }, [&] (ToolResult r)
+        {
+            answers.push_back (std::move (r));
+            if (answers.size() == questions.size()) juce::MessageManager::getInstance()->stopDispatchLoop();
+        });
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    REQUIRE (answers.size() == questions.size());
+
+    const auto one = answers[0].text, time = answers[1].text, against = answers[2].text;
+    INFO (one << "\n\n" << time << "\n\n" << against);
+    CHECK (contains (one, "only t2, after its fader"));
+    CHECK_FALSE (contains (one, "tracks, LUFS"));
+    CHECK (contains (one, "\ntry 1, \"d3.active = off\": "));
+    CHECK (contains (one, "\ntry 2, \"t2.vol = -6dB\": "));
+    CHECK (contains (one, "changes: LUFS -6.0"));
+    CHECK (contains (one, "himid +"));                      // that the filter held back
+    CHECK (contains (one, "\ntry 3, \"t9.vol = 0\": error: "));
+    CHECK (contains (time, "\n\"Intro\" 1..3: -"));
+    CHECK (contains (time, "\n\"Hook\" 3..5: -"));
+    CHECK (contains (against, "\nreference \"Song.wav\" 0:02.."));
+    CHECK (contains (against, "\nthis song against it, as if equally loud: sub "));
+    CHECK (contains (answers[3].text, "agents may not use files there"));
+    CHECK (contains (answers[4].text, "needs a reference"));
+    CHECK (session.revision() == revision);
+}
+
 TEST_CASE_METHOD (Fixture, "an edit that has to be recorded answers once it is done", "[mcp]")
 {
     const auto folder = juce::File::createTempFile ("rendered");

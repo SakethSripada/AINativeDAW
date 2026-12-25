@@ -51,6 +51,18 @@ own latest change.
 r12 bars 9..17: -13.8 LUFS, short-term max -11.9, true peak -1.0 | fader/peak/LUFS: t1 Kick -3.0/-6.2/-18.1; t2 Bass -4.0/0.8/-17.0; master 0.0/-1.0/-13.8 | reduction, most: d9 Limiter on master -3.1 | over 0 dB: t2 +0.8
 ```
 
+Its other arguments, which can be combined:
+
+| Argument | Answers with |
+|---|---|
+| `show='time'` | A line for each section, or for every few bars where there are none: loudness, balance, width and the loudest tracks. Up to 256 bars |
+| `of='t3'` | Everything about this track alone, after its fader |
+| `tries=['t3.vol -= 2', 'd4.active = off']` | What each of up to 10 scripts would change, one line each. Every script runs on its own copy, so the song and its history stay as they are |
+| `reference='/samples/song.wav'` | Balance, dynamics and width held against another song, as if both were equally loud. It takes the loudest stretch of the same length, or the one from `referenceAt='1:02'` |
+
+So `listen(of='t3', tries=['d4.active = off', 'd5.active = off'])` says what each effect does to a track. Every full answer also says how
+much is lost in mono, and on a phone, whose speaker plays little below 320 Hz, and which tracks lose the most.
+
 `width` is a property of tracks, groups and the master, as in `t2.width = 60%`; a Utility does it.
 
 `listen` measures tracks after their faders and those of their groups. It leaves out what a group's

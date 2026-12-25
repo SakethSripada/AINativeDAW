@@ -10,11 +10,64 @@ using dsp::BandLevels;
 constexpr double sampleRate = 48000;
 constexpr std::array<int, MixReport::numBands + 1> bandEdges { 0, 5, 9, 13, 19, 23, 26, 30 };     // third octaves: 20, 63, 160, 400, 1600, 4000, 8000 and 20000 Hz
 
+constexpr int lowestOnPhone = 12;                   // 320 Hz
+
 float inDecibels (double energy)        { return energy > 1.0e-10 ? (float) (10.0 * std::log10 (energy)) : -100.0f; }
+
+std::unique_ptr<juce::AudioFormatReader> readerFor (const juce::File& file)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    return std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file));
 }
 
-MixAnalysis::MixAnalysis (std::unique_ptr<juce::TemporaryFile> f, std::unique_ptr<Export> e, std::set<int> among)
-    : Thread ("Measuring"), file (std::move (f)), render (std::move (e)), compared (std::move (among)) {}
+/** Calls back with each block between two samples of a file, until that returns false. */
+template <class Function>
+void read (juce::AudioFormatReader& reader, juce::int64 start, juce::int64 end, Function&& use)
+{
+    juce::AudioBuffer<float> buffer (2, 1 << 14);
+
+    for (auto position = start; position < end; position += buffer.getNumSamples())
+    {
+        const int length = (int) juce::jmin ((juce::int64) buffer.getNumSamples(), end - position);
+        reader.read (&buffer, 0, length, position, true, true);
+        if (! use (buffer.getReadPointer (0), buffer.getReadPointer (1), length)) return;
+    }
+}
+
+SoundReport measured (juce::AudioFormatReader& reader, juce::int64 start, juce::int64 end)
+{
+    dsp::SoundMeasurement measurement;
+    measurement.prepare (reader.sampleRate);
+    read (reader, start, end, [&] (const float* left, const float* right, int length) { measurement.process (left, right, length); return true; });
+    measurement.finish();
+    return SoundReport::of (measurement);
+}
+
+/** Where the loudest stretch of a length starts, to about a third of a second. */
+juce::int64 loudestStretch (juce::AudioFormatReader& reader, juce::int64 length, const std::function<bool()>& isCanceled)
+{
+    dsp::LoudnessMeter meter;
+    meter.prepare (reader.sampleRate);
+    std::vector<double> sums { 0.0 };                   // of the energy up to each block
+
+    read (reader, 0, reader.lengthInSamples, [&] (const float* left, const float* right, int samples)
+    {
+        meter.process (left, right, samples);
+        sums.push_back (sums.back() + std::pow (10.0, meter.momentary() / 10.0));
+        return ! isCanceled();
+    });
+
+    constexpr juce::int64 block = 1 << 14;
+    const auto blocks = (std::size_t) juce::jmax ((juce::int64) 1, length / block);
+    std::size_t best = 0;
+    for (std::size_t i = 0; i + blocks < sums.size(); ++i) if (sums[i + blocks] - sums[i] > sums[best + blocks] - sums[best]) best = i;
+    return (juce::int64) best * block;
+}
+}
+
+MixAnalysis::MixAnalysis (std::unique_ptr<juce::TemporaryFile> f, std::unique_ptr<Export> e, Options o)
+    : Thread ("Measuring"), file (std::move (f)), render (std::move (e)), options (std::move (o)) {}
 
 MixAnalysis::~MixAnalysis()
 {
@@ -23,7 +76,7 @@ MixAnalysis::~MixAnalysis()
     stopThread (-1);            // the render waits for the message thread at times, and being told to exit ends that
 }
 
-Result<std::unique_ptr<MixAnalysis>> MixAnalysis::create (const Project& project, std::pair<notation::Ticks, notation::Ticks> range, std::set<int> among)
+Result<std::unique_ptr<MixAnalysis>> MixAnalysis::create (const Project& project, std::pair<notation::Ticks, notation::Ticks> range, Options wanted)
 {
     auto file = std::make_unique<juce::TemporaryFile> (".wav");
     ExportOptions options;
@@ -37,9 +90,17 @@ Result<std::unique_ptr<MixAnalysis>> MixAnalysis::create (const Project& project
     auto render = Export::create (project, options);
     if (! render) return render.error();
 
-    auto analysis = std::unique_ptr<MixAnalysis> (new MixAnalysis (std::move (file), std::move (*render), std::move (among)));
+    auto analysis = std::unique_ptr<MixAnalysis> (new MixAnalysis (std::move (file), std::move (*render), std::move (wanted)));
     auto& copy = analysis->render->renderedProject();
-    const auto start = copy.edit().tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (range.first)));
+    const auto timeOf = [&] (notation::Ticks t) { return copy.edit().tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (t))); };
+    const auto start = timeOf (range.first);
+    std::vector<te::TimePosition> parts;
+
+    for (const auto part : analysis->options.parts)
+    {
+        parts.push_back (timeOf (part));
+        analysis->partStarts.push_back ((parts.back() - start).inSeconds());
+    }
 
     const auto listen = [&] (Ref ref, const std::string& name) -> te::Plugin::Ptr
     {
@@ -47,6 +108,7 @@ Result<std::unique_ptr<MixAnalysis>> MixAnalysis::create (const Project& project
         auto* tap = dynamic_cast<TrackTap*> (plugin.get());
         if (tap == nullptr) return nullptr;
         tap->setStart (start);
+        tap->setParts (parts);
         for (auto* d : copy.devicesOn (ref)) if (auto* device = dynamic_cast<devices::DevicePlugin*> (d)) tap->watch (*device);
         const auto* fader = copy.volumeOf (ref);
         copy.deviceListOf (ref)->insertPlugin (plugin, -1, nullptr);
@@ -93,46 +155,73 @@ Result<MixReport> MixAnalysis::runNow()
     if (const auto done = measureMix (report); ! done) return done.error();
     measureTracks (report);
     measureStrips (report);
+    if (const auto done = measureReference (report); ! done) return done.error();
+    return report;
+}
+
+SoundReport SoundReport::of (const dsp::SoundMeasurement& m)
+{
+    SoundReport report;
+    report.loudness = m.loudness();
+    report.loudestShortTerm = m.loudestShortTerm();
+    report.truePeak = m.truePeak();
+    report.range = m.loudnessRange();
+    report.crest = m.crest();
+    report.sideShare = m.bands().sideShare();
+    report.correlation = m.bands().correlation();
+    report.lowCorrelation = m.bands().correlation (0, bandEdges[2]);
+    report.lostInMono = -inDecibels (1.0 - report.sideShare);
+
+    // Pink noise has as much energy in every third octave.
+    double total = 0, onPhone = 0;
+    for (int b = 0; b < BandLevels::numBands; ++b)
+    {
+        total += m.bands().energy (b);
+        if (b >= lowestOnPhone) onPhone += m.bands().energy (b);
+    }
+
+    if (total <= 0) return report;
+    report.lostOnPhone = -inDecibels (onPhone / total);
+
+    for (std::size_t i = 0; i < report.bands.size(); ++i)
+    {
+        double energy = 0;
+        for (int b = bandEdges[i]; b < bandEdges[i + 1]; ++b) energy += m.bands().energy (b);
+        report.bands[i] = inDecibels ((energy / (bandEdges[i + 1] - bandEdges[i])) / (total / BandLevels::numBands));
+    }
+
     return report;
 }
 
 Status MixAnalysis::measureMix (MixReport& report) const
 {
-    const std::unique_ptr<juce::AudioFormatReader> reader (juce::WavAudioFormat().createReaderFor (file->getFile().createInputStream().release(), true));
+    const auto reader = readerFor (file->getFile());
     if (reader == nullptr) return Error { "the render could not be read back" };
+    static_cast<SoundReport&> (report) = measured (*reader, 0, reader->lengthInSamples);
 
-    dsp::SoundMeasurement mix;
-    mix.prepare (reader->sampleRate);
-    juce::AudioBuffer<float> buffer (2, 1 << 14);
-
-    for (juce::int64 position = 0; position < reader->lengthInSamples; position += buffer.getNumSamples())
+    for (std::size_t i = 0; i < partStarts.size(); ++i)
     {
-        const int length = (int) juce::jmin ((juce::int64) buffer.getNumSamples(), reader->lengthInSamples - position);
-        reader->read (&buffer, 0, length, position, true, true);
-        mix.process (buffer.getReadPointer (0), buffer.getReadPointer (1), length);
+        if (threadShouldExit()) return Error { "canceled" };
+        const auto sampleAt = [&] (double seconds) { return juce::jlimit ((juce::int64) 0, reader->lengthInSamples, (juce::int64) std::llround (seconds * reader->sampleRate)); };
+        report.parts.push_back ({ measured (*reader, sampleAt (partStarts[i]), i + 1 < partStarts.size() ? sampleAt (partStarts[i + 1]) : reader->lengthInSamples), {} });
     }
 
-    mix.finish();
-    report.loudness = mix.loudness();
-    report.loudestShortTerm = mix.loudestShortTerm();
-    report.truePeak = mix.truePeak();
-    report.range = mix.loudnessRange();
-    report.crest = mix.crest();
-    report.sideShare = mix.bands().sideShare();
-    report.correlation = mix.bands().correlation();
-    report.lowCorrelation = mix.bands().correlation (0, bandEdges[2]);
+    return Ok {};
+}
 
-    // Pink noise has as much energy in every third octave.
-    double total = 0;
-    for (int b = 0; b < BandLevels::numBands; ++b) total += mix.bands().energy (b);
+/** The mix is held against as much of the other recording as was rendered. */
+Status MixAnalysis::measureReference (MixReport& report) const
+{
+    if (! options.reference) return Ok {};
+    const auto reader = readerFor (options.reference->file);
+    if (reader == nullptr || reader->lengthInSamples < (juce::int64) reader->sampleRate) return Error { options.reference->file.getFileName().toStdString() + " could not be read, or is shorter than a second" };
 
-    for (std::size_t i = 0; i < report.bands.size(); ++i)
-    {
-        double energy = 0;
-        for (int b = bandEdges[i]; b < bandEdges[i + 1]; ++b) energy += mix.bands().energy (b);
-        report.bands[i] = total > 0 ? inDecibels ((energy / (bandEdges[i + 1] - bandEdges[i])) / (total / BandLevels::numBands)) : 0.0f;
-    }
-
+    const auto length = juce::jmin (reader->lengthInSamples, (juce::int64) std::llround (render->seconds() * reader->sampleRate));
+    const auto latest = reader->lengthInSamples - length;
+    const auto start = options.reference->start ? juce::jlimit ((juce::int64) 0, latest, (juce::int64) std::llround (*options.reference->start * reader->sampleRate))
+                                                : juce::jmin (latest, loudestStretch (*reader, length, [this] { return threadShouldExit(); }));
+    if (threadShouldExit()) return Error { "canceled" };
+    report.reference = MixReport::Reference { measured (*reader, start, start + length), (double) start / reader->sampleRate, (double) (start + length) / reader->sampleRate };
     return Ok {};
 }
 
@@ -154,17 +243,30 @@ void MixAnalysis::measureTracks (MixReport& report) const
     }
 
     for (auto* s : heard)
-        report.tracks.push_back ({ s->number, s->name, measured (*s).loudness() + te::gainToDb (s->groupGain), total > 0 ? (float) (energyOf (*s) / total) : 0.0f });
+    {
+        auto sound = SoundReport::of (measured (*s));
+        for (auto* level : { &sound.loudness, &sound.loudestShortTerm, &sound.truePeak }) *level += te::gainToDb (s->groupGain);
+        report.tracks.push_back ({ s->number, s->name, sound.loudness, total > 0 ? (float) (energyOf (*s) / total) : 0.0f, sound });
+    }
+
+    for (std::size_t i = 0; i < report.parts.size(); ++i)
+    {
+        auto& levels = report.parts[i].tracks;
+        for (auto* s : heard)
+            if (const float loudness = static_cast<TrackTap&> (*s->tap).loudnessOfPart (i) + te::gainToDb (s->groupGain); loudness > quietest) levels.emplace_back (s->number, loudness);
+        std::sort (levels.begin(), levels.end(), [] (auto& a, auto& b) { return a.second > b.second; });
+    }
 
     std::sort (report.tracks.begin(), report.tracks.end(), [] (auto& a, auto& b) { return a.loudness > b.loudness; });
 
     // What is hardly there is covered by everything, which would hide the cases that matter.
     constexpr double leastShare = 0.01;
+    const auto& among = options.among;
 
     for (auto* covered : heard)
         for (auto* by : heard)
         {
-            if (by == covered || energyOf (*covered) < total * leastShare || (! compared.empty() && (compared.count (by->number) == 0 || compared.count (covered->number) == 0))) continue;
+            if (by == covered || energyOf (*covered) < total * leastShare || (! among.empty() && (among.count (by->number) == 0 || among.count (covered->number) == 0))) continue;
             const auto m = dsp::maskingOf (measured (*covered).bands(), measured (*by).bands(), covered->groupGain, by->groupGain);
             if (m.share > 0) report.covers.push_back ({ by->number, covered->number, m.lowest, m.highest, m.share });
         }
