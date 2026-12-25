@@ -3,6 +3,7 @@
 #include "engine/EngineHost.h"
 #include "ui/library/Adding.h"
 #include "ui/library/Picker.h"
+#include "ui/devices/plugins/PluginsMenu.h"
 #include "ui/devices/DevicesView.h"
 #include "ui/devices/frame/DeviceWindow.h"
 #include "ui/devices/plugins/PluginWindow.h"
@@ -14,7 +15,7 @@
 namespace daw::ui
 {
 MainView::MainView (commands::Session& session, Transport& transport, Host h)
-    : workspace (session, transport, clock), app (std::move (h)), transportBar (workspace, [this] (Action a) { perform (a); }),
+    : workspace (session, transport, clock), app (std::move (h)), transportBar (workspace, [this] (Action a) { perform (a); }, [this] { return pluginsMenu (workspace, *this); }),
       allViews (app.layouts != nullptr ? *app.layouts : ownLayouts), lastFocused { View::song }
 {
     setTitle ("Main window");
@@ -53,6 +54,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     menus.templates = app.templates;
     menus.onTemplate = app.newFromTemplate;
     menus.recentSongs = app.recentSongs;
+    menus.plugins = [this] { return pluginsMenu (workspace, *this); };
     menuBar.setModel (&menus);
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
@@ -174,7 +176,7 @@ void MainView::viewsChanged (bool)
 
     if (review != nullptr) review->setOpen (allViews.isInFront (View::proposals));
     transportBar.setReviewState (allViews.isInFront (View::proposals), review != nullptr ? review->waiting() : 0);
-    transportBar.setBrowserOpen (allViews.isInFront (View::library));
+    transportBar.setOpenViews (inFront);
     workspace.hints.setViews (inFront);
     hints.refresh();
     commands.commandStatusChanged();

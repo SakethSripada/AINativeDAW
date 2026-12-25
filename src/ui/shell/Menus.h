@@ -19,15 +19,21 @@ public:
     /** What "Open recent" opens, made each time. Without it the row isn't there. */
     std::function<juce::PopupMenu()> recentSongs;
 
+    /** The whole menu of plugins, made each time. Without it there is none. */
+    std::function<juce::PopupMenu()> plugins;
+    static constexpr const char* pluginsName = "Plugins";
+
     juce::StringArray getMenuBarNames() override
     {
         juce::StringArray names;
         for (auto& a : allActions()) if (*a.menu != 0) names.addIfNotAlreadyThere (a.menu);
+        if (plugins != nullptr) names.insert (names.indexOf ("View"), pluginsName);
         return names;
     }
 
     juce::PopupMenu getMenuForIndex (int, const juce::String& name) override
     {
+        if (name == pluginsName) return plugins();
         juce::PopupMenu menu;
 
         for (auto& a : allActions())

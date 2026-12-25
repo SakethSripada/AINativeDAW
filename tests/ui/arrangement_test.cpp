@@ -239,12 +239,12 @@ TEST_CASE_METHOD (Song, "the scene agrees with a fresh one after every kind of e
     }
 }
 
-TEST_CASE_METHOD (Song, "swiping over mute buttons is one step", "[ui][tracks][gesture]")
+TEST_CASE_METHOD (Song, "swiping over the lights is one step", "[ui][tracks][gesture]")
 {
     auto& list = view->song().trackList();
     selection().setTrack (kick);
-    const int x = list.getWidth() - 45;
-    const auto y = [&] (int track) { return canvas().layout.rowOf (track)->y + 14; };
+    const int x = 50;
+    const auto y = [&] (int track) { return canvas().layout.rowOf (track)->y + 38; };
     const auto revision = session.revision();
     drag (list, { x, y (kick) }, { x, y (lead) });
     CHECK (scene().track (kick)->mute);

@@ -10,7 +10,7 @@ enum class Icon
     pencil, pointer, scissors, mute, plus, cross, copy, maximize, minimize, panelBottom, panelLeft, panelRight, magnet, music, bin, zoomIn, zoomOut,
     link, check, settings, power, headphones, ellipsis, openWindow, package, cable, keyboard,
     library, star, heart, history, plug, audioFile, emptyTrack, pulse, guitar, wind, singer, sparkles, pause, volume,
-    steps, notes, mixer, devices, arrange, metronome, automation, bassWave, more, brush        // drawn for this application
+    steps, notes, mixer, devices, arrange, metronome, automation, bassWave, more, brush, save        // drawn for this application
 };
 
 /** Draws an icon as strokes, or filled for transport symbols. Outlines are kept for each size. */

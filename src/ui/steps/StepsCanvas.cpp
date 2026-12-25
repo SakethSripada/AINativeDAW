@@ -2,6 +2,7 @@
 #include "commands/TrackSound.h"
 #include "library/Catalog.h"
 #include "notation/Pitch.h"
+#include "ui/controls/TrackSwitches.h"
 #include "ui/controls/Knob.h"
 #include "ui/review/MarkPainter.h"
 #include "ui/theme/Surface.h"
@@ -40,9 +41,6 @@ void StepsCanvas::rebuild()
 
     if (const auto* p = pattern())
         for (int track : p->channels) addRows (*p, track);
-
-    const auto colorOf = [this] (const Row& row) { const auto* t = workspace.scene.track (row.track); return t != nullptr ? t->color : juce::Colour(); };
-    hasSeveralColors = std::adjacent_find (rows.begin(), rows.end(), [&] (auto& a, auto& b) { return colorOf (a) != colorOf (b); }) != rows.end();
     repaint();
 }
 
@@ -182,10 +180,7 @@ void StepsCanvas::paintHeader (juce::Graphics& g, int index)
 
     // The steps already show the color, unless there are several to tell apart.
     const auto faint = isCurrent ? color::text2 : color::text3;
-    const auto center = row.getCentre().withX (12).toFloat();
-    const auto dot = over (Part::mute) ? color::text : isSilent ? faint : hasSeveralColors ? t->color : color::on;
-    g.setColour (dot);
-    if (isSilent) g.drawEllipse (juce::Rectangle<float> (5.8f, 5.8f).withCentre (center), 1.2f); else drawDot (g, center, 7.0f, dot);
+    drawLamp (g, juce::Rectangle<int> (18, 18).withCentre ({ 12, row.getCentreY() }), ! t->mute, t->isSilenced, over (Part::mute));
 
     g.setColour (isSilent ? faint : color::text);
     drawText (g, shownRow.name, isCurrent ? TextStyle::strong : TextStyle::body, row.withLeft (nameX).withRight (panArea (row).getX() - 4));

@@ -170,15 +170,15 @@ juce::Rectangle<int> MixerStrip::toggleArea (Part part) const
 {
     if (isMaster()) return {};
 
-    // Narrow strips have no room for a third. Groups can't be recorded, but keep the place so
-    // that the others stay in line.
+    // Narrow strips have no room for a third. Groups can't be recorded, but the others stay in
+    // line.
     const bool hasArm = ! isNarrow();
     const auto* t = workspace.scene.track (channel);
     if (part == Part::arm && (! hasArm || t == nullptr || t->isGroup)) return {};
 
     const auto area = layout().toggles;
     const int count = hasArm ? 3 : 2, width = juce::jmin (24, area.getWidth() / count);
-    const int place = part == Part::arm ? 0 : part == Part::mute ? count - 2 : count - 1;
+    const int place = part == Part::mute ? 0 : part == Part::solo ? 1 : 2;       // as in the song
     return area.withWidth (width).translated (place * width, 0);
 }
 

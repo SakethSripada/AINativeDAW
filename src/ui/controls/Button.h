@@ -48,12 +48,6 @@ private:
     std::function<juce::PopupMenu()> makeMenu;
 };
 
-/** The one body that the letters of a track (R, M, S) share. Draw it first, around all of them. */
-void drawLetterGroup (juce::Graphics&, juce::Rectangle<int> around);
-/** One of the letters. It has a face of its own only when it is on or under the pointer. The
-    outline says that another track's solo has silenced this one. */
-void drawLetterToggle (juce::Graphics&, juce::Rectangle<int> area, const char* letter, bool isOn, juce::Colour onColor, bool isHovered, bool isOutlined);
-
 /** The ring that marks keyboard focus, for controls that draw it inside their own area. Mouse
     clicks don't show it. Buttons, dropdowns and knobs have theirs around them, from
     LookAndFeel; a component asks for that with setHasFocusOutline (true). */

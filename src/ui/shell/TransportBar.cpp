@@ -1,13 +1,23 @@
 #include "TransportBar.h"
+#include "ui/shell/Views.h"
 
 namespace daw::ui
 {
 namespace
 {
 constexpr int exportWidth = 84;      // room for "Export 100%"
+constexpr int viewWidth = 32;
 constexpr int capsuleHeight = 32, capsuleInset = 2;
 enum LoopChoice { song = 1, bars, clip };
-constexpr int narrowWindow = 1200;    // below this everything only fits closer together
+
+/** From the first width on the views have their names. Below the second everything stands closer together and a
+    word goes, below the third the views are
+    left to their tabs and keys, and below the last what else can wait goes too. */
+constexpr int wideWindow = 1780, narrowWindow = 1500, withoutViews = 1330, smallWindow = 1260;
+constexpr std::array viewRow { View::song, View::steps, View::notes, View::sound, View::mixer };
+constexpr std::array viewNames { "Song", "Steps", "Piano roll", "Sound", "Mixer" };
+
+Button buttonFor (View v)      { return { findAction (Views::actionOf (v))->name, Views::iconOf (v), {}, Button::Face::cell }; }
 }
 
 TransportBar::MasterMeter::MasterMeter (Workspace& w) : workspace (w)
@@ -47,13 +57,15 @@ Hint TransportBar::MasterMeter::hintAt (juce::Point<int>, juce::ModifierKeys)
 }
 
 //==============================================================================
-TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
-    : workspace (w), perform (std::move (p)), readout (w),
+TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p, std::function<juce::PopupMenu()> pluginsMenu)
+    : workspace (w), perform (std::move (p)),
+      views { buttonFor (viewRow[0]), buttonFor (viewRow[1]), buttonFor (viewRow[2]), buttonFor (viewRow[3]), buttonFor (viewRow[4]) }, readout (w), tap (w),
       meter (w), master (ValueSpec::level ("Master level"), Knob::Size::bar)
 {
     setOpaque (true);
     setTitle ("Transport");
-    for (auto* c : std::initializer_list<juce::Component*> { &browser, &toStart, &play, &record, &loop, &loopChoice, &readout, &metronome, &metronomeMenu, &typing, &undo, &redo, &exportButton, &review, &meter, &master }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &browser, &toStart, &play, &record, &loop, &loopChoice, &readout, &metronome, &metronomeMenu, &typing, &tap, &save, &undo, &redo, &plugins, &exportButton, &history, &review, &meter, &master }) addAndMakeVisible (c);
+    for (auto& v : views) addAndMakeVisible (v);
 
     const auto connect = [this] (Button& b, Action a)
     {
@@ -71,6 +83,11 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
     connect (exportButton, Action::exportAudio);
     connect (review, Action::showReview);
     connect (browser, Action::toggleBrowser);
+    connect (save, Action::save);
+    connect (history, Action::showHistory);
+    for (std::size_t i = 0; i < views.size(); ++i) connect (views[i], Views::actionOf (viewRow[i]));
+    plugins.setTooltip ("Add an instrument, effect or plugin, or open one of the song");
+    plugins.setMenu (std::move (pluginsMenu));
     record.setTooltip (tooltipFor (Action::record) + "\nRecords the tracks that are ready, or else the current one");
     typing.setTooltip (tooltipFor (Action::typingKeyboard) + "\nLetters play notes instead of being shortcuts");
     for (auto* b : { &play, &record }) b->setFilledIcon (true);
@@ -169,6 +186,14 @@ void TransportBar::update()
     redo.setEnabled (workspace.session.canRedo());
 }
 
+void TransportBar::setOpenViews (const std::vector<View>& open)
+{
+    const auto light = [&] (Button& b, View v) { b.setToggleState (std::find (open.begin(), open.end(), v) != open.end(), juce::dontSendNotification); };
+    light (browser, View::library);
+    light (history, View::history);
+    for (std::size_t i = 0; i < views.size(); ++i) light (views[i], viewRow[i]);
+}
+
 void TransportBar::setReviewState (bool isOpen, int numWaiting)
 {
     review.setToggleState (isOpen, juce::dontSendNotification);
@@ -200,20 +225,31 @@ void TransportBar::paint (juce::Graphics& g)
     drawRaised (g, capsule.toFloat(), shade::capsule, size::radiusSheet);
     g.setColour (juce::Colours::white.withAlpha (0.055f));
     g.fillRect (capsule.reduced (0, 1).withX (play.getX()).withWidth (play.getWidth()));
+    if (! viewGroup.isEmpty()) drawSunk (g, viewGroup.toFloat(), size::radiusControl);
 }
 
 void TransportBar::resized()
 {
-    const bool isNarrow = getWidth() < narrowWindow;
+    const int width = getWidth();
+    const bool isNarrow = width < narrowWindow, isSmall = width < smallWindow, hasViews = width >= withoutViews;
     const int groupGap = isNarrow ? size::inset : size::groupGap, option = isNarrow ? 28 : 32;
     auto area = getLocalBounds().reduced (size::inset, 0);
-    const auto place = [&] (juce::Component& c, int width, int height, int gapAfter = 2)
+    const auto place = [&] (juce::Component& c, int w, int height, int gapAfter = 2)
     {
-        c.setBounds (area.removeFromLeft (width).withSizeKeepingCentre (width, height));
+        c.setBounds (area.removeFromLeft (w).withSizeKeepingCentre (w, height));
         area.removeFromLeft (gapAfter);
     };
 
+    const auto widthOf = [] (const Button& b) { return juce::jmax (viewWidth, b.idealWidth()); };
+
+    for (auto* b : { &save, &history, static_cast<Button*> (&tap) }) b->setVisible (! isSmall);
+    for (auto& v : views) v.setVisible (hasViews);
+    plugins.setLabel (isNarrow ? "" : "Plugins");
+
     place (browser, 30, 28, size::relatedGap);
+    if (! isSmall) place (save, 28, 28);
+    place (undo, 28, 28);
+    place (redo, 28, 28, groupGap - 4);
 
     // The keys share one body, so there is nothing between them.
     capsule = area.withHeight (capsuleHeight).withY ((getHeight() - capsuleHeight) / 2);
@@ -223,22 +259,38 @@ void TransportBar::resized()
     area.removeFromLeft (capsuleInset + 4);
     place (loopChoice, 108, size::controlHeight, 12);
 
-    place (readout, isNarrow ? Readout::tightWidth : Readout::idealWidth, 36, groupGap - 4);
+    place (readout, isNarrow ? Readout::tightWidth : Readout::idealWidth, 36, 6);
+    if (! isSmall) place (tap, 40, 28, groupGap - 4);
     place (metronome, option, 30, 0);
-    place (metronomeMenu, 24, 30, 6);
+    place (metronomeMenu, 24, 30, 2);
     place (typing, option, 30);
 
-    const auto placeRight = [&] (juce::Component& c, int width, int height, int gapBefore = 2)
+    const auto placeRight = [&] (juce::Component& c, int w, int height, int gapBefore = 2)
     {
-        c.setBounds (area.removeFromRight (width).withSizeKeepingCentre (width, height));
+        c.setBounds (area.removeFromRight (w).withSizeKeepingCentre (w, height));
         area.removeFromRight (gapBefore);
     };
 
-    placeRight (review, 30, 28, 8);
+    placeRight (review, 30, 28);
+    if (! isSmall) placeRight (history, 30, 28);
+    area.removeFromRight (6);
     placeRight (master, 32, 32, 8);
-    placeRight (meter, juce::jlimit (70, 190, area.getWidth() - 90 - exportWidth - 12), 30, 12);
-    placeRight (exportButton, exportWidth, 24, groupGap);
-    placeRight (redo, 28, 28);
-    placeRight (undo, 28, 28);
+
+    // Whatever the others leave is the meter's, up to where it says nothing more.
+    int cellsWidth = 0;
+    for (std::size_t i = 0; i < views.size(); ++i)
+    {
+        views[i].setLabel (width >= wideWindow ? viewNames[i] : "");
+        cellsWidth += widthOf (views[i]);
+    }
+
+    const int viewsWidth = hasViews ? cellsWidth + 4 + groupGap : 0, pluginsWidth = isNarrow ? 32 : 94;
+    placeRight (meter, juce::jlimit (60, 190, area.getWidth() - viewsWidth - pluginsWidth - exportWidth - 3 * groupGap), 30, groupGap);
+    placeRight (exportButton, exportWidth, 24, size::relatedGap);
+    placeRight (plugins, pluginsWidth, 24, groupGap);
+
+    viewGroup = hasViews ? area.withSizeKeepingCentre (viewsWidth - groupGap, 28) : juce::Rectangle<int>();
+    auto cells = viewGroup.reduced (2);
+    for (auto& v : views) v.setBounds (cells.removeFromLeft (widthOf (v)));
 }
 }

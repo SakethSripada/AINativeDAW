@@ -1,4 +1,5 @@
 #include "MixerStrip.h"
+#include "ui/controls/TrackSwitches.h"
 #include "ui/theme/Icons.h"
 
 namespace daw::ui
@@ -64,10 +65,9 @@ void MixerStrip::paint (juce::Graphics& g)
         const auto isOver = [&] (Part part) { return hovered.part == part || pressed.part == part; };
         const auto cell = [&] (Part part) { return toggleArea (part).reduced (0, 1); };
         const auto arm = cell (Part::arm);
-        drawLetterGroup (g, cell (Part::solo).getUnion (arm.isEmpty() ? cell (Part::mute) : arm));
-        if (! arm.isEmpty()) drawLetterToggle (g, arm, "R", workspace.recording.isArmed (channel), color::record, isOver (Part::arm), false);
-        drawLetterToggle (g, cell (Part::mute), "M", t->mute, color::mute, isOver (Part::mute), t->isSilenced);
-        drawLetterToggle (g, cell (Part::solo), "S", t->solo, color::solo, isOver (Part::solo), false);
+        if (! arm.isEmpty()) drawRecordSwitch (g, arm, workspace.recording.isArmed (channel), isOver (Part::arm));
+        drawLamp (g, cell (Part::mute), ! t->mute, t->isSilenced, isOver (Part::mute));
+        drawSoloSwitch (g, cell (Part::solo), t->solo, isOver (Part::solo));
     }
 }
 

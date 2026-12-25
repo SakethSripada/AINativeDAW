@@ -38,6 +38,8 @@ clip.add(b, at=1, notes='C4@1:4'))")
     int top (int track)                     { const auto* row = layout().rowOf (track); REQUIRE (row != nullptr); return row->y - view->song().viewState().top(); }
     juce::Point<int> name (int track)       { return { 60, top (track) + 14 }; }
 
+    juce::Point<int> light (int track)      { return { 50, top (track) + 38 }; }
+
     std::string order()
     {
         std::string text;
@@ -51,28 +53,42 @@ clip.add(b, at=1, notes='C4@1:4'))")
 };
 }
 
-TEST_CASE_METHOD (Tracks, "a click on a row selects and never moves the fader, only its handle does", "[ui][tracks]")
+TEST_CASE_METHOD (Tracks, "a click on a row selects, and only a drag of its knob moves the level", "[ui][tracks]")
 {
     REQUIRE (session.run ("t1.vol = -6", {}));
     const auto revision = session.revision();
-    for (int x = 4; x < list().getWidth() - 75; x += 3)
+    for (int x = 4; x < list().getWidth() - 8; x += 3)
     {
-        // Along the rail, except where the handle is.
-        const juce::Point<int> p { x, top (a) + 33 };
-        const auto hint = list().hintAt (p, {}).subject;
-        if (hint.contains ("dB") || hint.contains ("automation")) continue;
+        const juce::Point<int> p { x, top (a) + 18 };
         selection().setTrack (d);
         click (list(), p);
         CHECK (selection().track() == a);
     }
     CHECK (session.revision() == revision);
 
-    int handle = 0;
-    for (int x = 40; x < list().getWidth(); ++x) if (list().hintAt ({ x, top (a) + 33 }, {}).subject.contains ("dB")) { handle = x + 4; break; }
-    REQUIRE (handle > 0);
-    drag (list(), { handle, top (a) + 33 }, { handle - 20, top (a) + 33 });
+    int knob = 0;
+    for (int x = 40; x < list().getWidth(); ++x) if (list().hintAt ({ x, top (a) + 33 }, {}).subject.contains ("dB")) { knob = x + 4; break; }
+    REQUIRE (knob > 0);
+    drag (list(), { knob, top (a) + 33 }, { knob, top (a) + 63 });
     CHECK (scene().track (a)->volume < -8.0);
     CHECK (session.revision() == revision + 1);
+}
+
+TEST_CASE_METHOD (Tracks, "a right click on the light hears only this track, and the next one brings the others back", "[ui][tracks]")
+{
+    list().mouseDown (event (list(), light (a), light (a), juce::ModifierKeys::rightButtonModifier));
+    CHECK (scene().isHeard (a));
+    CHECK_FALSE (scene().isHeard (d));
+    list().mouseDown (event (list(), light (a), light (a), juce::ModifierKeys::rightButtonModifier));
+    CHECK (scene().isHeard (d));
+}
+
+TEST_CASE_METHOD (Tracks, "the colored part of a row opens its sound", "[ui][tracks]")
+{
+    REQUIRE_FALSE (view->views().isInFront (View::sound));
+    click (list(), { 20, top (a) + 28 });
+    CHECK (view->views().isInFront (View::sound));
+    CHECK (selection().track() == a);
 }
 
 TEST_CASE_METHOD (Tracks, "pan is in the row", "[ui][tracks]")
@@ -96,9 +112,9 @@ TEST_CASE_METHOD (Tracks, "several tracks are selected and changed at once", "[u
     click (list(), name (d), ctrl);
     CHECK (selection().tracks() == std::vector { a, d });
 
-    // The letters of one of them stand for all.
+    // The lights of one of them stand for all.
     const auto revision = session.revision();
-    click (list(), { list().getWidth() - 45, top (d) + 14 });
+    click (list(), light (d));
     CHECK (scene().track (a)->mute);
     CHECK (scene().track (d)->mute);
     CHECK_FALSE (scene().track (e)->mute);
@@ -197,7 +213,7 @@ TEST_CASE_METHOD (Tracks, "the menu of a track acts on all that are selected", "
 TEST_CASE_METHOD (Tracks, "Alt and S hears only one track and brings back the solos", "[ui][tracks]")
 {
     REQUIRE (session.run ("t5.solo = on; t6.solo = on", {}));
-    const juce::Point<int> s { list().getWidth() - 24, top (a) + 14 };
+    const auto s = light (a).translated (22, 0);
     click (list(), s, alt);
     CHECK (scene().track (a)->solo);
     CHECK_FALSE (scene().track (d)->solo);

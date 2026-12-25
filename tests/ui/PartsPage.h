@@ -6,6 +6,7 @@
 #include "ui/controls/Knob.h"
 #include "ui/controls/Meter.h"
 #include "ui/controls/TabStrip.h"
+#include "ui/controls/TrackSwitches.h"
 #include "ui/devices/ParameterControls.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/TrackColors.h"
@@ -108,11 +109,10 @@ public:
         drawSunk (g, press, size::radiusControl, shade::facePress.top);
         word ("Pressed", press, color::text);
 
-        const juce::Rectangle<int> letters (620, 41, 57, 16);
-        drawLetterGroup (g, letters);
-        drawLetterToggle (g, letters.withWidth (19), "R", false, color::record, false, false);
-        drawLetterToggle (g, letters.withWidth (19).translated (19, 0), "M", true, color::mute, false, false);
-        drawLetterToggle (g, letters.withWidth (19).translated (38, 0), "S", false, color::solo, true, false);
+        const juce::Rectangle<int> first (560, 40, 22, 18);
+        for (int i : { 0, 1, 2 }) drawLamp (g, first.translated (i * 22, 0), i != 1, i == 2, false);
+        for (int i : { 0, 1 })    drawSoloSwitch (g, first.translated (66 + i * 22, 0), i == 1, false);
+        for (int i : { 0, 1 })    drawRecordSwitch (g, first.translated (110 + i * 22, 0), i == 1, false);
 
         paintMenu (g);
         paintBlocks (g);

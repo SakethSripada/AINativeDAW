@@ -43,7 +43,8 @@ b.vol = -6)")
 
     juce::Point<int> mute (int channel)
     {
-        return strip (channel).layout().toggles.getCentre();        // between record and solo
+        const auto toggles = strip (channel).layout().toggles;
+        return toggles.getCentre().withX (toggles.getX() + 6);          // the first
     }
 
     static constexpr int left = juce::ModifierKeys::leftButtonModifier;
@@ -235,11 +236,11 @@ TEST_CASE_METHOD (Mix, "effects from the library go between the slots of a strip
     CHECK (scene().devicesOn (2)[0].type == "wavetable");
 }
 
-TEST_CASE_METHOD (Mix, "the first switch of a strip gets its track ready to record", "[ui][mixer]")
+TEST_CASE_METHOD (Mix, "the last switch of a strip gets its track ready to record", "[ui][mixer]")
 {
     REQUIRE (session.run ("device.add(t1, 'drum')", {}));
     const auto toggles = strip (1).layout().toggles;
-    const juce::Point<int> arm { toggles.getX() + 4, toggles.getCentreY() };
+    const juce::Point<int> arm { toggles.getX() + 2 * juce::jmin (24, toggles.getWidth() / 3) + 6, toggles.getCentreY() };
     const auto revision = session.revision();
     click (strip (1), arm);
     CHECK (view->state().recording.isArmed (1));

@@ -31,7 +31,7 @@ public:
     {
         text = said;
         const int width = juce::roundToInt (std::ceil (textWidth (text, TextStyle::small))) + 14;
-        setBounds (juce::jmin (subject.getCentreX() - width / 2, rightLimit - width), subject.getBottom() + 2, width, 14);
+        setBounds (juce::jmin (subject.getCentreX() - width / 2, rightLimit - width), subject.getBottom(), width, 14);
         setVisible (true);
         toFront (false);
     }

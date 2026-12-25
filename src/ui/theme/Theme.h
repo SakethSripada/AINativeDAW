@@ -61,6 +61,7 @@ inline const juce::Colour proposalDim   { 0xff17362f };
 inline const juce::Colour record        { 0xffe5484d };
 inline const juce::Colour mute          { 0xffe0a13c };
 inline const juce::Colour solo          { 0xff6fb1e0 };
+inline const juce::Colour lamp          { 0xffa3d468 };     // the light of a track that is on
 
 inline const juce::Colour meterLow      { 0xffa7b3a8 };
 inline const juce::Colour meterMid      { 0xffe3c45e };

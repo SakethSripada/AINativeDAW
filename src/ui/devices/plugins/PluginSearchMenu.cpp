@@ -14,7 +14,7 @@ juce::String pluginStatus (Workspace& w)
     return "Looking for plugins, " + juce::String (juce::roundToInt (now.done * 100.0f)) + "%" + (name.isEmpty() ? juce::String() : ", " + name);
 }
 
-void showPluginSearchMenu (Workspace& w)
+juce::PopupMenu pluginSearchMenu (Workspace& w)
 {
     auto& library = plugins::PluginLibrary::of (w.session.project().edit().engine);
     juce::PopupMenu menu;
@@ -50,6 +50,11 @@ void showPluginSearchMenu (Workspace& w)
         menu.addSubMenu (juce::String (blocked.size()) + " blocked", list);
     }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
+    return menu;
+}
+
+void showPluginSearchMenu (Workspace& w)
+{
+    pluginSearchMenu (w).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
 }
 }

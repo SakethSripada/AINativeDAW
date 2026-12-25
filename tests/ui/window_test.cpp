@@ -1,4 +1,5 @@
 #include "UiFixture.h"
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 using namespace daw;
@@ -9,7 +10,7 @@ TEST_CASE ("the parts of the window lie apart, also in the smallest one", "[ui][
     test::UiFixture window { "track.add('Kick')" };
     auto& view = *window.view;
 
-    for (const auto [width, height] : { std::pair (1600, 1000), std::pair (1100, 700) })
+    for (const auto [width, height] : { std::pair (1920, 1080), std::pair (1600, 1000), std::pair (1440, 900), std::pair (1300, 800), std::pair (1260, 760), std::pair (1100, 700) })
     {
         view.setSize (width, height);
         const auto areaOf = [&] (View v) { auto* g = view.layoutHost().groupOf (v); return view.getLocalArea (g->getParentComponent(), g->getBounds()); };
@@ -24,8 +25,10 @@ TEST_CASE ("the parts of the window lie apart, also in the smallest one", "[ui][
         for (int i = 0; i < parts.size(); ++i)
         {
             INFO (parts[i]->getTitle() << " at a width of " << width);
+            if (! parts[i]->isVisible()) continue;
             CHECK (parts[i]->getWidth() >= 24);
-            for (int other = 0; other < i; ++other) CHECK_FALSE (parts[i]->getBounds().intersects (parts[other]->getBounds()));
+            CHECK (bar->getLocalBounds().contains (parts[i]->getBounds()));
+            for (int other = 0; other < i; ++other) if (parts[other]->isVisible()) CHECK_FALSE (parts[i]->getBounds().intersects (parts[other]->getBounds()));
         }
     }
 }
@@ -102,4 +105,26 @@ TEST_CASE ("what is looped is named by what is there", "[ui][window]")
     REQUIRE (ui.session.run ("clip.delete(c2)", {}));
     ui.view->frameClock().tick (1.0);
     CHECK (choice->shownText() == "Song");
+}
+
+TEST_CASE ("tapping sets the tempo once the taps have stopped, as one step", "[ui][window]")
+{
+    test::UiFixture ui;
+    ui.view->setSize (1600, 1000);
+    auto* tap = test::UiFixture::find<TapTempo> (*ui.view);
+    REQUIRE (tap != nullptr);
+    const auto revision = ui.session.revision();
+
+    // Too few say nothing.
+    tap->tap (0.0);
+    tap->tap (500.0);
+    tap->finish();
+    CHECK (ui.session.revision() == revision);
+
+    // After a pause the ones before it no longer count.
+    for (double at : { 10000.0, 20000.0, 20402.0, 20798.0, 21200.0 }) tap->tap (at);
+    CHECK (tap->heard() == Catch::Approx (150.0).margin (0.01));
+    tap->finish();
+    CHECK (ui.view->state().scene.tempo() == 150.0);
+    CHECK (ui.session.revision() == revision + 1);
 }

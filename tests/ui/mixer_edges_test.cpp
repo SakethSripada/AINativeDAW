@@ -134,7 +134,7 @@ TEST_CASE_METHOD (Edges, "drums that are in view stay when they are grouped", "[
 TEST_CASE_METHOD (Edges, "Escape ends a swipe and a dragged insert until the button is pressed again", "[ui][mixer]")
 {
     auto& s = strip (1);
-    const auto mute = s.layout().toggles.getCentre();
+    const auto mute = s.layout().toggles.getCentre().withX (s.layout().toggles.getX() + 6);
     s.mouseDown (event (s, mute, mute));
     CHECK (scene().track (1)->mute);
     CHECK (mixer().stepBack());

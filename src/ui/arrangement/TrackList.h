@@ -41,12 +41,12 @@ public:
     juce::Rectangle<int> newTrackStrip() const override;
 
 private:
-    enum class Part { none, name, arm, mute, solo, fader, pan, fold, edge, automation, silence };
+    enum class Part { none, name, tile, arm, mute, solo, level, pan, fold, edge, automation, silence };
 
     /** Where the parts of one header are, in this component's coordinates. */
     struct Places
     {
-        juce::Rectangle<int> row, icon, name, arm, mute, solo, fader, handle, level, pan, fold, count, automation, silence, meter;
+        juce::Rectangle<int> row, tile, name, arm, mute, solo, level, pan, fold, count, automation, silence, meter;
         Places (const ArrangementLayout::Row&, const TrackItem&, commands::Silence, int scrollY, int width);
         static juce::Rectangle<int> meterOf (juce::Rectangle<int> row);
         Part at (juce::Point<int>) const;
@@ -101,6 +101,9 @@ private:
     void showLaneMenu (const ArrangementLayout::Lane&);
     void paintPlate (juce::Graphics&, juce::Rectangle<int> row) const;
     static void paintMark (juce::Graphics&, juce::Rectangle<int> row, int depth, juce::Colour);
+    void paintSwitches (juce::Graphics&, const TrackItem&, const Places&) const;
+    void paintValues (juce::Graphics&, const TrackItem&, const Places&) const;
+    bool isUnderPointer (int track, Part part) const           { return hovered == Hovered { track, part } || pressed == Hovered { track, part }; }
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&);
     void paintTrack (juce::Graphics&, const TrackItem&, const Places&);
     void toggle (int track, Part);

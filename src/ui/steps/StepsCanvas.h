@@ -81,7 +81,6 @@ private:
     FineDrag knobDrag;
     ValueSpec levelSpec = ValueSpec::level ("Level"), panSpec = ValueSpec::pan ("Pan");
     int startVelocity = 100, playingStep = -1;
-    bool hasSeveralColors = false;
     std::map<std::string, std::map<int, std::string>> kits;         // the names of their drums, by sound
 
     const PatternItem* pattern() const      { return shown.item(); }
