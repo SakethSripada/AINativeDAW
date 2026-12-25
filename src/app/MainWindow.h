@@ -9,6 +9,7 @@
 #include "engine/Exporter.h"
 #include "commands/Templates.h"
 #include "mcp/AgentAccess.h"
+#include "plugins/PluginLibrary.h"
 #include "ui/shell/MainView.h"
 #include "ui/support/FileDialog.h"
 
@@ -49,6 +50,7 @@ private:
     std::unique_ptr<Autosave> autosave;
     Exporter exporter;
     mcp::AgentAccess agents { exporter };               // after the document, which must outlive it
+    std::vector<plugins::PluginLibrary::Crashed> crashedPlugins;   // that nobody has decided about yet
     bool isRecoveryPostponed = false;                   // until the next start
     std::optional<Error> connectionProblem;             // why agents can't connect
     std::unique_ptr<ToolWindow> settingsWindow, exportWindow, creditsWindow, shortcutsWindow, aboutWindow;

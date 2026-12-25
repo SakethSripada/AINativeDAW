@@ -63,7 +63,7 @@ What the reasons mean:
 | there is no program in it | The installation is incomplete. Install it again |
 | words of the system, such as a missing library | Install what it names, or the plugin again |
 | crashed, or didn't answer | Open it once in the maker's own program, if there is one: it may wait for a license. Update it, then try it again |
-| crashed this program while it was loaded | Update it, then try it again. Your songs keep its settings meanwhile |
+| crashed this program | Update it, then try it again. Your songs keep its settings meanwhile |
 
 ## Blocked plugins
 
@@ -71,7 +71,8 @@ What the reasons mean:
 
 - it crashed or did not answer while it was examined;
 - nothing in it could be loaded, with the reason. LV2 bundles without a plugin are passed over, since many only hold presets;
-- it took the program down while a song loaded it. The next start opens the song without it.
+- it took the program down while a song loaded it. The next start opens the song without it;
+- it took the program down later, and you chose not to use it any more.
 
 `plugin.retry('name')` examines one again, and so does the search once its file has changed.
 
@@ -79,7 +80,8 @@ A song keeps the settings of a plugin that is missing or blocked, and says why. 
 missing instrument is silent. The program says which are missing when the song is opened. Either comes back with its settings
 as soon as a search finds it.
 
-A plugin that crashes while the song **plays** still takes the program down. The song is offered again from its last automatic copy.
+A plugin that crashes while the song **plays**, or in its window, still takes the program down. The next start says which one it
+was, lets you stop using it, and offers the song again from its last automatic copy.
 [What it would take to change that](plugin-processes.md).
 
 ## What was tried

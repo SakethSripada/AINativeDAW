@@ -22,7 +22,7 @@ struct Blocked
         crashed,            // while it was examined
         hung,
         unusable,           // nothing in it could be loaded, for example because it is made for another system
-        crashedHere         // it took this program down while a project loaded it
+        crashedHere         // it took this program down
     };
 
     juce::String name, file, format;
@@ -113,6 +113,11 @@ public:
 
     /** Lets it be used again. The next search examines it. */
     Result<Blocked> unblock (std::string_view name);
+
+    /** What the program was in when it crashed before, each told once. It goes on being used: a crash while a song plays
+        may never come again. A file with several plugins doesn't say which of them it was. */
+    struct Crashed { juce::String name; std::vector<juce::PluginDescription> plugins; };
+    std::vector<Crashed> takeCrashed();
 
     /** For a plugin that crashed this program: it isn't used until it is unblocked or its file changes. */
     void refuse (const juce::PluginDescription&);

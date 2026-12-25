@@ -231,7 +231,7 @@ TEST_CASE_METHOD (Fixture, "a plugin that took the program down isn't loaded aga
 
     REQUIRE (next.blocked().size() == 1);
     CHECK (next.blocked().front().name == "Test Tone");
-    CHECK_THAT (next.blocked().front().explanation(), ContainsSubstring ("while it was loaded"));
+    CHECK_THAT (next.blocked().front().explanation(), ContainsSubstring ("crashed this program"));
 
     // The project opens without it, and keeps its settings.
     library.refuse (tone);

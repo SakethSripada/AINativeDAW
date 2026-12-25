@@ -122,6 +122,7 @@ void CLAP_ABI reset (const clap_plugin* p)          { self (p).held.clear(); }
 
 clap_process_status CLAP_ABI process (const clap_plugin* p, const clap_process* c)
 {
+    if (const auto* when = std::getenv ("TEST_CLAP_CRASHES"); when != nullptr && std::string (when) == "playing") *static_cast<volatile int*> (nullptr) = 1;
     auto& s = self (p);
     std::uint32_t next = 0;
     const auto numEvents = c->in_events->size (c->in_events);
@@ -299,7 +300,7 @@ constexpr clap_plugin_factory factory
         for (auto& d : descriptors)
             if (std::string (d.id) == id)
             {
-                if (std::getenv ("TEST_CLAP_CRASHES") != nullptr) std::abort();
+                if (const auto* when = std::getenv ("TEST_CLAP_CRASHES"); when != nullptr && std::string (when) != "playing") std::abort();
                 auto* made = new Plugin();
                 made->host = host;
                 made->isTone = &d == descriptors;

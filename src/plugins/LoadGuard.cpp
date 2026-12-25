@@ -15,8 +15,6 @@ struct Number
     std::unique_ptr<juce::InterProcessLock> lock;
 };
 
-juce::File folderOf (te::Engine& engine)        { return engine.getPropertyStorage().getPropertiesFile().getFile().getSiblingFile ("Loading"); }
-
 std::unique_ptr<juce::InterProcessLock> tryLock (const juce::File& folder, int number)
 {
     auto lock = std::make_unique<juce::InterProcessLock> ("SpritzDAW-" + juce::String::toHexString (folder.getFullPathName().hashCode64()) + "-" + juce::String (number));
@@ -37,6 +35,8 @@ const Number* ownNumber (const juce::File& folder)
     return own.lock != nullptr ? &own : nullptr;
 }
 }
+
+juce::File LoadGuard::folderOf (te::Engine& engine)     { return engine.getPropertyStorage().getPropertiesFile().getFile().getSiblingFile ("Loading"); }
 
 LoadGuard::LoadGuard (te::Engine& engine, const juce::PluginDescription& d)
 {

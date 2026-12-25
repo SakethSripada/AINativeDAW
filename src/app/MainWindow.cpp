@@ -44,6 +44,7 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     setResizable (true, false);
     agents.setPermission (settings.agentsMayApply ? ai::Permission::applyDirectly : ai::Permission::proposeOnly);
     agents.setExportFolders (settings.exportFolders);
+    crashedPlugins = plugins::PluginLibrary::of (engine).takeCrashed();
     show (std::make_unique<Document> (engine));
     view()->beginNew();
 
@@ -411,9 +412,25 @@ void MainWindow::write (const juce::File& file, const std::function<void()>& aft
 }
 
 //==============================================================================
-/** Asks about one copy at a time, newest first. */
+/** Asks about a plugin that crashed the program before the song that would load it again, and then about one copy at
+    a time, newest first. */
 void MainWindow::offerRecovery()
 {
+    if (! crashedPlugins.empty())
+    {
+        const auto plugin = crashedPlugins.back();
+        const auto answer = [this, plugin] (bool shouldUse)
+        {
+            if (! shouldUse) for (auto& d : plugin.plugins) plugins::PluginLibrary::of (engine).refuse (d);
+            crashedPlugins.pop_back();
+            offerRecovery();
+        };
+
+        std::vector<ui::NoticeBar::Choice> choices { { "Keep using it", [answer] { answer (true); } } };
+        if (! plugin.plugins.empty()) choices.push_back ({ "Stop using it", [answer] { answer (false); } });
+        return view()->question().show (plugin.name + " crashed SpritzDAW", std::move (choices));
+    }
+
     const auto copies = recovery.leftBehind();
     if (copies.empty() || isRecoveryPostponed) return view()->question().hide();
 

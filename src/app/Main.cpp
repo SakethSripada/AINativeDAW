@@ -3,6 +3,8 @@
 #include "engine/EngineHost.h"
 #include "engine/FormerName.h"
 #include "library/Presets.h"
+#include "plugins/CrashNote.h"
+#include "plugins/LoadGuard.h"
 #include "plugins/PluginLibrary.h"
 #include "sampled/Packs.h"
 #include "ui/theme/LookAndFeel.h"
@@ -33,6 +35,7 @@ public:
         findSounds();
         presets::setUserFolder (settings.getUserSettings()->getFile().getSiblingFile ("Presets"));
         engine = createEngine (getApplicationName());
+        plugins::crashnote::watch (plugins::LoadGuard::folderOf (*engine));
         openAudioDevice (*engine);
         window = std::make_unique<MainWindow> (*engine, *settings.getUserSettings());
 

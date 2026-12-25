@@ -17,6 +17,9 @@ public:
     /** What programs that have ended were loading at the time. Each is only told once. */
     static std::vector<juce::PluginDescription> takeCulprits (te::Engine&);
 
+    /** Where these notes are, and those of a crash later on: see CrashNote. */
+    static juce::File folderOf (te::Engine&);
+
 private:
     juce::File note;
 

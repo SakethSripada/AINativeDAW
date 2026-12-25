@@ -93,10 +93,11 @@ What is left before the program is announced, in this order.
 - [ ] Whether kick and bass cancel each other, and a delay for tracks that brings them together
 
 **Plugins**
-- [ ] A plugin that crashes while playing doesn't take the program with it ([plugin-processes.md](plugin-processes.md))
+- [x] After a crash in a plugin the next start names it and offers to stop using it
 
 **Sounds**
-- [ ] Drum kits that differ more, patterns in 3/4 and 6/8, a demo song that shows the instruments
+- [x] Patterns in 3/4 and 6/8
+- [ ] Drum kits that differ more, a demo song that shows the instruments
 
 **Installing**
 - [ ] A signed and notarized app for Apple and Intel Macs
@@ -105,6 +106,7 @@ What is left before the program is announced, in this order.
 
 ## 5. Later
 
+- [ ] A plugin that crashes while playing doesn't take the program with it ([plugin-processes.md](plugin-processes.md))
 - [ ] Step effects, live grains, spectral effects
 - [ ] Editing the notes of a recorded voice, chopping it by syllables, and formants in the sampler
 - [ ] Numbers for single notes of a track: pitch, attack and tone as they sound

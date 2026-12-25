@@ -6,7 +6,8 @@ Not built. This says what it would take, and what we recommend.
 
 A plugin runs inside the program. If it crashes while it is **examined** or **loaded**, the program copes: see
 [plugins.md](plugins.md). If it crashes while it **plays**, or while somebody turns a knob in its window, the program goes with it.
-The song is offered again at the next start from the last automatic copy, so what is lost is the work since then, and the moment.
+The next start names the plugin (`src/plugins/CrashNote.h`) and offers the song again from the last automatic copy, so what is lost
+is the work since then, and the moment.
 
 Only a process of its own keeps a crash away from the program. Bitwig Studio and REAPER offer that as a choice.
 
@@ -63,9 +64,6 @@ processes, unless all plugins of a maker share one. Each process also takes memo
 instances can talk to each other.
 
 1. Give each plugin the choice "In a process of its own", in its menu and as a command, remembered for that plugin on this computer.
-2. Turn it on when a plugin has taken the program down, where today it is blocked: "It crashed the program. It now runs by itself." That
+2. Turn it on when a plugin has taken the program down, where today the next start offers to stop using it: "It crashed the program. It now runs by itself." That
    is most of the gain, for the few plugins that need it.
 3. Start on Linux, where windows are solved, with VST3 and CLAP; then Windows; then macOS, whose windows are the largest part.
-
-Before that, one smaller step would help everybody: **note which plugin was being processed** when the program crashes, as is done while
-plugins are loaded. The next start could then name it, instead of leaving people to guess.

@@ -1,4 +1,5 @@
 #include "PluginLibrary.h"
+#include "CrashNote.h"
 #include "LoadGuard.h"
 #include "PluginCode.h"
 #include "PluginFormats.h"
@@ -34,7 +35,7 @@ std::string Blocked::explanation() const
         case Reason::crashed:       return "crashed while it was examined";
         case Reason::hung:          return "didn't answer while it was examined";
         case Reason::unusable:      return "could not be loaded" + (detail.isEmpty() ? "; it may be damaged or made for another system" : ": " + detail.toStdString());
-        case Reason::crashedHere:   return "crashed this program while it was loaded";
+        case Reason::crashedHere:   return "crashed this program";
     }
 
     return {};
@@ -80,6 +81,30 @@ PluginLibrary::PluginLibrary (te::Engine& e) : engine (e)
 }
 
 PluginLibrary::~PluginLibrary()             { stopScan(); }
+
+std::vector<PluginLibrary::Crashed> PluginLibrary::takeCrashed()
+{
+    std::vector<Crashed> list;
+    for (auto& program : crashnote::take (LoadGuard::folderOf (engine)))
+    {
+        const juce::File file (crashnote::pluginOf (program));
+        const auto name = file.getFileNameWithoutExtension();
+
+        // Audio Units and LV2 go by an identifier instead of a file, so the name of the file has to do for those.
+        const auto isFrom = [&] (const juce::PluginDescription& d)
+        {
+            return juce::File::isAbsolutePath (d.fileOrIdentifier) ? juce::File (d.fileOrIdentifier) == file : d.name.equalsIgnoreCase (name);
+        };
+
+        // One that crashed while a song loaded it is refused already.
+        if (std::ranges::any_of (refused, [&] (auto& r) { return isFrom (r.second.plugin); })) continue;
+        Crashed crashed { name, {} };
+        for (auto& d : inEveryFormat()) if (isFrom (d)) crashed.plugins.push_back (d);
+        if (crashed.plugins.size() == 1) crashed.name = crashed.plugins.front().name;
+        list.push_back (std::move (crashed));
+    }
+    return list;
+}
 
 //==============================================================================
 std::vector<juce::PluginDescription> PluginLibrary::inEveryFormat() const

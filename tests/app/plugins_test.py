@@ -56,7 +56,7 @@ def test_crash(desk):
     wait_for("the recovered song", lambda: "Keys" in desk.ask("read", q="tracks"))
     text = desk.ask("read", q=tone(desk))
     desk.shoot("plugin-blocked.png")
-    assert "crashed this program while it was loaded" in text, text
+    assert "crashed this program" in text, text
 
     # Once it is mended it comes back where it was, with its settings.
     wait_for("an autosave", desk.copies)
@@ -71,13 +71,40 @@ def test_crash(desk):
     desk.shoot("plugin-back.png")
 
 
+def test_crash_later(desk):
+    """The plugin takes the program down while it makes sound. The next start says which one it was, and asks."""
+    wait_for("an autosave", desk.copies)
+    desk.kill()
+    desk.environment["TEST_CLAP_CRASHES"] = "playing"
+    desk.start()
+    desk.click(*desk.recover_button)
+    wait_for("the recovered song", lambda: "Keys" in desk.ask("read", q="tracks"))
+    track = re.search(r't\d+(?= "?Keys)', desk.ask("read", q="tracks")).group(0)
+    try:
+        desk.ask("edit", label="Freeze", script=f"{track}.frozen = on")
+    except Exception:
+        pass                            # it is gone before it answers
+    wait_for("the crash", lambda: desk.program.poll() is not None)
+
+    desk.start()
+    time.sleep(1)
+    desk.shoot("plugin-crashed.png")
+    desk.click(*desk.stop_button)
+    assert '"Test Tone"' in desk.ask("read", q="plugins.blocked"), desk.ask("read", q="plugins.blocked")
+    desk.click(*desk.recover_button)
+    wait_for("the recovered song", lambda: "Keys" in desk.ask("read", q="tracks"))
+    assert "crashed this program" in desk.ask("read", q=tone(desk))
+
+
 with tempfile.TemporaryDirectory() as home:
     os.environ["CLAP_PATH"] = ""
     desk = Desk(home, seconds=1)
     desk.recover_button = (1421, 137)
+    desk.stop_button = (1535, 145)
     try:
         test_search(desk)
         test_crash(desk)
+        test_crash_later(desk)
         print("ok")
     finally:
         desk.close()
