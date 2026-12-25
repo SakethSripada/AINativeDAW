@@ -25,6 +25,7 @@ rd = device.add(r, 'drum')
 rd.model = 'Rim'
 g = track.group('Drums', [k, c, h, o, r])
 g.vol = -4dB
+device.add(master, 'limiter')
 )", options);
 
     jassertquiet (done);

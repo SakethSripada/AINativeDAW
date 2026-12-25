@@ -39,6 +39,40 @@ TEST_CASE ("the first click on a new project makes a sound", "[ui][starter]")
     CHECK (audio.getMagnitude (2 * step, 4000) > 0.1f);
 }
 
+TEST_CASE ("a new project can't get louder than the output can play", "[ui][starter]")
+{
+    UiFixture ui;
+    app::addStarterTracks (ui.session);
+    REQUIRE (ui.session.run ("clip.add('Drums', at=1, len=1bar)", {}));
+    REQUIRE (ui.session.run ("notes.set(pat1, 'Kick: 1 2 3 4; Clap: 1 2 3 4; Open hat: 1 2 3 4')", {}));
+    REQUIRE (ui.session.run ("Drums.vol = 6dB", {}));
+    const auto audio = render (ui.session.project());
+    CHECK (audio.getMagnitude (0, audio.getNumSamples()) > 0.7f);
+    CHECK (audio.getMagnitude (0, audio.getNumSamples()) < 1.0f);
+}
+
+TEST_CASE ("a song that is too loud for the output offers a limiter", "[ui][starter]")
+{
+    UiFixture ui;
+    const auto notice = [&]
+    {
+        for (auto* child : ui.view->getChildren())
+            if (auto* bar = dynamic_cast<NoticeBar*> (child); bar != nullptr && bar->isVisible()) return bar;
+        return static_cast<NoticeBar*> (nullptr);
+    };
+    const auto play = [&] (float decibels) { ui.view->state().levels.hear (masterChannel, { decibels, decibels }, 0.02); ui.frame (0.3); };
+
+    play (-1.0f);
+    CHECK (notice() == nullptr);
+    play (3.0f);
+    REQUIRE (notice() != nullptr);
+    CHECK (notice()->getTitle().contains ("too loud"));
+
+    REQUIRE (ui.session.run ("device.add(master, 'limiter')", {}));
+    ui.frame (0.3);
+    CHECK (notice() == nullptr);
+}
+
 TEST_CASE ("the rows of a new project are balanced", "[ui][starter]")
 {
     UiFixture ui;
