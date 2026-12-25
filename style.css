@@ -95,7 +95,7 @@ code { font: 16px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
 
 .works { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--line); gap: 1px }
 .works li { display: grid; justify-items: center; gap: 16px; padding: clamp(24px, 3vw, 44px) 8px; background: var(--panel); font-size: 17px; text-align: center }
-.works svg { width: clamp(36px, 3.6vw, 52px); fill: currentColor }
+.works img { width: clamp(38px, 3.6vw, 52px); height: auto }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px clamp(24px, 4vw, 64px); margin-top: clamp(40px, 5vw, 72px); color: var(--soft); font-size: 18px }
 .three b { display: block; color: var(--ink); font-weight: 640; margin-bottom: 6px }
 
