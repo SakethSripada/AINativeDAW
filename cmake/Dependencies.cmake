@@ -138,6 +138,7 @@ if(NOT DAW_DSP_ONLY)
         set(${option} OFF CACHE BOOL "" FORCE)
     endforeach()
 
+    set(ABSL_MSVC_STATIC_RUNTIME ON CACHE BOOL "" FORCE)      # as for everything else here
     FetchContent_MakeAvailable(sfizz)
     daw_apply_patch(sfizz ${sfizz_SOURCE_DIR} ${CMAKE_CURRENT_LIST_DIR}/patches/sfizz.patch)
     add_subdirectory(${sfizz_SOURCE_DIR} ${sfizz_BINARY_DIR} EXCLUDE_FROM_ALL SYSTEM)

@@ -3,6 +3,7 @@
 #include "commands/ClipTracks.h"
 #include "commands/Properties.h"
 #include "model/ClipTakes.h"
+#include <charconv>
 
 namespace daw::commands
 {

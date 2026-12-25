@@ -310,6 +310,9 @@ TEST_CASE ("files that can't be used say why before and after they are dropped",
     for (auto& [path, words] : std::initializer_list<std::pair<juce::String, const char*>> { { damaged, "damaged.wav is damaged" }, { empty, "empty.mp3 is damaged" }, { called, "called.flac is damaged" },
                                                                                               { other, "take.wma can't be opened. WAV, AIFF" }, { six.getFullPathName(), "six.wav has more than two channels" } })
     {
+       #if JUCE_MAC
+        if (path == called) continue;                   // macOS goes by what is in a file, whatever it is called
+       #endif
         INFO (path);
         REQUIRE (f.view->isInterestedInFileDrag ({ path }));
         f.view->fileDragMove ({ path }, at.x, at.y);
