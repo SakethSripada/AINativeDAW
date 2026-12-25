@@ -7,7 +7,7 @@
 namespace daw::ui
 {
 /** A stem for each note of the current lane, as high as its velocity. Dragging across draws
-    a curve; if notes are selected only those change. */
+    a curve; if several notes are selected only those change. */
 class VelocityLane final : public juce::Component, public HintSource
 {
 public:

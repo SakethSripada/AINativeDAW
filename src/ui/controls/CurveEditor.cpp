@@ -1,5 +1,6 @@
 #include "CurveEditor.h"
 #include "ui/controls/Button.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -282,7 +283,7 @@ void CurveEditor::showMenu (Hit hit)
         for (auto& p : points) p.value = low + high - p.value;
         changeOnce (std::move (points));
     });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
 }
 
 //==============================================================================

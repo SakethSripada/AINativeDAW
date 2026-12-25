@@ -7,6 +7,7 @@
 #include "model/PluginOutput.h"
 #include "plugins/PluginPresets.h"
 #include "ui/support/Actions.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/theme/Icons.h"
 
@@ -166,7 +167,7 @@ juce::PopupMenu listenMenu (Workspace& w, int device)
 
 void showListenMenu (Workspace& w, int device)
 {
-    listenMenu (w, device).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    listenMenu (w, device).showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 void askToSavePluginPreset (Workspace& w, int device, juce::Component& owner)
@@ -218,7 +219,7 @@ void showDeviceMenu (Workspace& w, int device, juce::Component* owner)
     menu.addSeparator();
     add ("Duplicate", Icon::copy, shortcutText (Action::duplicate), [&w, device] { copyDevice (w, device); });
     add ("Delete", Icon::bin, shortcutText (Action::remove), [&w, device] { deleteDevice (w, device); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 void savePreset (Workspace& w, int device, const juce::String& name, std::function<void()> onFailed)

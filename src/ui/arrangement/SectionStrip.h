@@ -71,6 +71,6 @@ private:
     void apply (Ticks at);
     void endDrag (bool shouldKeep, int clicks);
     void finishRename (bool shouldKeep);
-    void showMenu (const SectionItem&);
+    void showMenu (const SectionItem&, Ticks at);
 };
 }

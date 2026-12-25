@@ -1,5 +1,6 @@
 #include "DeviceWindow.h"
 #include "model/Project.h"
+#include "ui/support/PointerMenu.h"
 
 namespace daw::ui
 {
@@ -58,7 +59,7 @@ void DeviceWindow::showSizes()
             safe->keepOnScreen();
             safe->remember();
         });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withStandardItemHeight (24));
 }
 
 /** Within this window, which lies above the main one. */

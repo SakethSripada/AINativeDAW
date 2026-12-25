@@ -49,8 +49,8 @@ ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vect
     form.addRow ("Sample rate", rate, 150);
     form.addRow ("Range", range, 230);
     form.addRow ("End", ending, 230);
-    filesRow = form.addRow ("Files", files, files.idealWidth());
     form.addRow ("Loudness", level, 230);
+    filesRow = form.addRow ("Files", files, files.idealWidth());
 
     rate.setItems ({ { 44100, "44.1 kHz" }, { 48000, "48 kHz" }, { 88200, "88.2 kHz" }, { 96000, "96 kHz" } });
     ending.setItems ({ { idOf (ExportOptions::Ending::ring), "Until it is silent" }, { idOf (ExportOptions::Ending::cut), "Exactly at the end" }, { idOf (ExportOptions::Ending::wrap), "Repeats without a gap" } });
@@ -99,7 +99,11 @@ std::vector<Dropdown::Item> levels { { idOf (ExportOptions::Level::asMixed), "As
     startTimerHz (15);
 }
 
-int ExportPanel::idealHeight() const        { return 2 * margin + form.idealHeight() + margin + statusHeight + 8 + buttonHeight; }
+int ExportPanel::idealHeight() const
+{
+    const int status = message.isNotEmpty() || exporter.progress() ? statusHeight + 8 : 0;
+    return 2 * margin + form.idealHeight() + margin + status + buttonHeight;
+}
 
 void ExportPanel::setFile (juce::File chosenFile)
 {
@@ -131,9 +135,8 @@ void ExportPanel::update()
     else options.level = chosen<ExportOptions::Level> (level);
     options.files = (ExportOptions::Files) files.getSelected();
 
-    // A blank note keeps the rows below from jumping when there is something to say.
     const bool hasMix = options.files != ExportOptions::Files::tracks;
-    form.setNote (filesRow, options.files == ExportOptions::Files::mix ? juce::String (" ")
+    form.setNote (filesRow, options.files == ExportOptions::Files::mix ? juce::String()
                                                                        : "Tracks go to the folder \"" + options.file.getFileNameWithoutExtension() + " tracks\", without the master's devices");
     form.setNote (fileRow, hasMix && options.file.existsAsFile() ? "Replaces the file with that name" : "");
 

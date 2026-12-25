@@ -14,8 +14,9 @@ void addSwatches (juce::PopupMenu&, std::optional<juce::Colour> current, std::fu
 /** Asks for another name of a track, in a box at the pointer or in the middle of `owner`. */
 void askForTrackName (Workspace&, juce::Component& owner, int track);
 
-/** Every value of a channel and its devices that can be automated. Choosing one opens its lane. */
-juce::PopupMenu automationMenu (Workspace&, int channel);
+/** Every value of a channel and its devices that can be automated. Choosing one opens its lane, unless there is
+    something else to do with it. */
+juce::PopupMenu automationMenu (Workspace&, int channel, std::function<void (const AutomationKey&)> choose = {});
 
 /** What the track is recorded from. */
 void showSourceMenu (Workspace&, int track);

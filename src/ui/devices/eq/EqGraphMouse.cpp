@@ -1,6 +1,7 @@
 #include "EqGraph.h"
 #include "ui/devices/ParameterText.h"
 #include "ui/support/CanvasDrag.h"
+#include "ui/support/PointerMenu.h"
 
 /** What the pointer and the keys do in the graph of an equalizer. */
 namespace daw::ui
@@ -229,7 +230,7 @@ void EqGraph::showBandMenu (int band)
     const bool isOn = bands[(std::size_t) band].on;
     menu.addItem (isOn ? "Turn off" : "Turn on", [this, band, isOn] { device.set (idOf (band, "on"), isOn ? 0.0 : 1.0); });
     menu.addItem ("Delete", [this, band] { removeBand (band); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (150).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withDeletionCheck (*this).withMinimumWidth (150).withStandardItemHeight (24));
 }
 
 Hint EqGraph::hintAt (juce::Point<int> p, juce::ModifierKeys)

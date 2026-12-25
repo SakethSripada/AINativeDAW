@@ -12,6 +12,8 @@ class ClipActions
 public:
     ClipActions (Workspace& w, ArrangementState& s) : workspace (w), state (s) {}
 
+    std::function<void (TimeRange)> onReveal;           // brings what was just made into view
+
     bool canPerform (Action) const;
     void perform (Action);
 

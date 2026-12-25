@@ -2,6 +2,7 @@
 #include "plugins/PluginParameters.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/modulation/ModulationActions.h"
+#include "ui/support/PointerMenu.h"
 
 namespace daw::ui
 {
@@ -67,7 +68,7 @@ void PluginView::showParameter (int index, te::AutomatableParameter& parameter)
         menu.addItem ("Type value", [this, index] { bars[(std::size_t) index]->showEditor(); });
         menu.addItem ("Show automation", [this, index] { if (auto& show = device.workspace.onShowAutomation) show (bars[(std::size_t) index]->key); });
         addMovementTo (menu, device.workspace, bars[(std::size_t) index]->key);
-        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+        menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
     };
     addAndMakeVisible (*bar);
 }

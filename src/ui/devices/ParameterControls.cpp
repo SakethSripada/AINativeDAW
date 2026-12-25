@@ -1,5 +1,6 @@
 #include "ParameterControls.h"
 #include "ui/modulation/ModulationActions.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
@@ -8,7 +9,7 @@ ParameterControl::ParameterControl (ShownDevice& d, std::string_view name, juce:
 
 void ParameterControl::showMenu (std::function<void()> type)
 {
-    parameterMenu (device, index, std::move (type)).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    parameterMenu (device, index, std::move (type)).showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 juce::PopupMenu parameterMenu (ShownDevice& device, int index, std::function<void()> type)
@@ -58,7 +59,7 @@ ParameterKnob::ParameterKnob (ShownDevice& d, std::string_view name, juce::Strin
     {
         auto menu = parameterMenu (device, index, [this] { knob.showEditor(); });
         if (extendMenu) extendMenu (menu);
-        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+        menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
     };
 
     refresh();

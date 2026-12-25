@@ -315,6 +315,12 @@ TEST_CASE_METHOD (Song, "the strip of sections is always there, and new ones are
     view->perform (Action::newSection);
     REQUIRE (scene().sectionList().size() == 1);
     CHECK (scene().sectionList().front().start == 4 * bar);
+
+    // With the playhead inside of one, the button divides it there.
+    transport.setPosition (5 * bar + beat);
+    strip.addButton().onClick();
+    REQUIRE (scene().sectionList().size() == 2);
+    CHECK (scene().sectionList()[1].start == 5 * bar);
 }
 
 TEST_CASE_METHOD (Sectioned, "dragging a section takes its clips along", "[ui][arrangement][sections]")

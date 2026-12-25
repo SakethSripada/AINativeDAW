@@ -2,6 +2,7 @@
 #include "commands/PatternCommands.h"
 #include "commands/Routing.h"
 #include "model/SongView.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TrackActions.h"
 #include "ui/support/WindowServices.h"
@@ -38,7 +39,7 @@ ArrangementView::ArrangementView (Workspace& w)
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
-    canvas.onTakeMenu = [this] (int clip) { takesMenu (clip).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24)); };
+    canvas.onTakeMenu = [this] (int clip) { takesMenu (clip).showMenuAsync (menuAtPointer().withStandardItemHeight (24)); };
     canvas.onOpenClip = [this] (int clip, Ticks at) { actions.openEditor (clip, at); };
     list.onLayoutChanged = [this] { layoutChanged(); list.repaint(); rememberView(); };
     list.onRowsMoved = [this] { rowsMoved(); };
@@ -57,6 +58,7 @@ ArrangementView::ArrangementView (Workspace& w)
     ruler.onWholeSong = [this] { workspace.transport.setLoopMode (LoopMode::song); };
     ruler.onMenu = [this] (Ticks t) { showRulerMenu (t); };
     sections.onReveal = [this] (TimeRange r) { reveal (r); };
+    actions.onReveal = [this] (TimeRange r) { reveal (r); };
     sections.onSelect = [this] (TimeRange r) { workspace.selection.setClips ({}); workspace.selection.setRange (r); };
     ruler.onLoopChanged = [this] (TimeRange r)
     {
@@ -162,6 +164,10 @@ void ArrangementView::resized()
 void ArrangementView::layoutChanged()
 {
     const auto before = layout.settledRows();
+    for (auto& [channel, keys] : state.openLanes) std::erase_if (keys, [this] (auto& key) { return ! workspace.session.project().exists (key.ref); });
+
+    // Every lane keeps its place, whether it gets its first point or loses its last.
+    for (auto& item : workspace.scene.automationList()) if (state.openLanes.count (item.channel) > 0) state.keepLane (item.channel, item.key);
     layout.update (workspace.scene, state);
     if (layout.settledRows() != before) list.repaint();
     laneValues.update (workspace.session.project(), layout.lanes());

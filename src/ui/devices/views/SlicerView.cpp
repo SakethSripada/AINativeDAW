@@ -1,6 +1,7 @@
 #include "SlicerView.h"
 #include "dsp/devices/slicer/SlicerParameters.h"
 #include "model/MusicalKey.h"
+#include "ui/support/PointerMenu.h"
 
 namespace daw::ui
 {
@@ -171,7 +172,7 @@ void SlicerWave::showMenu (float x)
     if (const auto cut = cutAt (x)) menu.addItem ("Remove cut", [this, cut] { auto changed = edits; changed.remove (*cut); store (changed); });
     else                            menu.addItem ("Cut here", [this, at = secondsAt (x)] { auto changed = edits; changed.add (at); store (changed); });
     menu.addItem ("Reset all slices", ! editText.empty(), false, [this] { store ({}); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (150).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withDeletionCheck (*this).withMinimumWidth (150).withStandardItemHeight (24));
 }
 
 Hint SlicerWave::hintAt (juce::Point<int> p, juce::ModifierKeys keys)

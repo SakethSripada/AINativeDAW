@@ -1,6 +1,7 @@
 #include "TrackMenu.h"
 #include "commands/TrackSound.h"
 #include "ui/support/Actions.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TrackActions.h"
 #include "ui/support/WindowServices.h"
@@ -39,25 +40,68 @@ juce::PopupMenu sourceMenu (Workspace& workspace, int number)
 }
 }
 
-juce::PopupMenu automationMenu (Workspace& workspace, int channel)
+namespace
 {
+constexpr int longMenu = 20;            // the most values of a device in one menu before they are divided
+constexpr int fewest = 3;               // values that are worth a menu of their own
+
+/** The part of a device that a value belongs to, by its name: "Filter 1" of "Filter 1 cutoff", or "Noise" of "Noise level". */
+juce::String partOf (const juce::String& name, bool withNumber)
+{
+    const auto words = juce::StringArray::fromTokens (name, " ", {});
+    const bool isNumbered = words.size() > 1 && words[1].containsOnly ("0123456789");
+    return withNumber && isNumbered ? words[0] + " " + words[1] : words[0];
+}
+
+/** Those of a small device one after another; those of a large one by its parts. */
+template <class Add>
+juce::PopupMenu valuesMenu (const std::vector<AutomationChoices::Choice>& values, Add&& add)
+{
+    juce::PopupMenu menu;
+    if ((int) values.size() <= longMenu)
+    {
+        for (auto& c : values) add (menu, c, c.name);
+        return menu;
+    }
+
+    std::map<juce::String, int> sizes;
+    for (auto& c : values)
+        for (auto& part : std::set<juce::String> { partOf (c.name, true), partOf (c.name, false) }) ++sizes[part];
+
+    std::vector<std::pair<juce::String, juce::PopupMenu>> parts;
+    for (auto& c : values)
+    {
+        const auto exact = partOf (c.name, true), wide = partOf (c.name, false);
+        const auto part = sizes[exact] >= fewest ? exact : wide;
+        if (sizes[part] < fewest) { add (menu, c, c.name); continue; }
+
+        auto found = std::ranges::find (parts, part, [] (auto& p) { return p.first; });
+        if (found == parts.end()) found = parts.insert (parts.end(), { part, {} });
+        const auto rest = c.name.substring (part.length()).trim();
+        add (found->second, c, rest.isEmpty() || rest.containsOnly ("0123456789") ? c.name : rest.substring (0, 1).toUpperCase() + rest.substring (1));
+    }
+
+    if (menu.getNumItems() > 0) menu.addSeparator();
+    for (auto& [part, own] : parts) menu.addSubMenu (part, own);
+    return menu;
+}
+}
+
+juce::PopupMenu automationMenu (Workspace& workspace, int channel, std::function<void (const AutomationKey&)> choose)
+{
+    if (choose == nullptr) choose = [&workspace] (const AutomationKey& key) { if (workspace.onShowAutomation) workspace.onShowAutomation (key); };
     const auto choices = automationChoices (workspace.session.project(), channel);
     juce::PopupMenu menu;
 
-    const auto add = [&] (juce::PopupMenu& to, const AutomationChoices::Choice& c)
+    const auto add = [&] (juce::PopupMenu& to, const AutomationChoices::Choice& c, const juce::String& name)
     {
-        to.addItem (c.name, true, workspace.scene.curve (c.key) != nullptr, [&workspace, key = c.key] { if (workspace.onShowAutomation) workspace.onShowAutomation (key); });
+        to.addItem (name, true, workspace.scene.curve (c.key) != nullptr, [choose, key = c.key] { choose (key); });
     };
 
-    for (auto& c : choices.channel) add (menu, c);
+    for (auto& c : choices.channel) add (menu, c, c.name);
     if (! choices.devices.empty()) menu.addSeparator();
 
-    for (auto& device : choices.devices)
-    {
-        juce::PopupMenu values;
-        for (auto& c : device.values) add (values, c);
-        menu.addSubMenu (device.name, values);
-    }
+    for (auto& device : choices.devices) menu.addSubMenu (device.name, valuesMenu (device.values, add));
 
     return menu;
 }
@@ -70,7 +114,7 @@ void askForTrackName (Workspace& workspace, juce::Component& owner, int number)
 
 void showSourceMenu (Workspace& workspace, int number)
 {
-    sourceMenu (workspace, number).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
+    sourceMenu (workspace, number).showMenuAsync (menuAtPointer().withMinimumWidth (220).withStandardItemHeight (24));
 }
 
 namespace
@@ -186,6 +230,6 @@ juce::PopupMenu trackMenu (Workspace& workspace, juce::Component& view, int numb
 
 void showTrackMenu (Workspace& workspace, juce::Component& view, int number, std::function<void()> rename)
 {
-    trackMenu (workspace, view, number, std::move (rename)).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
+    trackMenu (workspace, view, number, std::move (rename)).showMenuAsync (menuAtPointer().withMinimumWidth (200).withStandardItemHeight (24));
 }
 }

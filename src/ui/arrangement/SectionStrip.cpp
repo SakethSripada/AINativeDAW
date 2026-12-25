@@ -1,5 +1,6 @@
 #include "SectionStrip.h"
 #include "commands/SectionCommands.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
 #include "ui/support/TrackMenu.h"
@@ -19,8 +20,11 @@ SectionStrip::SectionStrip (Workspace& w, const ArrangementState& s, Timeline& t
     addAndMakeVisible (more);
     more.onClick = [this]
     {
+        // Inside of a section it is divided where the playhead is, and otherwise the next one follows the last.
         const auto& sections = workspace.scene.sectionList();
-        add (sections.empty() ? 0 : sections.back().end);
+        const auto at = workspace.scene.bars().snapDown (workspace.transport.position(), workspace.scene.bar());
+        const bool divides = std::ranges::any_of (sections, [=] (auto& s) { return s.start < at && at < s.end; });
+        add (sections.empty() ? 0 : divides ? at : sections.back().end);
     };
 }
 
@@ -89,7 +93,7 @@ void SectionStrip::mouseDown (const juce::MouseEvent& e)
     if (timeline.current() != nullptr) return;
     const auto* s = sectionAt (e.x);
     if (s == nullptr) return;
-    if (e.mods.isPopupMenu()) return showMenu (*s);
+    if (e.mods.isPopupMenu()) return showMenu (*s, state.axis.toTicks (e.x));
 
     pressed = s->number;
     drag = Drag::none;
@@ -231,6 +235,8 @@ void SectionStrip::rename (int section)
     editor = std::make_unique<juce::TextEditor>();
     editor->setFont (fontFor (TextStyle::smallStrong));
     editor->setJustification (juce::Justification::centredLeft);
+    editor->setBorder ({});
+    editor->setIndents (6, 0);
     editor->setText (s->name, false);
     addAndMakeVisible (*editor);
     refresh();
@@ -253,7 +259,7 @@ void SectionStrip::finishRename (bool shouldKeep)
     repaint();
 }
 
-void SectionStrip::showMenu (const SectionItem& s)
+void SectionStrip::showMenu (const SectionItem& s, Ticks at)
 {
     juce::PopupMenu menu;
     const auto add = [&] (const char* text, Icon icon, std::function<void()> run)
@@ -273,11 +279,13 @@ void SectionStrip::showMenu (const SectionItem& s)
     addSwatches (menu, s.color, [this, number] (juce::Colour c) { workspace.setProperty ({ Kind::section, number }, "color", "#" + c.toDisplayString (false)); });
     menu.addSeparator();
     add ("Rename", Icon::pencil, [this, number] { rename (number); });
+    if (const auto start = map.snap (at, workspace.scene.bar()); start > s.start && start < s.end)
+        add (("New section from bar " + juce::String (map.barAt (start))).toRawUTF8(), Icon::plus, [this, start] { this->add (start); });
     add ("Duplicate", Icon::copy, [this, number] { workspace.perform<commands::SectionCopy> ({ { number }, {}, {} }); });
     menu.addSeparator();
     add ("Remove name, keep clips", Icon::cross, [this, number] { workspace.perform<commands::SectionDelete> ({ { { number } } }); });
     if (isWholeBars) add ("Delete with clips", Icon::bin, [this, bars] { workspace.run ("Delete section", "time.delete(" + bars + ")"); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (200).withStandardItemHeight (24));
 }
 
 Hint SectionStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)

@@ -3,6 +3,7 @@
 #include "commands/Properties.h"
 #include "ui/controls/EmptyState.h"
 #include "ui/support/ChannelValues.h"
+#include "ui/support/TrackMenu.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -463,4 +464,36 @@ TEST_CASE_METHOD (Automated, "the editors say what is missing on the track that 
     REQUIRE (empty != nullptr);
     CHECK (empty->isVisible());
     CHECK (empty->shownText() == "No sound");
+}
+
+TEST_CASE_METHOD (Automated, "lanes keep their order when one gets its first point", "[ui][automation]")
+{
+    const auto& lanes = canvas().layout.lanes();
+    const auto shown = [&] { std::vector<std::string> names; for (auto& l : lanes) names.push_back (l.key.property); return names; };
+    view->song().showAutomation ({ { Kind::track, keys }, "vol" });
+    view->song().showAutomation ({ { Kind::track, keys }, "pan" });
+    const std::vector<std::string> order { "cutoff", "vol", "pan" };
+    REQUIRE (shown() == order);
+    REQUIRE (session.run ("automation.set(t1.pan, '1=0 3=50')", {}));
+    CHECK (shown() == order);
+}
+
+TEST_CASE ("the values of a large synth are divided by its parts", "[ui][automation]")
+{
+    UiFixture ui { "k = track.add('Keys'); device.add(k, 'synth')" };
+    REQUIRE (ui.problem.empty());
+    const auto menu = automationMenu (ui.view->state(), ui.view->state().scene.trackList().front().number);
+    bool hasCutoff = false;
+    std::function<int (const juce::PopupMenu&, const juce::String&)> longest = [&] (const juce::PopupMenu& m, const juce::String& name)
+    {
+        int rows = 0, most = 0;
+        for (juce::PopupMenu::MenuItemIterator i (m); i.next(); ++rows)
+        {
+            hasCutoff = hasCutoff || (name == "Filter 1" && i.getItem().text == "Cutoff");
+            if (i.getItem().subMenu != nullptr) most = std::max (most, longest (*i.getItem().subMenu, i.getItem().text));
+        }
+        return std::max (rows, most);
+    };
+    CHECK (longest (menu, {}) <= 32);
+    CHECK (hasCutoff);
 }

@@ -12,6 +12,7 @@
 #include "ui/notes/NotesView.h"
 #include "ui/shell/LayoutMenu.h"
 #include "ui/steps/StepsView.h"
+#include "ui/support/PointerMenu.h"
 
 namespace daw::ui
 {
@@ -201,11 +202,40 @@ void MainView::viewsChanged (bool)
         else if (! inFront.empty())    focus (inFront.front());
     }
 
+    const int track = workspace.target().track;
+    const bool isSteps = allViews.isInFront (View::steps), isNotes = allViews.isInFront (View::notes);
+    if (track != 0 && track == editedTrack && isSteps != isNotes)
+    {
+        const auto shown = isSteps ? View::steps : View::notes;
+        if (shown == workspace.viewFor (track)) editorOf.erase (track); else editorOf[track] = shown;
+    }
+
     if (review != nullptr) review->setOpen (allViews.isInFront (View::proposals));
     transportBar.setReviewState (allViews.isInFront (View::proposals), review != nullptr ? review->waiting() : 0);
     transportBar.setOpenViews (inFront);
     hints.refresh();
     commands.commandStatusChanged();
+}
+
+/** Steps and the piano roll take each other's place, so that a track opens in the one that fits it, or
+    in the one that was last chosen for it. */
+void MainView::targetChanged()
+{
+    const auto [track, pattern] = std::pair (workspace.target().track, workspace.target().pattern);
+    const bool isSamePattern = std::exchange (editedPattern, pattern) == pattern && pattern > 0;
+    if (std::exchange (editedTrack, track) == track || track == 0 || isSamePattern) return;     // another row of what is shown already
+
+    const auto own = editorOf.find (track);
+    const auto fitting = own != editorOf.end() ? own->second : workspace.viewFor (track);
+    if (fitting != View::steps && fitting != View::notes) return;
+
+    const auto other = fitting == View::steps ? View::notes : View::steps;
+    const auto* group = allViews.layout().group (fitting);
+    if (group == nullptr || group != allViews.layout().group (other) || ! allViews.isInFront (other)) return;
+
+    const bool hadFocus = focused() == other;
+    allViews.open (fitting);
+    if (hadFocus) focus (fitting);
 }
 
 /** The song shows a place too, wherever that is: its track, and when it is. */
@@ -391,6 +421,6 @@ void MainView::showPaceMenu()
     juce::PopupMenu menu;
     for (const auto [name, pace] : { std::pair ("Quicker", 0.7), std::pair ("As designed", 1.0), std::pair ("Slower", 1.4) })
         menu.addItem (name, true, motion::pace == pace, [pace = pace] { motion::pace = pace; });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+    menu.showMenuAsync (menuAtPointer());
 }
 }

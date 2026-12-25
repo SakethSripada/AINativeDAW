@@ -27,7 +27,7 @@ std::uint32_t colorForSound (std::string_view kind, std::span<const std::uint32_
     if (home != std::end (homes))
     {
         const auto color = std::ranges::find (palette, home->color, [] (auto& c) { return std::string_view (c.name); })->argb;
-        if (std::ranges::count (beside, color) == 0 && std::ranges::count (all, color) < 2) return color;
+        if (std::ranges::count (all, color) == 0) return color;
     }
 
     // Of those used least, one that isn't right beside it either.

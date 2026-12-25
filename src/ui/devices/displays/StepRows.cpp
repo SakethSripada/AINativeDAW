@@ -1,5 +1,6 @@
 #include "StepRows.h"
 #include "dsp/devices/steps/StepsDevice.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/theme/DeviceSurface.h"
 #include "ui/theme/Text.h"
 #include <algorithm>
@@ -303,7 +304,7 @@ void StepRows::showMenu (int row)
     item (menu, "Random", random);
     menu.addSeparator();
     item (menu, "Clear", std::vector<float> (now.size(), neutral));
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (140).withStandardItemHeight (24).withDeletionCheck (*this));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (140).withStandardItemHeight (24).withDeletionCheck (*this));
 }
 
 Hint StepRows::hintAt (juce::Point<int> p, juce::ModifierKeys)

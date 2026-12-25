@@ -91,7 +91,7 @@ void CompressorFace::layOut (Page page, juce::Point<int> size)
         history.setHasLabels (false);
         const auto second = putPair (history, dial, { 8, 66, size.x - 16, h }, { 122, 128 });
         dial.setScale ({ second.getWidth() / 2, 74 }, 37, false);
-        sidechain.setWords ("Ducks to", "Nothing");
+        sidechain.setWords ("Sidechain", "Nothing");
         putComponent (sidechain, { 10, 36, 250, 22 });
         putComponent (styleMenu, { size.x - 130, 36, 122, 22 });
         putKnob ("threshold", 46, names, Knob::Size::large, 80);
@@ -110,7 +110,7 @@ void CompressorFace::layOut (Page page, juce::Point<int> size)
         putKnob ("threshold", 66, 406, Knob::Size::hero, 108);
         putKnobs ({ 128, 406, 502, 0 }, Knob::Size::large, { "ratio", "attack", "release", "makeup" });
 
-        putGroup ({ 640, 314, 108, 116 }, "Ducks to");
+        putGroup ({ 640, 314, 108, 116 }, "Sidechain");
         sidechain.setWords ({}, "Nothing");
         putComponent (sidechain, { 650, 340, 88, 22 });
         put ("autoMakeup", { 650, 370, 88, 22 });

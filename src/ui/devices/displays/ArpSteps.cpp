@@ -1,5 +1,6 @@
 #include "ArpSteps.h"
 #include "ui/support/CanvasDrag.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
@@ -236,7 +237,7 @@ void ArpSteps::showMenu (int index)
     menu.addItem ("Remove step", steps.size() > 1, false, [safe = SafePointer (this), shorter] { if (safe != nullptr) safe->apply (shorter); });
     menu.addItem ("Double the pattern", twice.size() <= (std::size_t) dsp::arp::Pattern::maxSteps, false, [safe = SafePointer (this), twice] { if (safe != nullptr) safe->apply (twice); });
     menu.addItem ("Clear", [safe = SafePointer (this)] { if (safe != nullptr) safe->apply ({}); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (170).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (170).withStandardItemHeight (24));
 }
 
 Hint ArpSteps::hintAt (juce::Point<int> p, juce::ModifierKeys)

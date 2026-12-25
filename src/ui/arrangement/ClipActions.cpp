@@ -198,7 +198,9 @@ void ClipActions::duplicate()
 
     std::vector<int> copies;
     for (auto& c : workspace.scene.clipList()) if (before.count (c.number) == 0) copies.push_back (c.number);
+    const auto length = range.end - range.start;
     workspace.selection.setClips (std::move (copies));
+    if (onReveal) onReveal ({ end, end + length });
 }
 
 void ClipActions::nudge (Ticks by)

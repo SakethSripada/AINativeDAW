@@ -1,5 +1,6 @@
 #include "ViewGroup.h"
 #include "ui/shell/LayoutMenu.h"
+#include "ui/support/PointerMenu.h"
 
 namespace daw::ui
 {
@@ -74,7 +75,7 @@ void ViewGroup::toggleMaximized (View v)    { views.maximize (v, ! views.isMaxim
 
 void ViewGroup::showMenu (View v)
 {
-    layoutmenu::forView (views, v).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24));
+    layoutmenu::forView (views, v).showMenuAsync (menuAtPointer().withStandardItemHeight (24));
 }
 
 //==============================================================================

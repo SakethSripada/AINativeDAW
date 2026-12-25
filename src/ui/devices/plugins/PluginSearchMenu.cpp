@@ -2,6 +2,7 @@
 #include "commands/PluginLibraryCommands.h"
 #include "plugins/PluginLibrary.h"
 #include "ui/support/FileDialog.h"
+#include "ui/support/PointerMenu.h"
 
 namespace daw::ui
 {
@@ -55,6 +56,6 @@ juce::PopupMenu pluginSearchMenu (Workspace& w)
 
 void showPluginSearchMenu (Workspace& w)
 {
-    pluginSearchMenu (w).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
+    pluginSearchMenu (w).showMenuAsync (menuAtPointer().withMinimumWidth (200).withStandardItemHeight (24));
 }
 }

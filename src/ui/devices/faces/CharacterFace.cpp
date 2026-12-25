@@ -43,7 +43,7 @@ void CharacterFace::layOut (Page page, juce::Point<int> size)
         const int more = size.y - 300;
         history.setHasLabels (false);
         put ("model", { 8, 36, 270, ParameterSegments::height });
-        sidechain.setWords ("Ducks to", "Nothing");
+        sidechain.setWords ("Sidechain", "Nothing");
         putComponent (sidechain, { 290, 37, size.x - 298, 22 });
         putPair (history, needle, { 8, 66, size.x - 16, 144 + more }, { 192, 176 });
         putKnobs ({ 8, 270 + more, size.x - 16, 0 }, Knob::Size::medium, { "threshold", "ratio", "attackTime", "releaseTime", "color", "makeup", "mix" });
@@ -60,7 +60,7 @@ void CharacterFace::layOut (Page page, juce::Point<int> size)
         putComponent (history, { 352, 80, 436, 232 });
         putKnob ("threshold", 72, 424, Knob::Size::hero, 110);
         putKnobs ({ 134, 424, 520, 0 }, Knob::Size::large, { "ratio", "attackTime", "releaseTime", "color", "makeup" });
-        putGroup ({ 664, 330, 124, 120 }, "Ducks to");
+        putGroup ({ 664, 330, 124, 120 }, "Sidechain");
         sidechain.setWords ({}, "Nothing");
         putComponent (sidechain, { 674, 358, 104, 22 });
         put ("autoMakeup", { 674, 388, 104, 22 });

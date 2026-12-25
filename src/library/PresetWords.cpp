@@ -128,7 +128,7 @@ struct Fields
     int fit (const std::string& word, std::string_view field) const
     {
         const auto wants = [&] (std::string_view f) { return field.empty() || field == f; };
-        if (wants ("category") && isAmong (word, category))     return 8;
+        if (wants ("category") && isAmong (word, category))     return field.empty() && isAmong (word, name) ? 9 : 8;
         if (wants ("character") && isAmong (word, characters))  return 6;
         if (wants ("genre") && isAmong (word, genres))          return 6;
         if (wants ("device") && device.starts_with (word + " ")) return 7;       // "reverb" itself comes before other kinds of it
@@ -206,7 +206,7 @@ const std::vector<Category>& categories()
         { "drum",    { "kick", "snare", "clap", "snap", "hat", "open hat", "rim", "tom", "perc", "cowbell", "cymbal", "kit" }, "Drums" },
 
         { "notes",    { "arp", "chord", "scale", "feel", "echo" }, "Note effects", true },
-        { "mix",      { "vocal", "drum", "bass", "keys", "synth", "master", "lofi", "special" }, "Whole chains", true },
+        { "mix",      { "vocal", "drum", "bass", "keys", "synth", "master", "lofi", "special" }, "Effect chains", true },
         { "voice",    { "tune", "harmony", "vocoder" }, "Vocals", true },
         { "tone",     { "cut", "boost", "character", "vowel" }, "Tone", true },
         { "dynamics", { "control", "punch", "glue", "crush", "loud" }, "Dynamics", true },

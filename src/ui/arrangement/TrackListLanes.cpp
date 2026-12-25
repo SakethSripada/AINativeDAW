@@ -1,5 +1,6 @@
 #include "TrackList.h"
 #include "ui/arrangement/LaneEditor.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/TrackMenu.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
@@ -37,7 +38,11 @@ void TrackList::paintLane (juce::Graphics& g, const ArrangementLayout::Lane& lan
 
     area = area.withSizeKeepingCentre (area.getWidth(), 30);
     g.setColour (color::text);
-    drawText (g, values.nameOf (lane.key), TextStyle::small, area.removeFromTop (15));
+    auto name = area.removeFromTop (15);
+    const auto text = values.nameOf (lane.key);
+    drawText (g, text, TextStyle::small, name.withTrimmedRight (16));
+    g.setColour (isHovered ? color::text : color::text3);
+    drawIcon (g, Icon::chevronDown, name.withLeft (juce::jmin (name.getX() + juce::roundToInt (textWidth (text, TextStyle::small)) + 4, name.getRight() - 14)).withWidth (12).toFloat(), 10.0f);
 
     g.setColour (color::text2);
     drawText (g, textNow (lane.key), TextStyle::small, area);
@@ -72,6 +77,17 @@ void TrackList::setHoveredLane (const ArrangementLayout::Lane* lane)
     for (auto& l : layout.lanes()) repaint (areaOf (l));
 }
 
+/** What else to draw: in place of a value that has no curve yet, or in a lane of its own. */
+void TrackList::showLaneValues (const ArrangementLayout::Lane& lane)
+{
+    automationMenu (workspace, lane.channel, [this, shown = lane.key, channel = lane.channel] (const AutomationKey& key)
+    {
+        auto& lanes = state.openLanes[channel];
+        if (workspace.scene.curve (shown) == nullptr && std::find (lanes.begin(), lanes.end(), key) == lanes.end()) std::replace (lanes.begin(), lanes.end(), shown, key);
+        if (workspace.onShowAutomation) workspace.onShowAutomation (key);
+    }).showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
+}
+
 void TrackList::showLaneMenu (const ArrangementLayout::Lane& lane)
 {
     const auto key = lane.key;
@@ -95,6 +111,6 @@ void TrackList::showLaneMenu (const ArrangementLayout::Lane& lane)
             if (onLayoutChanged) onLayoutChanged();
         });
     menu.addItem ("Hide automation of this track", [this, channel] { if (onToggleAutomation) onToggleAutomation (channel); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (200).withStandardItemHeight (24));
 }
 }

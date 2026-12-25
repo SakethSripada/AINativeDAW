@@ -1,4 +1,5 @@
 #include "Modulation.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/TrackColors.h"
 
@@ -150,7 +151,7 @@ public:
         amount.onMenu = [this]
         {
             parameterMenu (device, device.indexOf (ModulationMap::scaleId (slot)), [this] { amount.showEditor(); })
-                .showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+                .showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
         };
     }
 

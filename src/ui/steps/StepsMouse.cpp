@@ -1,6 +1,7 @@
 #include "StepsCanvas.h"
 #include "commands/TrackCommands.h"
 #include "ui/library/Placing.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/TimeText.h"
 #include "ui/support/WindowServices.h"
 #include "ui/support/timeline/OwnDrag.h"
@@ -223,7 +224,7 @@ void StepsCanvas::showMenu (int index)
     menu.addSeparator();
     menu.addItem ("Rename", [this, track] { if (onRename) onRename (track); });
     menu.addItem ("Clear", ! list.empty(), false, [this, row] { setRow (row, "Clear steps", {}); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)

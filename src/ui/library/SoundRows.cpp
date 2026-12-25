@@ -18,7 +18,7 @@ juce::String capitalized (const juce::String& s)    { return s.substring (0, 1).
 
 juce::String nameOfSecond (SoundRows::Page page, const std::string& second)
 {
-    if (second.empty()) return page == SoundRows::Page::effects ? "Plain effects" : "Other";
+    if (second.empty()) return page == SoundRows::Page::effects ? "Single effects" : "Other";
     if (page == SoundRows::Page::effects)
         if (const auto* c = presets::findCategory (second)) return toJuce (c->title);
     return capitalized (toJuce (presets::shownWord (second)));

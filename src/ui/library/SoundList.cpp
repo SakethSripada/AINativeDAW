@@ -1,5 +1,6 @@
 #include "SoundList.h"
 #include "ui/library/DropGuide.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
@@ -181,7 +182,7 @@ void SoundList::listBoxItemClicked (int row, const juce::MouseEvent& e)
             if (item->file != juce::File()) menu.addItem ("Show in folder", [file = item->file] { file.revealToUser(); });
         }
         if (onMenu) onMenu (rows.rows()[(std::size_t) row], menu);
-        if (menu.getNumItems() > 0) menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
+        if (menu.getNumItems() > 0) menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
         return;
     }
 

@@ -11,12 +11,16 @@ class VelocityLane::Drawing final : public CanvasDrag
 {
 public:
     Drawing (VelocityLane& l, const juce::MouseEvent& e)
-        : lane (l), change (l.workspace, l.shown.pattern(), "Draw velocity"), edited (change.notesBefore (l.shown.track())), last (placeOf (e)) {}
+        : lane (l), change (l.workspace, l.shown.pattern(), "Draw velocity"), edited (change.notesBefore (l.shown.track())), last (placeOf (e))
+    {
+        // One selected note, such as the one just written, holds back the others only where it is pressed itself.
+        const auto selected = l.shown.selected();
+        onlySelected = selected.size() > 1 || (selected.size() == 1 && l.noteNear (e.position.x) == selected.front().start);
+    }
 
     void pass (const juce::MouseEvent& e) override
     {
         const auto to = placeOf (e);
-        const bool onlySelected = ! lane.shown.selected().empty();
         const auto left = juce::jmin (last.x, to.x) - (float) reach, right = juce::jmax (last.x, to.x) + (float) reach, start = lane.toX (0);
 
         for (auto& n : edited)
@@ -48,6 +52,7 @@ private:
     NoteDrag change;
     NoteList edited;
     juce::Point<float> last;
+    bool onlySelected = false;
 
     juce::Point<float> placeOf (const juce::MouseEvent& e) const    { return e.position.translated (-lane.toX (0), 0.0f); }
 };

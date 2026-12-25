@@ -371,3 +371,37 @@ TEST_CASE_METHOD (Docking, "proposals come to the front when one arrives, and on
     CHECK (views().isInFront (View::proposals));
     CHECK (view->focused() != View::proposals);
 }
+
+TEST_CASE ("a chosen track opens in the editor that fits it, or the one last chosen for it", "[ui][docking]")
+{
+    test::UiFixture ui { "k = track.add('Kick'); device.add(k, 'drum'); clip.add(k, at=1, len=1bar, notes='1 3')\n"
+                         "b = track.add('Bass'); device.add(b, 'fm'); clip.add(b, at=1, len=1bar, notes='A1@1')" };
+    REQUIRE (ui.problem.empty());
+    auto& workspace = ui.view->state();
+    auto& views = ui.view->views();
+    const auto numberOf = [&] (const juce::String& name) { for (auto& t : workspace.scene.trackList()) if (t.name == name) return t.number; return 0; };
+    const int kick = numberOf ("Kick"), bass = numberOf ("Bass");
+    REQUIRE (workspace.viewFor (kick) == View::steps);
+    REQUIRE (workspace.viewFor (bass) == View::notes);
+
+    workspace.selectTrack (bass);
+    ui.view->perform (Action::showNotes);
+    workspace.selectTrack (kick);
+    CHECK (views.isInFront (View::steps));
+    CHECK (ui.view->focused() == View::steps);
+    workspace.selectTrack (bass);
+    CHECK (views.isInFront (View::notes));
+
+    // A drum may be played in the piano roll, and is shown there again.
+    workspace.selectTrack (kick);
+    ui.view->perform (Action::showNotes);
+    workspace.selectTrack (bass);
+    CHECK (views.isInFront (View::notes));
+    workspace.selectTrack (kick);
+    CHECK (views.isInFront (View::notes));
+
+    // The mixer stays, whatever is chosen.
+    ui.view->perform (Action::showMixer);
+    workspace.selectTrack (bass);
+    CHECK (views.isInFront (View::mixer));
+}

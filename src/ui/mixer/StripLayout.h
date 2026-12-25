@@ -5,7 +5,7 @@
 
 namespace daw::ui
 {
-enum class StripWidth { narrow = 40, normal = 72, wide = 104 };
+enum class StripWidth { narrow = 40, normal = 84, wide = 104 };
 
 /** What strips show, the same for all of them: as many rows as the fullest one uses, and only the
     sections that the user wants to see. */

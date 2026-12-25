@@ -1,6 +1,7 @@
 #include "LaneEditor.h"
 #include "ui/arrangement/ArrangementCanvas.h"
 #include "ui/arrangement/LaneDrags.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TimeText.h"
 #include "ui/theme/Surface.h"
@@ -278,7 +279,7 @@ void LaneEditor::showLineMenu (const AutomationKey& key, int index, Ticks at)
     menu.addItem (copied ? "Paste " + name (copied->range) + " here" : juce::String ("Paste here"), copied.has_value(), false, [this, key, at = canvas.snapped (at, {})] { paste (key, at); });
     menu.addSeparator();
     menu.addItem ("Clear automation", ! points.empty(), false, [this, key] { setCurve (workspace, key, {}); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 void LaneEditor::paste (const AutomationKey& key, Ticks at)

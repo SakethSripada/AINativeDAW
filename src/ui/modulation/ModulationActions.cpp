@@ -3,6 +3,7 @@
 #include "commands/Properties.h"
 #include "ui/modulation/Movement.h"
 #include "ui/support/KnobMenu.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/theme/TrackColors.h"
 
@@ -163,7 +164,7 @@ void showModulatorMenu (Workspace& w, int number, juce::Component& owner)
     menu.addItem ("Rename...", [&w, number, safe = juce::Component::SafePointer (&owner)] { if (safe != nullptr) renameModulator (w, number, *safe); });
     menu.addItem ("Stop moving anything", [&w, number, name] { w.perform<commands::ModClear> ({ { number }, {} }, "Stop " + name + " moving anything"); });
     menu.addItem ("Delete", [&w, number, name] { w.perform<commands::ModDelete> ({ { { number } } }, "Delete " + name); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 juce::String amountText (double amount, double from)

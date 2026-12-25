@@ -2,6 +2,7 @@
 #include "TableDisplay.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "dsp/synth/FactorySounds.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -40,7 +41,7 @@ void SoundDisplay::showMenu()
         fileDialog.open ("Choose a sound", FileDialog::Kind::samples, FileDialog::audioFiles, [this] (juce::File file) { use (file.getFullPathName()); });
     });
     menu.addItem ("Back to built-in sounds", caption.isNotEmpty(), false, [this] { use ({}); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
 }
 
 bool SoundDisplay::isInterestedInFileDrag (const juce::StringArray& files)

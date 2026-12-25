@@ -1,6 +1,7 @@
 #include "MixerStrip.h"
 #include "commands/TrackCommands.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/support/PointerMenu.h"
 
 /** Sends and output of a strip. A row stands for the same receiving track in every strip. */
 namespace daw::ui
@@ -66,7 +67,7 @@ void MixerStrip::showSendMenu (int receiver)
     const bool isOnFaders = group.sendOnFaders() == receiver;
     menu.addItem (isOnFaders ? "Show levels on the faders" : "Show these sends on the faders", [this, receiver, isOnFaders] { group.setSendOnFaders (isOnFaders ? 0 : receiver); });
     if (const auto* to = workspace.scene.track (receiver)) menu.addItem ("Go to " + to->name, [this, receiver] { workspace.open ({ .view = View::mixer, .track = receiver }); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withDeletionCheck (*this).withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 juce::String MixerStrip::returnScript (const std::vector<int>& from, const juce::String& name, const juce::String& device)
@@ -114,7 +115,7 @@ void MixerStrip::showNewSendMenu()
         menu.addSubMenu ("Send to another track", others);
     }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withDeletionCheck (*this).withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 /** A track plays into its group, so another output means another group. */
@@ -143,7 +144,7 @@ void MixerStrip::showOutputMenu()
             });
     }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (160).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withDeletionCheck (*this).withMinimumWidth (160).withStandardItemHeight (24));
 }
 
 //==============================================================================

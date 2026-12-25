@@ -18,8 +18,9 @@ void ArrangementLayout::addRow (const Scene& scene, const ArrangementState& stat
             row.lanesHeight += ArrangementState::laneHeight;
         };
 
-        for (auto& item : scene.automationList()) if (item.channel == channel) add (item.key);
-        for (auto& key : open->second)            if (scene.curve (key) == nullptr) add (key);
+        const auto& asked = open->second;
+        for (auto& key : asked) add (key);
+        for (auto& item : scene.automationList()) if (item.channel == channel && std::find (asked.begin(), asked.end(), item.key) == asked.end()) add (item.key);
     }
 
     rowPlaces[channel] = rowList.size();

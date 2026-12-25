@@ -2,6 +2,7 @@
 #include "commands/SynthCommands.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "dsp/synth/FactoryTables.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/theme/Surface.h"
 
@@ -89,7 +90,7 @@ void TableDisplay::showMenu()
     });
     menu.addSeparator();
     menu.addItem ("Back to built-in tables", caption.isNotEmpty(), false, [this] { use ({}, {}); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
 }
 
 bool TableDisplay::isInterestedInFileDrag (const juce::StringArray& files)

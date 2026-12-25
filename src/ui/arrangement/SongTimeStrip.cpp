@@ -1,5 +1,6 @@
 #include "SongTimeStrip.h"
 #include "commands/SongCommands.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TimeText.h"
 #include "ui/support/timeline/OwnDrag.h"
@@ -276,7 +277,7 @@ void SongTimeStrip::showMenu (const Mark& mark)
         add ("Delete", Icon::bin, [this, now] { workspace.perform<commands::TempoClear> ({ {}, workspace.scene.bars().toPosition (now.at) }); }, mark.index > 0);
     }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (200).withStandardItemHeight (24));
 }
 
 Hint SongTimeStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)

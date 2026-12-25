@@ -99,6 +99,7 @@ private:
     void paintMaster (juce::Graphics&, const ArrangementLayout::Row&);
     void setHoveredLane (const ArrangementLayout::Lane*);
     void showLaneMenu (const ArrangementLayout::Lane&);
+    void showLaneValues (const ArrangementLayout::Lane&);
     void paintPlate (juce::Graphics&, juce::Rectangle<int> row) const;
     static void paintMark (juce::Graphics&, juce::Rectangle<int> row, int depth, juce::Colour);
     int placeOf (const TrackItem&) const;

@@ -122,6 +122,8 @@ private:
     std::optional<FloatingWindow::Aside> aside;         // as long as the picker is open
     std::vector<View> lastFocused;                      // the one with the keyboard, and those before it
     View lastEditor = View::steps;
+    int editedTrack = 0, editedPattern = 0;
+    std::map<int, View> editorOf;                       // of tracks that were opened in the other one than usual: Steps or Notes
 
     int proposalsSeen = 0, waitingSeen = 0, revisionSeen = 0;
     double lastStatus = -10.0;
@@ -160,6 +162,7 @@ private:
     void addToMenu (juce::PopupMenu&, const juce::String& name);
     void reviewChanged() override;
     void showAdded (const commands::Step&);
+    void targetChanged() override;
     void sceneChanged (int) override            { hints.lookAgain(); ownWindows.lookAgain(); }
     void pluginsChanged() override              { hints.setProgress (pluginStatus (workspace)); }
     void showPaceMenu();

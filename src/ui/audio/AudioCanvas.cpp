@@ -2,6 +2,7 @@
 #include "commands/AudioEditCommands.h"
 #include "commands/ClipCommands.h"
 #include "ui/audio/AudioDrags.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/TimeText.h"
 
 namespace daw::ui
@@ -266,7 +267,7 @@ void AudioCanvas::showMenu (const juce::MouseEvent& e, const Hit& hit)
 
     menu.addSeparator();
     if (extendMenu) extendMenu (menu);
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (190).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (190).withStandardItemHeight (24));
 }
 
 void AudioCanvas::addCurves (juce::PopupMenu& menu, bool isOut)

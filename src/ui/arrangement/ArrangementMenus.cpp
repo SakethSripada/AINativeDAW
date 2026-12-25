@@ -1,6 +1,7 @@
 #include "ArrangementView.h"
 #include "Blade.h"
 #include "ui/support/BusyCursor.h"
+#include "ui/support/PointerMenu.h"
 #include "ui/support/Prompt.h"
 
 /** The menus of clips, their takes, the ruler and the grid. */
@@ -29,7 +30,7 @@ void ArrangementView::showRulerMenu (Ticks at)
     menu.addSubMenu ("Ready pattern here", patternActions.readyMenu (at));
     menu.addItem ("Change tempo here", [this, at] { songTime.addTempo (at); });
     menu.addItem ("Change time signature here", [this, at] { songTime.addMeter (at); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    menu.showMenuAsync (menuAtPointer().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 juce::PopupMenu ArrangementView::takesMenu (int clip)
@@ -47,7 +48,7 @@ juce::PopupMenu ArrangementView::takesMenu (int clip)
 void ArrangementView::showClipMenu (int clip, Ticks at)
 {
     if (workspace.scene.clip (clip) != nullptr)
-        clipMenu (clip, at).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
+        clipMenu (clip, at).showMenuAsync (menuAtPointer().withMinimumWidth (220).withStandardItemHeight (24));
 }
 
 juce::PopupMenu ArrangementView::clipMenu (int clip, Ticks at)
@@ -91,7 +92,6 @@ juce::PopupMenu ArrangementView::clipMenu (int clip, Ticks at)
         });
     }
     else add ("Rename pattern", {}, Icon::pencil, [this, number] { askForPatternName (number); });
-    add ("Bounce to a new track", {}, Icon::waveform, [this, clip] { workspace.render ("Bounce clip", "clip.bounce(c" + juce::String (clip) + ")"); });
     menu.addSeparator();
     add ("Bounce to a new track", {}, Icon::waveform, [this] { actions.bounce (true); });
     if (actions.canHandOver()) add ("Hand over from the first to the second", {}, Icon::none, [this] { actions.handOver(); });

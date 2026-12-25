@@ -36,7 +36,7 @@ void TrackList::mouseDown (const juce::MouseEvent& e)
     if (const auto* lane = layout.laneAt (e.y + state.top()))
     {
         workspace.selectTrack (lane->channel);
-        if (e.mods.isPopupMenu() || e.x >= getWidth() - 24) showLaneMenu (*lane);
+        if (e.mods.isPopupMenu() || e.x >= getWidth() - 24) showLaneMenu (*lane); else showLaneValues (*lane);
         return;
     }
 
@@ -307,7 +307,7 @@ void TrackList::finishRename (int number, bool shouldKeep)
 
 Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
-    if (const auto* lane = pressed.track == 0 ? layout.laneAt (p.y + state.top()) : nullptr) return { values.nameOf (lane->key) + ", automation", { { "Right click", "Menu" } } };
+    if (const auto* lane = pressed.track == 0 ? layout.laneAt (p.y + state.top()) : nullptr) return { values.nameOf (lane->key) + ", automation", { { "Click", "Choose what to draw" }, { "Right click", "Menu" } } };
     const auto over = pressed.track != 0 ? pressed : find (p);
     const auto* t = workspace.scene.track (over.track);
     if (t == nullptr) return { "Tracks", { { shortcutText (Action::addTrack), "New track" } } };
