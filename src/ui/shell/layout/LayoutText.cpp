@@ -6,6 +6,7 @@
         main row(library:280 column(song steps+notes*+sound+mixer:440))
         closed proposals edge right:268
         closed history tab 1 proposals
+        window history open 100 80 400 600
 
     "+" joins tabs, "*" marks the chosen one, "-" a folded group, and ":" comes before the size. */
 namespace daw::ui::layout
@@ -127,6 +128,21 @@ struct Reader
         return Side::left;
     }
 
+    OwnWindow window()
+    {
+        OwnWindow w { View::song, {} };
+        if (const auto v = view (false)) w.view = *v;
+        space();
+        const auto state = word();
+        if (state != "docked" && state != "open" && state != "closed") isWrong = true;
+        w.isDetached = state != "docked";
+        w.isOpen = state == "open";
+        int numbers[4];
+        for (auto& n : numbers) { space(); n = number(); }
+        w.bounds = { numbers[0], numbers[1], juce::jmax (0, numbers[2]), juce::jmax (0, numbers[3]) };
+        return w;
+    }
+
     Place place()
     {
         Place p;
@@ -164,6 +180,10 @@ std::string Layout::toText() const
         if (home.size >= 0) out << ":" << home.size;
     }
 
+    for (auto& w : windows)
+        out << "\nwindow " << infoOf (w.view).name << (! w.isDetached ? " docked " : w.isOpen ? " open " : " closed ")
+            << w.bounds.getX() << " " << w.bounds.getY() << " " << w.bounds.getWidth() << " " << w.bounds.getHeight();
+
     if (maximized) out << "\nmaximized " << infoOf (*maximized).name;
     return out.str();
 }
@@ -183,6 +203,7 @@ std::optional<Layout> Layout::parse (const std::string& text)
         r.space();
         if (what == "main" && ! hasMain)    { l.main = r.node(); hasMain = true; }
         else if (what == "closed")          { if (const auto v = r.view (true)) l.closed.push_back ({ *v, r.place() }); }
+        else if (what == "window")          l.windows.push_back (r.window());
         else if (what == "maximized")       l.maximized = r.view (false);
         else return {};
         r.space();
@@ -191,6 +212,7 @@ std::optional<Layout> Layout::parse (const std::string& text)
 
     l.tidy();
     if (l.main.isEmpty()) return {};
+    for (auto& w : l.windows) if (l.isOpen (w.view)) w.isDetached = w.isOpen = false;      // it can't be in two places
     if (l.maximized && ! l.isOpen (*l.maximized)) l.maximized.reset();
     if (l.maximized) l.open (*l.maximized);
     return l;

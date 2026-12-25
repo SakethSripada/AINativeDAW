@@ -41,7 +41,8 @@ public:
     const layout::Solved& solved() const        { return shown; }
     const layout::Node& root() const            { return tree; }        // what is solved: all, or only what is maximized
     bool isOpen (View v) const                  { return now.isOpen (v); }
-    bool isInFront (View) const;
+    bool isInFront (View) const;                // can be seen, in the main window or one of its own
+    bool isInWindow (View v) const              { return now.isInWindow (v); }
     bool isMaximized() const                    { return now.maximized.has_value(); }
     std::vector<View> inFront() const;          // from left to right and top to bottom
 
@@ -57,6 +58,13 @@ public:
     void fold (View);
     void maximize (View, bool);
     void move (View, const layout::Place&, bool wholeGroup);
+
+    /** Into a window of its own, at a place on the screen or where it was the last time, and back. */
+    void detach (View, juce::Rectangle<int> bounds = {});
+    void dock (View v)                          { bring (v, [=] (auto& l) { l.dock (v); }); }
+    bool canDetach (View v) const               { auto l = now; return has (v) && l.detach (v); }
+    juce::Rectangle<int> windowBounds (View) const;
+    void setWindowBounds (View, juce::Rectangle<int>);      // it was moved by hand, so nobody is told
     /** Any other change, or several as one. */
     void change (const std::function<void (layout::Layout&)>&, bool shouldGlide = true);
 

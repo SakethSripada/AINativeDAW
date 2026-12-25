@@ -17,7 +17,9 @@ namespace daw::ui
 {
 MainView::MainView (commands::Session& session, Transport& transport, Host h)
     : workspace (session, transport, clock), app (std::move (h)), transportBar (workspace, [this] (Action a) { perform (a); }, [this] { return pluginsMenu (workspace, *this); }),
-      allViews (app.layouts != nullptr ? *app.layouts : ownLayouts), lastFocused { View::song }
+      allViews (app.layouts != nullptr ? *app.layouts : ownLayouts),
+      ownWindows (allViews, { *this, [this] (View v) { focus (v); }, [this] (const Drop& drop) { return adding::run (workspace, drop.label, drop.script); },
+                              [this] (const LibraryItems& items) { placed (items); }, { commands.getKeyMappings(), &typing } }), lastFocused { View::song }
 {
     setTitle ("Main window");
     for (auto* c : std::initializer_list<juce::Component*> { &logo, &transportBar, &host, &hints }) addAndMakeVisible (c);
@@ -32,18 +34,14 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     host.onDragStarted = [this] { if (isShowing()) grabKeyboardFocus(); };
     dropGuide.onDrop = [this] (const Drop& drop) { return adding::run (workspace, drop.label, drop.script); };
 
-    workspace.onProblem = [this] (juce::String text) { hints.say (text); };
+    workspace.onProblem = [this] (juce::String text) { hints.say (text); ownWindows.say (text, true); };
     hints.onCancelWork = [this] { workspace.session.renderJobs().cancel(); };
-    workspace.onDone = [this] (juce::String text) { hints.say (text, false); };
+    workspace.onDone = [this] (juce::String text) { hints.say (text, false); ownWindows.say (text, false); };
     workspace.onGo = [this] (const Destination& d, bool toFront) { go (d, toFront); };
     workspace.onShowAutomation = [this] (AutomationKey key) { arrangement->showAutomation (key); };
     hints.onStatusClicked = [this] { perform (Action::settings); };
     menus.onMenu = [this] (juce::PopupMenu& menu, const juce::String& name) { addToMenu (menu, name); };
 
-    addChildComponent (playTip);
-    workspace.hints.setLearned (app.learnedHints);
-    workspace.hints.onLearned = [this] { if (app.hintsLearned) app.hintsLearned (workspace.hints.learned()); };
-    workspace.hints.addListener (this);
     workspace.addListener (this);                       // after the views, which show the change by then
     if (app.deviceWindows.isNotEmpty()) WindowMemory::get().fromText (app.deviceWindows);
     WindowMemory::get().onChanged = app.deviceWindowsChanged;
@@ -119,7 +117,6 @@ MainView::~MainView()
 {
     allViews.removeListener (this);
     workspace.removeListener (this);
-    workspace.hints.removeListener (this);
     if (review != nullptr) review->removeListener (this);
     auto& edit = workspace.session.project().edit();
     for (auto* window : te::PluginWindowState::getAllWindows (edit)) window->closeWindowExplicitly();
@@ -170,12 +167,21 @@ void MainView::focus (View v)
     if (const auto before = focused(); before != v) allViews.pane (before)->setHasFocus (false);
     std::erase (lastFocused, v);
     lastFocused.insert (lastFocused.begin(), v);
-    if (v == View::steps || v == View::notes || v == View::sound || v == View::mixer) lastEditor = v;
+    if ((v == View::steps || v == View::notes || v == View::sound || v == View::mixer) && ! allViews.isInWindow (v)) lastEditor = v;
 
     auto& pane = focusedPane();
     pane.setHasFocus (true);
     host.setFocused (v);
-    if (isShowing() && ! pane.hasKeyboardFocus (true)) pane.grabKeyboardFocus();
+    if (! pane.isShowing() || pane.hasKeyboardFocus (true)) return;
+    ownWindows.toFront (v);
+    pane.grabKeyboardFocus();
+}
+
+/** A view in a window of its own keeps out of this, or a click here would bring that window to the front. */
+void MainView::takeFocus()
+{
+    for (auto v : lastFocused) if (allViews.isInFront (v) && ! allViews.isInWindow (v)) return focus (v);
+    for (auto v : allViews.inFront()) if (! allViews.isInWindow (v)) return focus (v);
 }
 
 void MainView::paneClicked (Pane& pane)
@@ -186,6 +192,7 @@ void MainView::paneClicked (Pane& pane)
 /** Whatever was moved, one that can be seen has the keyboard: the last one that had it, if it is still there. */
 void MainView::viewsChanged (bool)
 {
+    ownWindows.update (*this);
     const auto inFront = allViews.inFront();
     if (! allViews.isInFront (focused()))
     {
@@ -197,7 +204,6 @@ void MainView::viewsChanged (bool)
     if (review != nullptr) review->setOpen (allViews.isInFront (View::proposals));
     transportBar.setReviewState (allViews.isInFront (View::proposals), review != nullptr ? review->waiting() : 0);
     transportBar.setOpenViews (inFront);
-    workspace.hints.setViews (inFront);
     hints.refresh();
     commands.commandStatusChanged();
 }
@@ -224,19 +230,34 @@ void MainView::beginNew()
 void MainView::show (View v)
 {
     allViews.open (v);
-    if (allViews.isInFront (v)) focus (v);
+    if (! allViews.isInFront (v)) return;
+    ownWindows.toFront (v);
+    focus (v);
 }
 
 /** Its key opens a view, and puts it away again if it is in use already. */
 void MainView::toggle (View v, bool shouldClose)
 {
     if (! allViews.isInFront (v) || (focused() != v && ! shouldClose)) return show (v);
+    if (allViews.isInWindow (v)) return allViews.close (v);
     if (allViews.isMaximized()) return allViews.maximize (v, false);
     if (shouldClose) allViews.close (v); else allViews.fold (v);
 }
 
+void MainView::toggleWindow (View v)
+{
+    if (allViews.isInWindow (v)) allViews.dock (v); else allViews.detach (v);
+    if (allViews.isInFront (v)) focus (v);
+}
+
 void MainView::toggleMaximized (View v)
 {
+    if (allViews.layout().isDetached (v))
+    {
+        show (v);
+        return ownWindows.toggleMaximized (v);
+    }
+
     allViews.maximize (v, allViews.layout().maximized != v);
     focus (v);
 }
@@ -244,6 +265,9 @@ void MainView::toggleMaximized (View v)
 /** Folds the editor that was used last, with the tabs beside it, or opens it again. */
 void MainView::toggleEditors()
 {
+    if (allViews.layout().isDetached (lastEditor))
+        for (auto v : { View::steps, View::notes, View::sound, View::mixer }) if (allViews.isOpen (v)) lastEditor = v;
+    if (allViews.layout().isDetached (lastEditor)) return;
     if (allViews.isInFront (lastEditor)) allViews.fold (lastEditor); else allViews.open (lastEditor);
 }
 
@@ -273,6 +297,8 @@ void MainView::frame (double seconds)
 {
     typing.releaseUnheld();
     hints.frame();
+    ownWindows.update (*this);
+    ownWindows.frame();
     const auto& jobs = workspace.session.renderJobs();
     hints.setWork (jobs.isBusy() ? toJuce (jobs.label()) : juce::String(), jobs.progress());
     if (app.exportProgress) transportBar.setExportProgress (app.exportProgress());
@@ -305,7 +331,7 @@ void MainView::checkPeaks (double seconds)
     constexpr float noticeable = 0.5f;                  // dB over what the output can play
     if (! mayWarnOfPeaks || workspace.levels.master().highest < noticeable || hasLimiter()) return loudBar.hide();
 
-    loudBar.show ("The song is too loud for the output, so its peaks distort", {
+    loudBar.show ("Output is clipping", {
         { "Add a limiter", [this]
           {
               workspace.run ("Add a limiter to the master", "device.add(master, 'limiter')");
@@ -357,14 +383,6 @@ void MainView::showAdded (const commands::Step& step)
     if (isBusy) return hints.say (text + ". Click here to see it", false, [this, place] { workspace.reveal (place); });
     workspace.reveal (place);
     hints.say (text, false);
-}
-
-void MainView::hintChanged()
-{
-    if (! workspace.hints.shows (Hints::Topic::spacePlays)) return playTip.hide();
-
-    // Over the empty edge above the title and the tools of what lies below.
-    playTip.showBelow (Hints::textOf (Hints::Topic::spacePlays), getLocalArea (&transportBar, transportBar.playArea()), getWidth());
 }
 
 /** For one round of listening to how fast the interface feels. One of these becomes the table. */

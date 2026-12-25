@@ -32,6 +32,7 @@ void MainView::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo&
     if (action == Action::showReview)   info.setTicked (allViews.isInFront (View::proposals));
     if (action == Action::showHistory)  info.setTicked (allViews.isInFront (View::history));
     if (action == Action::freezeTrack)  info.setTicked (canPerform (action) && trackactions::areFrozen (workspace, trackactions::chosen (workspace, workspace.selection.track())));
+    if (action == Action::ownWindow)    info.setTicked (allViews.isInWindow (focused()));
     if (action == Action::toggleDock)   info.setTicked (allViews.isInFront (lastEditor));
 }
 
@@ -78,6 +79,7 @@ bool MainView::canPerform (Action a) const
         case Action::makeUnique:        return arrangement->canPerform (a);
         case Action::showReview:
         case Action::showHistory:       return review != nullptr;
+        case Action::ownWindow:         return allViews.isInWindow (focused()) || allViews.canDetach (focused());
         case Action::toggleBrowser:
         case Action::findInBrowser:     return allViews.has (View::library);
         case Action::acceptProposal:
@@ -136,7 +138,6 @@ bool MainView::performTransport (Action a)
         case Action::typingKeyboard:
             typing.setOn (! typing.isOn());
             transportBar.setTyping (typing.isOn());
-            if (typing.isOn()) hints.say ("Z to M and Q to P play notes. - and = change the octave. Shift Space records.", false);
             break;
 
         case Action::playFromSelection:
@@ -184,7 +185,7 @@ bool MainView::performView (Action a)
         case Action::nextView:          focus (neighborOf (focused(), 1)); break;
         case Action::previousView:      focus (neighborOf (focused(), -1)); break;
         case Action::toggleDock:        toggleEditors(); break;
-        case Action::showHints:         workspace.hints.reset(); break;
+        case Action::ownWindow:         toggleWindow (focused()); break;
         case Action::motionPace:        showPaceMenu(); break;
         case Action::toggleBrowser:     toggle (View::library, true); break;
         case Action::findInBrowser:     show (View::library); library()->startSearch(); break;
@@ -248,7 +249,8 @@ bool MainView::performTrack (Action a)
     if (a == Action::addDevice)
     {
         const auto anchor = allViews.isInFront (View::sound) ? View::sound : focused();
-        auto& below = *host.groupOf (anchor);
+        const auto& pane = *allViews.pane (anchor);
+        const auto& below = allViews.isInWindow (anchor) ? *pane.getParentComponent() : static_cast<const juce::Component&> (*host.groupOf (anchor));
         pick ({ .what = PickerRequest::What::effect, .track = number, .afterDevice = workspace.selection.device(),
                 .from = below.localAreaToGlobal (below.getLocalBounds().withHeight (layout::tabRow).withSizeKeepingCentre (4, layout::tabRow)) });
         return true;

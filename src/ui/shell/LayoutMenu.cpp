@@ -37,8 +37,17 @@ juce::PopupMenu forView (Views& views, View v)
     juce::PopupMenu menu;
     const auto& l = views.layout();
     const bool isMaximized = views.isMaximized();
+    if (views.isInWindow (v))
+    {
+        menu.addItem ("Dock", [&views, v] { views.dock (v); });
+        menu.addItem ("Close", [&views, v] { views.close (v); });
+        return menu;
+    }
+
     const auto* group = l.group (v);
     if (group == nullptr) return menu;
+    menu.addItem ("Open in its own window", views.canDetach (v), false, [&views, v] { views.detach (v); });
+    menu.addSeparator();
 
     static constexpr std::pair<const char*, Side> sides[] { { "Move to the left", Side::left }, { "Move to the right", Side::right },
                                                             { "Move to the top", Side::top }, { "Move to the bottom", Side::bottom } };

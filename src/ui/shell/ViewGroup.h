@@ -67,7 +67,7 @@ private:
     State state;
     TabStrip strip { {} };
     TitleHandle title { *this };
-    Button maximize { "Maximize", Icon::maximize }, fold { "Hide the view", Icon::panelBottom };
+    Button maximize { "Maximize", Icon::maximize }, window { "Open in its own window", Icon::openWindow }, fold { "Hide the view", Icon::panelBottom };
 
     juce::Rectangle<int> goal;
     juce::Point<int> contentSize;

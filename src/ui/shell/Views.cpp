@@ -37,13 +37,14 @@ Action Views::actionOf (View v)
 //==============================================================================
 bool Views::isInFront (View v) const
 {
-    return std::any_of (shown.groups.begin(), shown.groups.end(), [=] (auto& g) { return g.front == v && ! g.isFolded; });
+    return now.isInWindow (v) || std::any_of (shown.groups.begin(), shown.groups.end(), [=] (auto& g) { return g.front == v && ! g.isFolded; });
 }
 
 std::vector<View> Views::inFront() const
 {
     std::vector<View> list;
     for (auto& g : shown.groups) if (! g.isFolded) list.push_back (g.front);
+    for (auto& w : now.windows) if (w.isDetached && w.isOpen) list.push_back (w.view);
     return list;
 }
 
@@ -95,7 +96,7 @@ void Views::bring (View v, const std::function<void (layout::Layout&)>& edit)
     change ([&] (layout::Layout& l)
     {
         edit (l);
-        if (! l.maximized) layout::ask (l, v, room);
+        if (! l.maximized && l.isOpen (v)) layout::ask (l, v, room);
     });
 }
 
@@ -105,11 +106,31 @@ void Views::close (View v)                      { change ([=] (auto& l) { l.clos
 void Views::fold (View v)                       { change ([=] (auto& l) { l.fold (v); }); }
 void Views::move (View v, const layout::Place& p, bool wholeGroup)      { bring (v, [&] (auto& l) { l.move (v, p, wholeGroup); }); }
 
+void Views::detach (View v, juce::Rectangle<int> bounds)
+{
+    if (! canDetach (v)) return;
+    change ([=] (auto& l) { l.detach (v); if (! bounds.isEmpty()) l.window (v).bounds = bounds; });
+}
+
+juce::Rectangle<int> Views::windowBounds (View v) const
+{
+    for (auto& w : now.windows) if (w.view == v) return w.bounds;
+    return {};
+}
+
+void Views::setWindowBounds (View v, juce::Rectangle<int> bounds)
+{
+    now.window (v).bounds = bounds;
+    keep();
+}
+
 //==============================================================================
 void Views::choose (const juce::String& name)
 {
-    const auto l = layouts.find (name, room);
+    auto l = layouts.find (name, room);
     if (! l) return;
+    for (auto& w : now.windows)                         // each window still comes back to its place
+        if (std::none_of (l->windows.begin(), l->windows.end(), [&] (auto& other) { return other.view == w.view; })) l->windows.push_back ({ w.view, w.bounds });
     layouts.setChosen (name);
     set (*l, true);
     keep();

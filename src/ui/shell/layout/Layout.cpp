@@ -247,8 +247,35 @@ void Layout::put (Node added, const Place& p)
     main.children.insert (isBefore (side) ? main.children.begin() : main.children.end(), std::move (added));
 }
 
+OwnWindow& Layout::window (View v)
+{
+    for (auto& w : windows) if (w.view == v) return w;
+    return windows.emplace_back (OwnWindow { v, {} });
+}
+
+bool Layout::isInWindow (View v) const      { return std::any_of (windows.begin(), windows.end(), [=] (auto& w) { return w.view == v && w.isDetached && w.isOpen; }); }
+bool Layout::isDetached (View v) const      { return std::any_of (windows.begin(), windows.end(), [=] (auto& w) { return w.view == v && w.isDetached; }); }
+
+bool Layout::detach (View v)
+{
+    close (v);
+    if (isOpen (v)) return false;
+    auto& w = window (v);
+    w.isDetached = w.isOpen = true;
+    return true;
+}
+
+void Layout::dock (View v)
+{
+    auto& w = window (v);
+    w.isDetached = w.isOpen = false;
+    open (v);
+}
+
 void Layout::open (View v)
 {
+    if (isDetached (v)) { window (v).isOpen = true; return; }
+
     // Something maximized gives its place to a tab beside it, and otherwise steps back.
     if (maximized && *maximized != v)
     {
@@ -293,6 +320,8 @@ Place Layout::takeHome (View v)
 
 void Layout::close (View v)
 {
+    if (isDetached (v)) { window (v).isOpen = false; return; }
+
     auto* g = group (v);
     if (g == nullptr || (&main == g && g->views.size() == 1)) return;
     const auto home = placeOf (v);
@@ -324,11 +353,13 @@ void Layout::fold (View v)
 void Layout::maximize (View v, bool should)
 {
     if (should) open (v);
+    if (should && isDetached (v)) return;           // its window has that from the system
     maximized = should ? std::optional (v) : std::nullopt;
 }
 
 bool Layout::move (View v, Place p, bool wholeGroup)
 {
+    if (isDetached (v)) dock (v);
     if (! isOpen (v)) open (v);
     const auto* g = group (v);
     const bool takesAll = wholeGroup || g->views.size() == 1;

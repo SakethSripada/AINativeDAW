@@ -245,6 +245,7 @@ verticallyCentred
 forceFullReinitialise
 initialiseFromCommandLine
 initialiseWithoutStopping
+(is|set)Minimised
 initialiseNSApplication
 initialiseCachedValues
 baseClass(NeedsInitialising|Initialise|Deinitialise)

@@ -103,6 +103,8 @@ private:
     void begin (View, bool wholeGroup, juce::Point<int>);
     void dragTo (View, bool wholeGroup, juce::Point<int>);
     void findTarget();
+    /** The window that a drop there would open, because it is outside of this one. */
+    std::optional<juce::Rectangle<int>> newWindowAt (juce::Point<int>) const;
     void drop();
     void endDrag();
     juce::Image pictureOf (View) const;

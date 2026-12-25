@@ -80,7 +80,16 @@ What is left before the program is announced, in this order.
 **Every interaction**
 - [x] Menus in the system's menu bar on a Mac
 - [x] A clearer transport bar
+- [x] Views in windows of their own, for several screens
 - [ ] Dragging, snapping, scrolling and opening gone through view by view, with a song made by hand from nothing
+
+**Hearing a song in numbers**, for agents, which can't listen
+- [ ] A song compared with a reference: tone, width, dynamics and loudness, at the same loudness
+- [ ] Measurements for each section, or for each bar, instead of one for everything
+- [ ] The tone of one track, and what each of its effects does to it
+- [ ] What is lost in mono and on small speakers, and from which track
+- [ ] Several versions of an edit measured in one call, without touching the project
+- [ ] Whether kick and bass cancel each other, and the shift that helps
 
 **Plugins**
 - [ ] A plugin that crashes while playing doesn't take the program with it ([plugin-processes.md](plugin-processes.md))
@@ -96,7 +105,8 @@ What is left before the program is announced, in this order.
 ## 5. Later
 
 - [ ] Step effects, live grains, spectral effects
-- [ ] Editing the notes of a recorded voice
+- [ ] Editing the notes of a recorded voice, chopping it by syllables, and formants in the sampler
+- [ ] Numbers for single notes of a track: pitch, attack and tone as they sound
 - [ ] Mixes with transitions between songs, and working to picture
 - [ ] Finding a preset or settings that match a given sound
 - [ ] A clip launcher, and MIDI clock and notes to hardware

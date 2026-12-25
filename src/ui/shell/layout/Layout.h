@@ -74,11 +74,21 @@ struct Closed
     bool operator== (const Closed&) const = default;
 };
 
-/** Every view is in one place: in the tree or closed. */
+/** A view that was taken out of the main window. While it is detached, opening it opens its window. */
+struct OwnWindow
+{
+    View view;
+    juce::Rectangle<int> bounds;        // on the screen, also of the last time once it is docked again. Empty before it was shown
+    bool isDetached = false, isOpen = false;
+    bool operator== (const OwnWindow&) const = default;
+};
+
+/** Every view is in one place: in the tree or closed. One that is detached is closed as far as the tree goes. */
 struct Layout
 {
     Node main;
     std::vector<Closed> closed;
+    std::vector<OwnWindow> windows;
     std::optional<View> maximized;      // covers the window; the tree stays as it is
     std::optional<View> asked;          // where not all have room, the others fold before this one. Not saved
 
@@ -93,12 +103,20 @@ struct Layout
     static std::optional<Layout> parse (const std::string&);        // nothing if any of it is wrong
     std::string toText() const;
 
-    bool isOpen (View v) const          { return main.contains (v); }
+    bool isOpen (View v) const          { return main.contains (v); }      // in the main window
+    bool isInWindow (View) const;       // in one of its own
+    bool isDetached (View) const;       // has one, open or not
     bool isInFront (View) const;        // can be seen: the chosen tab of a group that isn't folded
 
     /** Makes a view visible wherever it lives. */
     void open (View);
     void close (View);
+    /** Gives a view a window of its own. False for the last one of the main window. */
+    bool detach (View);
+    /** Brings it back to where it was in the main window. */
+    void dock (View);
+    OwnWindow& window (View);           // its state, made if there is none
+
     /** Moves a view, or its whole group. False if the window would be left empty, or it is there already. */
     bool move (View, Place, bool wholeGroup = false);
     /** The song never folds, since it is what takes the room, and neither does the last group that is open. */

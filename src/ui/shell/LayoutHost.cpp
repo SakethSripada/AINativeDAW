@@ -158,18 +158,32 @@ void LayoutHost::findTarget()
 
     const auto* t = dropTarget();
     guide.show (t != nullptr ? t->preview : juce::Rectangle<int>(), t != nullptr ? juce::String (t->words) : juce::String(), p);
-    servicesOf (*this).hint (t != nullptr ? juce::String (t->words) : juce::String ("Drop at an edge, or on other tabs"), false);
+    servicesOf (*this).hint (t != nullptr ? juce::String (t->words) : newWindowAt (p) ? juce::String ("Open in its own window") : juce::String(), false);
 
     const auto* tab = t != nullptr && t->place.kind == layout::Place::Kind::tab ? groupOf (*t->place.anchor) : nullptr;
     for (auto& g : groups) g->tabs().setInsertion (g.get() != tab ? -1 : t->place.index >= 0 ? t->place.index : g->tabs().size());
+}
+
+std::optional<juce::Rectangle<int>> LayoutHost::newWindowAt (juce::Point<int> p) const
+{
+    constexpr int margin = 24;                          // near its border the hand has only slipped
+    const auto* group = drag ? groupOf (drag->view) : nullptr;
+    if (group == nullptr || getTopLevelComponent()->getScreenBounds().expanded (margin).contains (localPointToGlobal (p))) return {};
+    if ((drag->wholeGroup && views.layout().group (drag->view)->views.size() > 1) || ! views.canDetach (drag->view)) return {};
+
+    const auto before = views.windowBounds (drag->view);
+    const auto size = before.isEmpty() ? group->getLocalBounds().withHeight (group->getHeight() + size::hintBar) : before;
+    return size.withPosition (localPointToGlobal (p) - juce::Point<int> (60, 14));
 }
 
 void LayoutHost::drop()
 {
     if (std::exchange (isCalledOff, false) || ! drag) return;
     const auto done = *drag;
+    const auto outside = done.target ? std::nullopt : newWindowAt (done.pointer);
     endDrag();
-    if (done.target)
+    if (outside) views.detach (done.view, *outside);
+    else if (done.target)
         views.change ([&] (layout::Layout& l)
         {
             // The press brought the tab to the front. Now that it leaves, what it covered is seen again.

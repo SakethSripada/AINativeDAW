@@ -13,6 +13,7 @@
 #include "ui/shell/NoticeBar.h"
 #include "ui/shell/TransportBar.h"
 #include "ui/shell/TypingKeys.h"
+#include "ui/shell/ViewWindow.h"
 #include "ui/shell/WindowRoot.h"
 #include "ui/support/FloatingWindow.h"
 #include "ui/support/PatternActions.h"
@@ -25,7 +26,7 @@ class Picker;
     views, which it makes. It decides which of them has the keyboard and sends every action, from
     a key, menu or button, to whoever performs it. */
 class MainView final : public WindowRoot, public juce::ApplicationCommandTarget, private Views::Listener, private FrameClock::Client, private Review::Listener,
-                       private Hints::Listener, private Workspace::Listener
+                       private Workspace::Listener
 {
 public:
     /** What only the application can do. */
@@ -37,8 +38,6 @@ public:
         ai::Proposals* proposals = nullptr;                 // must outlive the view; without it there is no history either
         std::optional<LibraryView::Host> browser;           // without it there is no library, and nothing to choose from
         Layouts* layouts = nullptr;                         // must outlive the view; without it the layout ends with the view
-        juce::String learnedHints;                          // of earlier sessions
-        std::function<void (const juce::String&)> hintsLearned;
         juce::String deviceWindows;                         // the page and size that each kind of device had last
         std::function<void (const juce::String&)> deviceWindowsChanged;
         std::function<std::array<juce::StringArray, 2>()> templates;        // see Menus
@@ -60,6 +59,7 @@ public:
     FrameClock& frameClock()                    { return clock; }
     Views& views()                              { return allViews; }
     LayoutHost& layoutHost()                    { return host; }
+    ViewWindows& viewWindows()                  { return ownWindows; }
     ArrangementView& song()                     { return *arrangement; }
     LibraryView* library() const                { return static_cast<LibraryView*> (allViews.pane (View::library)); }       // null without one, as are the next two
     ProposalsView* proposals() const            { return static_cast<ProposalsView*> (allViews.pane (View::proposals)); }
@@ -84,8 +84,8 @@ public:
     /** A new song begins with a beat, so its steps come to the front, unless the editors are folded away. */
     void beginNew();
 
-    /** Gives the keyboard to the pane that had it last. */
-    void takeFocus()                                    { focus (focused()); }
+    /** Gives the keyboard to the pane of this window that had it last. */
+    void takeFocus();
     View focused() const                                { return lastFocused.front(); }
     bool keyPressed (const juce::KeyPress&) override;
     void modifierKeysChanged (const juce::ModifierKeys&) override       { hints.refresh(); }
@@ -110,13 +110,13 @@ private:
     TransportBar transportBar;
     NoticeBar deviceBar, questionBar, loudBar;
     HintBar hints { *this };
-    PointerReadout playTip;                             // the hint at the button that plays
     PatternActions patternActions { workspace };
     std::unique_ptr<Review> review;
 
     Layouts ownLayouts;                                 // for when the application has none
     Views allViews;                                     // after what the panes use
     LayoutHost host { allViews, clock };
+    ViewWindows ownWindows;
     ArrangementView* arrangement;
     std::unique_ptr<Picker> openPicker, closedPicker;
     std::optional<FloatingWindow::Aside> aside;         // as long as the picker is open
@@ -142,9 +142,11 @@ private:
     void toggle (View, bool shouldClose);
     void toggleMaximized (View);
     void toggleEditors();
+    void toggleWindow (View);
     View neighborOf (View, int by) const;
     bool stepBackAnywhere();
     void viewsChanged (bool) override;
+    void viewTitleChanged (View v) override             { ownWindows.updateTitle (v); }
     void paneClicked (Pane&) override;
     std::function<void (juce::File)> folderReceiver() override;
 
@@ -158,8 +160,7 @@ private:
     void addToMenu (juce::PopupMenu&, const juce::String& name);
     void reviewChanged() override;
     void showAdded (const commands::Step&);
-    void hintChanged() override;
-    void sceneChanged (int) override            { hints.lookAgain(); }
+    void sceneChanged (int) override            { hints.lookAgain(); ownWindows.lookAgain(); }
     void pluginsChanged() override              { hints.setProgress (pluginStatus (workspace)); }
     void showPaceMenu();
     void loopSelection();

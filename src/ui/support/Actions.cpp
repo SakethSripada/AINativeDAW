@@ -97,6 +97,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::showReview,        "Proposals",            "View",    { key ('r', ctrl) } },
         { Action::showHistory,       "History",              "View",    { onMac ? key ('h', ctrl | shift) : key ('h', ctrl) } },
         { Action::toggleDock,        "Editors",              "View",    {}, true },
+        { Action::ownWindow,         "In its own window",    "View",    { key ('d', ctrl | shift) } },
         { Action::nextView,          "Next view",            "View",    { key (K::tabKey, juce::ModifierKeys::ctrlModifier) } },
         { Action::previousView,      "Previous view",        "View",    { key (K::tabKey, juce::ModifierKeys::ctrlModifier | shift) } },
         { Action::zoomIn,            "Zoom in",              "View",    { key ('=', ctrl), key ('+', ctrl) }, true },
@@ -105,7 +106,6 @@ const std::vector<ActionInfo>& allActions()
         { Action::zoomToFit,         "Zoom to fit",          "View",    { key ('z', shift) } },
 
         { Action::showShortcuts,     "Keyboard shortcuts...", "Help", onMac ? std::vector { key ('/', ctrl), key (K::F1Key) } : std::vector { key (K::F1Key), key ('/', ctrl) } },
-        { Action::showHints,         "Show hints again",     "Help",    {} },
         { Action::openDemo,          "Open the demo song",   "Help",    {} },
         { Action::soundCredits,      "Sound credits...",     "Help",    {} },
         { Action::about,             "About SpritzDAW",      "Help",    {}, true },

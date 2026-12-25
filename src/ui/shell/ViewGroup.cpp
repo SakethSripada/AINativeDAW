@@ -6,7 +6,7 @@ namespace daw::ui
 ViewGroup::ViewGroup (Views& v, Host h) : views (v), host (std::move (h))
 {
     setOpaque (true);
-    for (auto* c : std::initializer_list<juce::Component*> { &strip, &title, &maximize, &fold }) addChildComponent (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &strip, &title, &window, &maximize, &fold }) addChildComponent (c);
 
     strip.onChange = [this] (int i) { host.choose (viewAt (i)); };
     strip.onDoubleClick = [this] (int i) { toggleMaximized (viewAt (i)); };
@@ -14,6 +14,7 @@ ViewGroup::ViewGroup (Views& v, Host h) : views (v), host (std::move (h))
     strip.onDrag = [this] (int i, const juce::MouseEvent& e) { host.drag (viewAt (i), i < 0, e); };
     strip.onDrop = [this] { host.drop(); };
     maximize.onClick = [this] { toggleMaximized (front()); };
+    window.onClick = [this] { views.detach (front()); };
     fold.onClick = [this] { if (state.isFolded) host.choose (front()); else views.fold (front()); };
     fold.setReasonWhenDisabled ("Nothing else is open");
 }
@@ -33,6 +34,8 @@ void ViewGroup::show (const layout::Node& n, const layout::Placed& placed)
     const bool hasTabs = tabsHeight() > 0, hasRow = hasTabs && ! (isFolded && isUpright);
     strip.setVisible (hasTabs);
     maximize.setVisible (hasRow && ! isFolded);
+    window.setVisible (maximize.isVisible() && views.canDetach (n.front()));
+    window.setTooltip ("Open in its own window\t" + shortcutText (Action::ownWindow));
     fold.setVisible (hasRow && ! holds (View::song) && ! state.isMaximized);
     fold.setEnabled (isFolded || state.canFold);
     maximize.setTooltip (state.isMaximized ? "Restore\tEsc" : "Maximize\tDouble click");
@@ -112,7 +115,7 @@ void ViewGroup::resized()
     {
         auto top = getLocalBounds().removeFromTop (tabsHeight());
         top.removeFromRight (6);
-        for (auto* b : { &fold, &maximize }) if (b->isVisible()) b->setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
+        for (auto* b : { &fold, &maximize, &window }) if (b->isVisible()) b->setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
 
         // The caption gets what is free. Without one, all of it is there to drag the group by.
         const bool hasCaption = ! state.isFolded && views.pane (front())->caption().has_value();
@@ -129,7 +132,7 @@ void ViewGroup::resized()
 juce::Rectangle<int> ViewGroup::captionArea() const
 {
     const int left = strip.getRight() + 12;
-    return { left, 0, juce::jmax (0, (maximize.isVisible() ? maximize.getX() - 6 : getWidth()) - left), tabsHeight() };
+    return { left, 0, juce::jmax (0, (window.isVisible() ? window.getX() - 6 : maximize.isVisible() ? maximize.getX() - 6 : getWidth()) - left), tabsHeight() };
 }
 
 void ViewGroup::paint (juce::Graphics& g)

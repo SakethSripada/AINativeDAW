@@ -276,6 +276,14 @@ raised things to press, sunk things that hold a value, sheets with gutters betwe
 draw only with these. What is drawn by the hundred is copied from small pictures in a bounded
 cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 150 %.
 
+### Windows
+
+`layout::Layout` holds where every view belongs: in which group of the main window, or in a window of its own
+(`OwnWindow`, with its place and size). It is written as text into the settings. `ViewWindows` keeps the real
+windows in step with it. A view's component is the same one wherever it is shown, so its zoom, selection and
+scroll position go along when it moves, and the keys of the main window work in every window. Closing a window keeps
+its place, and the view's key opens it there again. The button in its corner docks it.
+
 ### The mixer
 
 `StripLayout` places the parts of a strip, the same for all of them, from the height and from what is in use:
