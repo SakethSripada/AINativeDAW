@@ -21,9 +21,8 @@ A desktop studio for making beats, songs, remixes and mashups.
 Everything it can do is also a command, so scripts and [AI agents](docs/agents.md) can work on the open song. What they
 change is in the same history as your own edits.
 
-**Status:** early development. You can make a beat in the application or through commands,
-record into it, mix it with the built-in devices or your own plugins, save it and export it.
-There are no releases, so it has to be built from source.
+**Status:** early builds are out for Mac, Windows and Linux. [Download the preview](https://github.com/SakethSripada/SpritzDAW/releases/tag/preview-1).
+They aren't signed yet, so your system asks before opening them the first time. The full signed version is coming soon.
 
 ## Building
 
