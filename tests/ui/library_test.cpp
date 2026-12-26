@@ -423,6 +423,31 @@ TEST_CASE ("the library makes room in a narrow window until it is asked for", "[
     CHECK_FALSE (f.view->views().isOpen (View::library));
 }
 
+TEST_CASE ("a loop goes on the chosen audio track if there is room, or else on one of its own", "[ui][library]")
+{
+    LibraryFixture f;
+    f.library().searchFor ("keys_loop");
+    const auto add = [&]
+    {
+        REQUIRE (f.library().sounds().chooseFirst());
+        f.list().keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    };
+
+    add();
+    const int tracks = f.numTracks(), first = f.w().selection.track();
+    const auto clips = [&] { return std::ranges::count (f.w().scene.clipList(), first, &ClipItem::owner); };
+    REQUIRE (clips() == 1);
+    add();
+    CHECK (f.numTracks() == tracks + 1);
+    CHECK (clips() == 1);
+
+    f.w().selection.setTrack (first);
+    f.w().transport.setPosition (16 * f.w().scene.bar());
+    add();
+    CHECK (f.numTracks() == tracks + 1);
+    CHECK (clips() == 2);
+}
+
 TEST_CASE ("nothing in the library takes something away by Enter or a double click", "[ui][library]")
 {
     LibraryFixture f ("b = track.add('Bass'); device.add(b, 'wavetable'); clip.add(b, at=1, len=1bar, notes='C2@1')");

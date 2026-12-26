@@ -247,7 +247,13 @@ void LibraryView::place (const LibraryItem& chosen, bool shouldStay)
     placing::Place to { Where::below, workspace.selection.track() };
     if (to.track < 0 && role != LibraryItem::Role::effect) to.track = 0;
     if (role == LibraryItem::Role::effect) to.where = Where::header;
-    if (role == LibraryItem::Role::loop && placing::kindOf (workspace, to.track) == commands::TrackKind::audio) to.where = Where::header;
+    if (role == LibraryItem::Role::loop && placing::kindOf (workspace, to.track) == commands::TrackKind::audio)
+    {
+        // On the chosen track after what is there, but never over it.
+        const auto onTrack = placing::plan (workspace, { item }, { Where::header, to.track });
+        const bool isTaken = std::ranges::any_of (workspace.scene.clipList(), [&] (auto& c) { return c.owner == to.track && c.start < onTrack.start + onTrack.length && c.end() > onTrack.start; });
+        if (! isTaken) to.where = Where::header;
+    }
 
     const auto* current = workspace.scene.track (to.track);
     const bool isWaiting = current != nullptr && ! current->isGroup && placing::kindOf (workspace, to.track) == commands::TrackKind::empty;
