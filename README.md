@@ -67,6 +67,7 @@ sudo apt install build-essential cmake ninja-build libasound2-dev libjack-jackd2
 - [Working with AI agents](docs/agents.md)
 - [Architecture](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
+- [Releasing](docs/releasing.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## License
