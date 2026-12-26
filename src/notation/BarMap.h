@@ -15,6 +15,9 @@ struct Meter
     /** What the lower number counts: an eighth note in 6/8. */
     Ticks count() const                                 { return ticksPerBeat * 4 / bottom; }
 
+    /** What the foot taps: three eighths in 6/8, 9/8 and 12/8, and a quarter note in the others. */
+    Ticks beat() const                                  { return bottom >= 8 && top > 3 && top % 3 == 0 ? 3 * count() : ticksPerBeat; }
+
     std::string toString() const                        { return std::to_string (top) + "/" + std::to_string (bottom); }
     bool operator== (const Meter&) const = default;
 };

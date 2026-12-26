@@ -267,9 +267,9 @@ void StepsCanvas::paintMelody (juce::Graphics& g, int index)
     const auto* t = workspace.scene.track (rows[(std::size_t) index].track);
     if (p == nullptr || t == nullptr) return;
 
-    for (int i = 0; i < layout.count(); i += (int) juce::jmax<Ticks> (1, notation::ticksPerBeat / layout.step))
+    for (int i = 0, last = 0; i < layout.count(); i = last + 1)
     {
-        const int last = juce::jmin (layout.count() - 1, i + (int) juce::jmax<Ticks> (1, notation::ticksPerBeat / layout.step) - 1);
+        for (last = i; last + 1 < layout.count() && layout.beatOf (last + 1) == layout.beatOf (i);) ++last;
         const auto face = hovered.row == index && hovered.part == Part::cell ? shade::stepEven.bottom : layout.beatOf (i) % 2 == 0 ? shade::stepOdd.top : shade::stepOdd.bottom;
         fillRounded (g, cellAt (index, i).withRight (cellAt (index, last).getRight()).toFloat(), face, size::radiusItem);
     }

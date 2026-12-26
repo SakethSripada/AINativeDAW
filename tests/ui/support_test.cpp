@@ -132,6 +132,23 @@ TEST_CASE ("every pixel of a step belongs to it", "[ui][steps]")
         }
 }
 
+TEST_CASE ("steps are grouped by the beats of their meter", "[ui][steps]")
+{
+    const auto groups = [] (daw::notation::Meter meter)
+    {
+        StepLayout layout { beat / 4, 2 * meter.bar(), meter.bar() };
+        layout.beat = meter.beat();
+        std::vector<int> sizes;
+        for (int i = 0; i < layout.count(); ++i)
+            if (const auto place = (std::size_t) layout.beatOf (i); place < sizes.size()) ++sizes[place]; else sizes.push_back (1);
+        return sizes;
+    };
+    CHECK (groups ({ 4, 4 }) == std::vector { 4, 4, 4, 4, 4, 4, 4, 4 });
+    CHECK (groups ({ 3, 4 }) == std::vector { 4, 4, 4, 4, 4, 4 });
+    CHECK (groups ({ 6, 8 }) == std::vector { 6, 6, 6, 6 });
+    CHECK (groups ({ 7, 8 }) == std::vector { 4, 4, 4, 2, 4, 4, 4, 2 });
+}
+
 TEST_CASE ("steps are wider apart at beats and bars", "[ui][steps]")
 {
     const StepLayout layout { beat / 4, 2 * bar, bar };

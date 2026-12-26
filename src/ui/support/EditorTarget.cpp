@@ -53,6 +53,7 @@ std::optional<NewClip> newClipFor (const Project& project, const Scene& scene, i
     for (auto& c : scene.clipList()) if (c.owner == made.track && c.start > made.start) end = std::min (end, c.start);
 
     const auto bar = bars.at (made.start).meter.bar();
+    made.bar = bar;
     made.length = end - made.start;
     made.loop = std::min (made.length, made.isDrums ? bar : bar * melodyBars);
     return made;

@@ -94,7 +94,9 @@ void StepsView::update()
     shownPattern = p != nullptr ? p->number : 0;
     const bool isOpen = p != nullptr;
     layout.length = isOpen ? p->length : 0;
-    layout.bar = workspace.scene.barIn (shownPattern);
+    const auto meter = workspace.scene.barsIn (shownPattern).changes().front().meter;
+    layout.bar = meter.bar();
+    layout.beat = meter.beat();
 
     for (auto* c : std::initializer_list<juce::Component*> { &canvas, &velocity, &vertical, &horizontal }) c->setVisible (isOpen);
     for (auto* choice : { &lengthChoice, &stepChoice }) choice->setEnabled (isOpen);

@@ -14,10 +14,13 @@ struct StepLayout
 
     Ticks step = notation::ticksPerBeat / 4, length = 0, bar = 4 * notation::ticksPerBeat;
     int cellWidth = usualWidth, rowHeight = usualRow;
+    Ticks beat = notation::ticksPerBeat;
 
     int cellHeight() const              { return rowHeight - 8; }
     int count() const                   { return (int) ((length + step - 1) / step); }
-    int beatOf (int index) const        { return (int) (index * step / notation::ticksPerBeat); }
+
+    /** Counted from the start of the pattern. The last one of a bar can be short, as in 7/8. */
+    int beatOf (int index) const        { return (int) (index * step / bar * ((bar + beat - 1) / beat) + index * step % bar / beat); }
 
     int xOf (int index) const
     {

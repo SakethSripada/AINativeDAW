@@ -122,6 +122,9 @@ EditorTarget Workspace::targetNow (int parts)
                 return targetOf (c, now.track);
             }
 
+        // In another meter other bars are meant.
+        if (kept.bar != scene.bars().at (kept.start).meter.bar()) return targetOn (now.track);
+
         // Another sound may turn a melody into drums, or leave nothing that plays notes.
         if ((parts & (Scene::tracks | Scene::devices)) != 0)
             if (const auto again = newClipOn (now.track, kept.start); ! again || again->isDrums != kept.isDrums || again->track != kept.track) return targetOn (now.track);
