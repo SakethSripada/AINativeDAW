@@ -60,7 +60,7 @@ Status prepareSong (Transaction& t, const MashupPlan& plan, int beatsPerBar)
 
     if (isEmpty && plan.tempo > 0)
     {
-        songtime::setTempos (t.project, {});
+        if (auto status = songtime::setTempos (t.project, {}); ! status) return status;
         if (auto status = set (t, song, "tempo", printNumber (std::round (plan.tempo * 100.0) / 100.0, Unit::beatsPerMinute)); ! status) return status;
         if (beatsPerBar == 3)
             if (auto status = set (t, song, "meter", "3/4"); ! status) return status;
