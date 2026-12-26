@@ -288,14 +288,17 @@ void DevicePlugin::prepareDevice()
     latencySamples = device->latencySamples();
     beforeDevice.setSize (2, device->isInstrument() || changesNotes() ? 0 : maxBlockSize, false, false, true);
     newFor = 0;
+    const auto* playback = edit.getCurrentPlaybackContext();
+    joinsWhatPlays = playback != nullptr && playback->isPlaying();
     leftFor = 0;
     leaving = Leaving::no;
 }
 
 namespace { constexpr double blendSeconds = 0.01; }
 
-bool DevicePlugin::isStillNew() const
+bool DevicePlugin::isStillNew (bool isSongPlaying) const
 {
+    if (isSongPlaying && ! joinsWhatPlays) return false;
     return beforeDevice.getNumSamples() > 0 && ! edit.isRendering() && newFor < latencySamples + 2 * juce::roundToInt (blendSeconds * sampleRate);
 }
 
@@ -526,7 +529,7 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
     if (const int texts = dataLoader != nullptr ? dataLoader->numLoaded() : 0; std::exchange (heardTexts, texts) != texts) rest.wake();
 
     lastHeard = juce::Time::getMillisecondCounter();
-    const bool isLeaving = leaving != Leaving::no, isNew = isStillNew() && context.bufferNumSamples <= beforeDevice.getNumSamples();
+    const bool isLeaving = leaving != Leaving::no, isNew = isStillNew (context.isPlaying) && context.bufferNumSamples <= beforeDevice.getNumSamples();
     if (isNew || (isLeaving && context.bufferNumSamples <= beforeDevice.getNumSamples()))
         for (int c = 0; c < 2; ++c) beforeDevice.copyFrom (c, 0, *context.destBuffer, c, context.bufferStartSample, context.bufferNumSamples);
     if (isNew) easeInput (*context.destBuffer, context.bufferStartSample, context.bufferNumSamples);

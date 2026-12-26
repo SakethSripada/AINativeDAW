@@ -138,6 +138,16 @@ TEST_CASE ("an effect is put into a track that plays, and taken out, without a c
     }
 }
 
+TEST_CASE ("every effect works from the first moment that a song plays", "[engine][playing]")
+{
+    Listening song ("device.add(Keys, 'wavetable'); clip.add(Keys, at=1, len=8bar, notes='[C2 C3 E3 G3 C4]@1:32'); l = device.add(master, 'limiter'); device.set(l, 'gain=18dB; ceiling=-12dB')");
+    song.hear (0.5);
+    float loudest = 0;
+    for (float x : song.heard) loudest = std::max (loudest, std::abs (x));
+    CHECK (loudest > juce::Decibels::decibelsToGain (-14.0f));
+    CHECK (loudest <= juce::Decibels::decibelsToGain (-12.0f));
+}
+
 TEST_CASE ("audio doesn't click where the song starts, jumps or goes around its loop", "[engine][playing]")
 {
     juce::TemporaryFile file (".wav");

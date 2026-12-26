@@ -158,10 +158,11 @@ private:
     std::atomic<bool> resetRequested { false };
 
     /** An effect that was just added says nothing until its latency has gone by. Until then the sound passes, and is then blended over.
-        So it is each time that it has been prepared again. */
+        So it is each time that it has been prepared again. Not where playing starts: there, every device works from the first sample. */
     int newFor = 0;                                     // samples since it was prepared; held by deviceLock
     juce::AudioBuffer<float> beforeDevice;
-    bool isStillNew() const;
+    bool joinsWhatPlays = false;                        // held by deviceLock
+    bool isStillNew (bool isSongPlaying) const;
     void easeInput (juce::AudioBuffer<float>&, int start, int num) const;
     void blendIn (juce::AudioBuffer<float>&, int start, int num);
 
