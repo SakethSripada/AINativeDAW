@@ -54,7 +54,7 @@ void KeyStrip::paint (juce::Graphics& g)
         {
             if (name == names.end()) return;
             g.setColour (c);
-            drawText (g, toJuce (name->second), TextStyle::small, row.withWidth (width).reduced (3, 0), juce::Justification::centredRight);
+            drawText (g, capitalized (name->second), TextStyle::small, row.withWidth (width).reduced (3, 0), juce::Justification::centredRight);
         };
 
         if (juce::MidiMessage::isMidiNoteBlack (pitch))
@@ -123,6 +123,6 @@ Hint KeyStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
     const int pitch = state.rows.pitchAt (p.y + state.top());
     const auto name = names.find (pitch);
-    return { pitchName (pitch, state.key) + (name != names.end() ? ", " + toJuce (name->second) : juce::String()), { { "Click", "Play" } } };
+    return { pitchName (pitch, state.key) + (name != names.end() ? ", " + capitalized (name->second) : juce::String()), { { "Click", "Play" } } };
 }
 }

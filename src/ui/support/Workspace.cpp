@@ -8,6 +8,12 @@ namespace daw::ui
 {
 juce::String toJuce (std::string_view s)        { return juce::String (juce::CharPointer_UTF8 (s.data()), s.size()); }
 
+juce::String capitalized (std::string_view s)
+{
+    const auto text = toJuce (s);
+    return text.substring (0, 1).toUpperCase() + text.substring (1);
+}
+
 Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     : session (s), transport (t), clock (c), levels (t), scene (s.project())
 {
@@ -317,6 +323,14 @@ void Workspace::selectionChanged()
     if (transport.loopMode() == LoopMode::clip && shown.clip > 0 && shown.clip != transport.loopedClip()) transport.setLoopedClip (shown.clip, Transport::When::afterRound);
 }
 
+void Workspace::showWhenStopped (const AutomationKey& key)      { if (std::ranges::find (newCurves, key) == newCurves.end()) newCurves.push_back (key); }
+
+void Workspace::showWritten()
+{
+    if (newCurves.empty() || transport.isPlaying()) return;
+    for (const auto& key : std::exchange (newCurves, {})) if (onShowAutomation && scene.curve (key) != nullptr) onShowAutomation (key);
+}
+
 //==============================================================================
 Status ProjectDrag::update (const std::vector<commands::Session::PropertyValue>& values)
 {
@@ -334,6 +348,7 @@ void ProjectDrag::commit()
 
     if (writer)
     {
+        for (const auto& key : writer->keys()) workspace.showWhenStopped (key);
         writer->finish();
         if (const auto done = workspace.session.updateGestureWith ([this] (commands::Transaction& t) { return writer->draw (t, true); }); ! done) workspace.report (done.error());
     }

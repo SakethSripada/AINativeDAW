@@ -63,6 +63,7 @@ private:
     Hovered hovered, pressed;
     FineDrag valueDrag;
     std::optional<ProjectDrag> change;
+    ChannelValues held;                         // what the knobs of its track show meanwhile
     int heightBefore = 0;
     bool isSelectingOnRelease = false;              // one of several that are selected was pressed, perhaps to drag them all
     juce::String toggleTo;                          // while dragging across mute or solo buttons

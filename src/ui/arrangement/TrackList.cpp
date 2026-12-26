@@ -157,7 +157,7 @@ TrackList::Hovered TrackList::find (juce::Point<int> p) const
 /** Where automation has the fader and pan, unless a hand has them. */
 ChannelValues TrackList::valuesOf (const TrackItem& t) const
 {
-    if (change && pressed.track == t.number) return { t.volume, t.pan };
+    if (change && pressed.track == t.number) return held;
     return ChannelValues::now (workspace, t.number);
 }
 

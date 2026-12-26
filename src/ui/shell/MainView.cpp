@@ -330,6 +330,7 @@ void MainView::frame (double seconds)
 {
     typing.releaseUnheld();
     hints.frame();
+    workspace.showWritten();
     ownWindows.update (*this);
     ownWindows.frame();
     const auto& jobs = workspace.session.renderJobs();

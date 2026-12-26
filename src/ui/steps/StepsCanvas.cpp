@@ -72,7 +72,7 @@ void StepsCanvas::addRows (const PatternItem& p, int track)
     // Notes that the kit has no drum for keep a row, or they couldn't be seen.
     auto names = drums;
     for (auto& n : list) names.try_emplace (n.pitch, notation::printPitch (n.pitch));
-    for (auto& [pitch, name] : names) rows.push_back ({ track, pitch, toJuce (name), false, steps::cells (steps::atPitch (list, pitch), layout.step, p.length) });
+    for (auto& [pitch, name] : names) rows.push_back ({ track, pitch, capitalized (name), false, steps::cells (steps::atPitch (list, pitch), layout.step, p.length) });
 }
 
 //==============================================================================

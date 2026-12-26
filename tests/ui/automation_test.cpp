@@ -319,7 +319,15 @@ TEST_CASE_METHOD (Automated, "controls write automation only when asked, and whi
     REQUIRE (session.undo());
     CHECK (scene().curve (level) == nullptr);
 
+    // Nothing opens below a hand that is busy, only once the song has stopped.
+    move();
+    w.showWritten();
+    CHECK (state().openLanes.count (bass) == 0);
     transport.stop();
+    w.showWritten();
+    CHECK (state().openLanes.count (bass) == 1);
+    REQUIRE (session.undo());
+
     move();
     CHECK (scene().curve (level) == nullptr);
 }

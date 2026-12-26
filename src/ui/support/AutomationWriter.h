@@ -37,6 +37,9 @@ public:
     /** The control was let go here. */
     void finish();
 
+    /** The values that it draws. */
+    std::vector<AutomationKey> keys() const;
+
 private:
     /** A curve as it was, and what is written over it from `start` on. */
     struct Written

@@ -112,6 +112,13 @@ void AutomationWriter::goTo (Written& w, Ticks now) const
     if (now > last.at) w.drawn.push_back ({ now, last.level, 0.0f });
 }
 
+std::vector<AutomationKey> AutomationWriter::keys() const
+{
+    std::vector<AutomationKey> all;
+    for (auto& w : list) all.push_back (w.key);
+    return all;
+}
+
 void AutomationWriter::finish()     { for (auto& w : list) goTo (w, playhead.position()); }
 
 std::vector<AutomationPoint> AutomationWriter::curveOf (const Written& w, bool isFinished)

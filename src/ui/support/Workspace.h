@@ -53,10 +53,13 @@ public:
     Tool tool() const                       { return currentTool; }
     void setTool (Tool);
 
-    /** What the proposal under review would change. */
     /** Whether controls that are moved while the song plays draw automation. */
     bool writesAutomation() const           { return isWriting; }
     void setWritesAutomation (bool);
+
+    /** What was drawn that way is shown when the song stops, so that nothing moves below a hand that is busy. */
+    void showWhenStopped (const AutomationKey&);
+    void showWritten();                                             // many times a second
 
     /** The value that was changed last by hand and can be automated, or null. */
     const AutomationKey* lastTouched() const    { return touched && session.project().exists (touched->ref) ? &*touched : nullptr; }
@@ -157,6 +160,7 @@ private:
     Tool currentTool = Tool::pointer;
     bool isWriting = false;
     std::optional<AutomationKey> touched;
+    std::vector<AutomationKey> newCurves;        // since the song began to play
     Marks currentMarks;
     EditorTarget shown, announced;
 
@@ -220,4 +224,5 @@ private:
 inline Ref trackRef (int number)            { return { Kind::track, number }; }
 inline Ref deviceRef (int number)           { return { Kind::device, number }; }
 juce::String toJuce (std::string_view);          // from UTF-8
+juce::String capitalized (std::string_view);     // the same, for a name that scripts write in small letters
 }
