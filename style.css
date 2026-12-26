@@ -26,13 +26,13 @@ header img { height: 34px; width: auto }
 nav { display: flex; gap: clamp(16px, 2.2vw, 34px); font-size: 17px }
 nav a { text-decoration: none; padding: 6px 0 }
 nav a:hover { text-decoration: underline }
-.hero { max-width: none; text-align: center; padding-top: clamp(76px, 9.4vw, 170px) }
+.hero { max-width: none; text-align: center; padding-top: clamp(56px, 7vw, 128px) }
 .hero p { font-size: clamp(17px, 1.3vw, 20px); color: #c9cbc4; margin-top: clamp(12px, 1.2vw, 20px) }
 .get { background: var(--leaf); color: var(--dark); border-radius: 99px; padding: 9px 20px !important; margin: -3px 0; font-weight: 640 }
 .get:hover { background: #aedd61; text-decoration: none !important }
 
 /* The program leans back a little, and comes up to its full size as the page scrolls. --rise goes from 0 to 1 */
-.shot { width: min(1640px, 100% - 2 * clamp(12px, 2.4vw, 40px)); margin: clamp(44px, 5vw, 90px) auto 0; perspective: 1800px }
+.shot { width: min(1640px, 100% - 2 * clamp(12px, 2.4vw, 40px)); margin: clamp(38px, 4.2vw, 76px) auto 0; perspective: 1800px }
 .window { position: relative; border-radius: 12px; overflow: hidden; background: #1c1d20; box-shadow: 0 0 0 1px #ffffff2e; transform-origin: 50% 0; transform: rotateX(calc((1 - var(--rise, 1)) * 8deg)) scale(calc(.9 + var(--rise, 1) * .1)); will-change: transform }
 .window video { width: 100% }
 .hero h1, .hero p { opacity: calc(1 - var(--gone, 0)); transform: translateY(calc(var(--gone, 0) * 50px)) }
