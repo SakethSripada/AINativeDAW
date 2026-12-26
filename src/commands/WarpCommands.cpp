@@ -29,7 +29,7 @@ std::string describe (const audio::FileAnalysis& a)
     if (a.tempo > 0 && a.beatsPerBar == 3) text += ", bars of three beats";
     text += a.material == dsp::Material::drums ? ", drums" : a.material == dsp::Material::voice ? ", a voice" : "";
     text += a.key ? ", " + keyText (*a.key) : ", no key found";
-    if (const auto cents = std::round (a.tuning); a.key && std::abs (cents) >= 5) text += ", " + printNumber (std::abs (cents), Unit::none) + (cents < 0 ? " cents flat" : " cents sharp");
+    if (const auto cents = std::round (a.tuning); a.key && cents != 0) text += ", " + printNumber (std::abs (cents), Unit::none) + (cents < 0 ? " cents flat" : " cents sharp");
     return text;
 }
 
@@ -159,9 +159,7 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
 
     if (withKey && key && songKey)
     {
-        // Out of tune by less than this isn't heard, and leaves the sound as it is.
-        const double tuning = a.key && std::abs (a.tuning) >= 5 ? -std::round (a.tuning) / 100.0 : 0.0;
-        r.pitch = semitonesToFit (*key, *songKey) + tuning;
+        r.pitch = semitonesToFit (*key, *songKey) - (a.key ? std::round (a.tuning) / 100.0 : 0.0);
         fit.summary += "; pitch " + printNumber (r.pitch, Unit::semitones) + " for " + keyText (*songKey);
     }
     else if (withKey && key)

@@ -136,7 +136,9 @@ Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File& file)
     if (const auto key = dsp::detectKey (**buffer); key && key->confidence > 0.05f)
     {
         result->key = MusicalKey { key->root, key->isMinor };
-        result->tuning = key->tuning;
+        // Instruments and voices are this far off anyway, so correcting less would rather put a sound out of tune.
+        constexpr double least = 10;
+        result->tuning = std::abs (key->tuning) < least ? 0.0 : key->tuning;
     }
 
     const auto named = materialNamed (file.getFileNameWithoutExtension());

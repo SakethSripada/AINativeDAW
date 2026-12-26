@@ -62,12 +62,30 @@ std::vector<std::vector<Peak>> findPeaks (const SampleBuffer& buffer)
     return result;
 }
 
+/** Whether a peak is an overtone of a lower note, which is up to half a semitone away from the note it is next to. */
+bool isOvertone (const std::vector<Peak>& frame, const Peak& p)
+{
+    // The others up to the 16th are within 4 cents of a note.
+    static const std::array<float, 6> aways = []
+    {
+        std::array<float, 6> all {};
+        std::ranges::transform (std::array { 5, 7, 10, 11, 13, 14 }, all.begin(), [] (int n) { return (float) (12.0 * std::log2 (n)); });
+        return all;
+    }();
+
+    return std::ranges::any_of (frame, [&] (auto& low)
+    {
+        const float distance = p.pitch - low.pitch, off = std::abs (distance - std::round (distance));
+        return std::ranges::any_of (aways, [&] (float away) { return std::abs (distance - away) < std::min (off, 0.12f); });
+    });
+}
+
 double findTuning (const std::vector<std::vector<Peak>>& peaks)
 {
     double x = 0, y = 0;
     for (auto& frame : peaks)
         for (auto& p : frame)
-            if (p.pitch > 48)                           // lower down the bins are too wide apart
+            if (p.pitch > 48 && ! isOvertone (frame, p))        // lower down the bins are too wide apart
             {
                 x += p.level * std::cos (twoPi * p.pitch);
                 y += p.level * std::sin (twoPi * p.pitch);
