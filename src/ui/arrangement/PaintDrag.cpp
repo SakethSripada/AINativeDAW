@@ -96,7 +96,10 @@ std::optional<ArrangementCanvas::Stamp> ArrangementCanvas::stampAt (juce::Point<
 
     const auto& bars = scene.bars();
     const auto step = grid (mods);
-    const auto pointer = std::max<Ticks> (0, state.axis.toTicks (p.x)), start = bars.snapDown (pointer, step);
+    const auto pointer = std::max<Ticks> (0, state.axis.toTicks (p.x));
+
+    // A clip that is made with one double click starts with the bar, and not in the middle of it.
+    const auto start = isNew && ! mods.isAltDown() ? bars.startOf (bars.barAt (pointer)) : bars.snapDown (pointer, step);
 
     if (! isNew)
         for (int n : workspace.selection.clips())

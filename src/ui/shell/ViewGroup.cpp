@@ -39,6 +39,7 @@ void ViewGroup::show (const layout::Node& n, const layout::Placed& placed)
     window.setTooltip ("Open in its own window\t" + shortcutText (Action::ownWindow));
     fold.setVisible (hasRow && ! holds (View::song) && ! state.isMaximized);
     fold.setEnabled (isFolded || state.canFold);
+    maximize.setIcon (state.isMaximized ? Icon::minimize : Icon::maximize);
     maximize.setTooltip (state.isMaximized ? "Restore\tEsc" : "Maximize\tDouble click");
     fold.setIcon (! isUpright ? Icon::panelBottom : state.isAtLeft ? Icon::panelLeft : Icon::panelRight);
     fold.setTooltip (isFolded ? "Show the view" : "Fold to its tabs");

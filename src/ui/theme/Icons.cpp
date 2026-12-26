@@ -60,7 +60,7 @@ Source sourceOf (Icon icon)
         case Icon::history:         return { lucide::history, 24 };
         case Icon::plug:            return { lucide::plug, 24 };
         case Icon::audioFile:       return { lucide::fileHeadphone, 24 };
-        case Icon::emptyTrack:      return { lucide::squareDashed, 24 };
+        case Icon::emptyTrack:      return { lucide::square, 24 };
         case Icon::pause:           return { lucide::pause, 24 };
         case Icon::volume:          return { lucide::volume, 24 };
 

@@ -76,9 +76,8 @@ void LaneEditor::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle
         const auto* value = values.find (lane.key);
         if (value == nullptr) return;
         const float y = std::round (yOf (lane, value->level())) + 0.5f;
-        const float dashes[] { 4.0f, 4.0f };
-        g.setColour (tint.withAlpha (0.6f));
-        g.drawDashedLine ({ (float) visible.getX() - (float) (visible.getX() % 8), y, (float) visible.getRight(), y }, dashes, 2, 1.0f);
+        g.setColour (tint.withAlpha (0.4f));
+        g.fillRect ((float) visible.getX(), y - 0.5f, (float) visible.getWidth(), 1.0f);
         return;
     }
 

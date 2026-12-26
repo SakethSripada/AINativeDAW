@@ -5,13 +5,14 @@
 
 namespace daw::ui
 {
-/** A clip that the editors offer where a track has none: it is drawn dashed, and only becomes part of the
+/** A clip that the editors offer where a track has none: it only becomes part of the
     project with the first note. The scene knows it and its pattern as newNumber until then. */
 struct NewClip
 {
     int track = 0;                          // for a drum, the group whose drums share their clips
     Ticks start = 0, length = 0, loop = 0;  // the loop is the length of its pattern
     bool isDrums = false;
+    Ticks bar = 0;                          // of the meter it was made in
 
     Ticks end() const                       { return start + length; }
     bool operator== (const NewClip&) const = default;

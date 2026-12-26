@@ -11,19 +11,6 @@ namespace daw::ui
 {
 using Block = ArrangementLayout::Block;
 
-namespace
-{
-/** The outline of a clip that isn't there yet. */
-void drawDashed (juce::Graphics& g, juce::Rectangle<float> area)
-{
-    juce::Path outline, dashed;
-    outline.addRoundedRectangle (area.reduced (0.5f), size::radiusItem);
-    const float dashes[] { 4.0f, 3.0f };
-    juce::PathStrokeType (1.0f).createDashedStroke (dashed, outline, dashes, 2);
-    g.fillPath (dashed);
-}
-}
-
 void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) const
 {
     constexpr int section = 8;
@@ -239,8 +226,11 @@ void ArrangementCanvas::paintStamp (juce::Graphics& g, juce::Rectangle<int> visi
         g.fillRect (area);
     }
 
-    g.setColour (color::text2);
-    drawDashed (g, area);
+    const auto* t = workspace.scene.track (stamp->track);
+    const auto tint = t != nullptr ? t->color : color::text2;
+    if (stamp->source == 0) fillRounded (g, area, tint.withAlpha (0.25f), size::radiusItem);
+    g.setColour (tint.withAlpha (0.7f));
+    g.drawRoundedRectangle (area.reduced (0.5f), size::radiusItem, 1.0f);
 }
 
 void ArrangementCanvas::paint (juce::Graphics& g)
@@ -250,7 +240,6 @@ void ArrangementCanvas::paint (juce::Graphics& g)
     paintGround (g, visible);
     paintRows (g, visible);
 
-    paintNewClip (g);
     if (! motion.isEmpty()) paintMoving (g, visible);
     if (carried) paintCarried (g, visible);
     if (stamp) paintStamp (g, visible);
@@ -275,29 +264,6 @@ void ArrangementCanvas::paint (juce::Graphics& g)
         g.setColour (color::select);
         g.fillRect ((float) playheadX, 0.0f, 1.5f, (float) getHeight());
     }
-}
-
-std::optional<juce::Rectangle<float>> ArrangementCanvas::newClipArea() const
-{
-    const auto& made = workspace.target().added;
-    const auto* row = made ? layout.rowOf (made->track) : nullptr;
-    if (row == nullptr) return {};
-    Block block;
-    block.start = made->start;
-    block.end = made->end();
-    return areaOf (*row, block);
-}
-
-/** Dashed, because the first note is what makes it. */
-void ArrangementCanvas::paintNewClip (juce::Graphics& g) const
-{
-    const auto area = newClipArea();
-    const auto* t = area ? workspace.scene.track (workspace.target().added->track) : nullptr;
-    if (t == nullptr || ! area->intersects (g.getClipBounds().toFloat())) return;
-
-    fillRounded (g, *area, t->color.withAlpha (0.08f), size::radiusItem);
-    g.setColour (t->color.withAlpha (0.8f));
-    drawDashed (g, *area);
 }
 
 /** What has been recorded so far. After a round of a loop the rest of it is there as well. */

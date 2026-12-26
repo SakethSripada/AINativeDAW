@@ -9,12 +9,8 @@ void drawMarkOutline (juce::Graphics& g, juce::Rectangle<float> area, Marks::Typ
     const bool isRemoved = type == Marks::Type::removed;
     juce::Path outline;
     outline.addRoundedRectangle (area.reduced (thickness / 2.0f), innerRadius (radius, thickness / 2.0f));
-    g.setColour (isRemoved ? color::text2 : color::proposal);
-    if (isChosen && ! isRemoved) return g.strokePath (outline, juce::PathStrokeType (thickness));
-
-    const std::array<float, 2> dashed { 4.0f, 3.0f }, dotted { 1.5f, 2.5f };
-    juce::PathStrokeType (thickness).createDashedStroke (outline, outline, (isChosen ? dashed : dotted).data(), 2);
-    g.fillPath (outline);
+    g.setColour ((isRemoved ? color::text2 : color::proposal).withMultipliedAlpha (isChosen ? 1.0f : 0.4f));
+    g.strokePath (outline, juce::PathStrokeType (thickness));
 }
 
 void drawHatching (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour lines)

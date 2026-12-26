@@ -125,7 +125,11 @@ bool MainView::performTransport (Action a)
 
     switch (a)
     {
-        case Action::play:              transport.togglePlay(); break;
+        case Action::play:
+            // Without a sound card the playhead would stand still, so what is missing is said instead.
+            if (const auto problem = app.audioStatus && ! transport.isPlaying() ? app.audioStatus().problem : juce::String(); problem.isNotEmpty()) hints.say (problem, true);
+            else transport.togglePlay();
+            break;
         case Action::returnToStart:     transport.returnToStart(); break;
         case Action::loop:              loopSelection(); break;
         case Action::loopClip:          workspace.loopCurrentClip(); break;

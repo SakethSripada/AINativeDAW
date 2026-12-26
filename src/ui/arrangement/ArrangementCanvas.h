@@ -143,7 +143,6 @@ private:
     template <class Wanted> void repaintBlocks (Wanted&&);
     juce::Rectangle<float> areaOf (const ArrangementLayout::Row& r, const ArrangementLayout::Block& b) const    { return areaOf (r, b, state.axis); }
     juce::Rectangle<float> areaOf (const ArrangementLayout::Row&, const ArrangementLayout::Block&, const TimeAxis&) const;
-    std::optional<juce::Rectangle<float>> newClipArea() const;      // of the clip that the editors offer, if its row is there
     void showWhatPressDoes (juce::Point<float>, juce::ModifierKeys);
     void aimAgain();
     ClipPainter::Style styleOf (const ArrangementLayout::Block&) const;
@@ -156,7 +155,6 @@ private:
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintGround (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
-    void paintNewClip (juce::Graphics&) const;
     void paintMarks (juce::Graphics&) const;
     void paintRecording (juce::Graphics&);
 };

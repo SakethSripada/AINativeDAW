@@ -273,6 +273,30 @@ TEST_CASE ("a new clip fills a section, and ends before the next clip", "[ui][op
     CHECK (f.target().added->end() == 14 * bar);
 }
 
+TEST_CASE ("a new clip follows the meter of the song", "[ui][open]")
+{
+    Opened f ("a = track.add('A'); device.add(a, 'wavetable')");
+    f.state().selectTrack (1);
+    REQUIRE (f.target().added);
+    CHECK (f.target().added->end() == 8 * bar);
+    REQUIRE (f.session.run ("song.meter = '6/8'", {}));
+    REQUIRE (f.target().added);
+    CHECK (f.target().added->end() == 8 * 3 * beat);
+}
+
+TEST_CASE ("a double click on an empty track makes a clip there", "[ui][open]")
+{
+    Opened f ("a = track.add('A'); device.add(a, 'wavetable')");
+    f.state().selectTrack (1);
+    auto& canvas = f.view->song().timeline();
+    const auto* row = canvas.layout.rowOf (1);
+    REQUIRE (row != nullptr);
+    const juce::Point<int> at (juce::roundToInt (f.view->song().viewState().axis.toX (2 * bar + beat)), row->y + row->height / 2);
+    canvas.mouseDoubleClick (f.event (canvas, at, at, juce::ModifierKeys::leftButtonModifier, 2));
+    REQUIRE (f.scene().clipList().size() == 1);
+    CHECK (f.scene().clipList().front().start == 2 * bar);
+}
+
 TEST_CASE ("a double click on bar 7 of a clip shows bar 7", "[ui][open]")
 {
     Opened f ("a = track.add('A'); device.add(a, 'wavetable'); clip.add(a, at=1, len=8bar, loop=8bar, notes='C4@1')");

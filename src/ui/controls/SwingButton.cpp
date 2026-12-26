@@ -61,16 +61,17 @@ juce::PopupMenu SwingButton::menu()
     const Ref pattern { Kind::pattern, p->number };
     const bool isWritten = p->number != newNumber;
 
-    juce::PopupMenu ofSong, ofPattern, ofTrack;
-    addAmounts (ofSong, w, song, { 0, 15, 30, 50, 67, 80 }, nameOf);
-    ofSong.addSeparator();
+    juce::PopupMenu steps, ofPattern, ofTrack;
+    result.addSectionHeader ("The whole song");
+    addAmounts (result, w, song, { 0, 15, 30, 50, 67, 80 }, nameOf);
     for (auto* step : { "1/16", "1/8" })
-        ofSong.addItem (juce::String (step) + " notes swing", true, valueOf (w, song, "swingStep") == step, [&w, step] { w.setProperty (song, "swingStep", step); });
+        steps.addItem (juce::String (step) + " notes", true, valueOf (w, song, "swingStep") == step, [&w, step] { w.setProperty (song, "swingStep", step); });
+    result.addSubMenu ("What swings", steps);
+    result.addSeparator();
 
     if (isWritten) ofPattern.addItem ("As the song", true, valueOf (w, pattern, "swing") == "song", [&w, pattern] { w.setProperty (pattern, "swing", "song"); });
     if (isWritten) addAmounts (ofPattern, w, pattern, { 0, 15, 30, 50, 67, 80 }, nameOf);
 
-    result.addSubMenu ("Song", ofSong);
     result.addSubMenu ("This pattern", ofPattern, isWritten);
 
     if (const auto* t = w.scene.track (shown.track()))

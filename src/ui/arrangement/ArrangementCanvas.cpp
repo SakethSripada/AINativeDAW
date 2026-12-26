@@ -417,9 +417,7 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     }
 
-    // The clip that the editors offer is written there, not drawn.
-    const auto offered = newClipArea();
-    if (const auto place = offered && offered->contains (e.position) ? std::nullopt : stampAt (e.position, e.mods, true))
+    if (const auto place = stampAt (e.position, e.mods, true))
     {
         const auto added = makePaintDrag (*this, *place);
         added->move (e);
