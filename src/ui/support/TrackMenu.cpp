@@ -12,9 +12,9 @@
 namespace daw::ui
 {
 #if JUCE_MAC
-constexpr const char* isolateKeys = "Option click S";
+constexpr const char* isolateKeys = "Option click solo";
 #else
-constexpr const char* isolateKeys = "Alt click S";
+constexpr const char* isolateKeys = "Alt click solo";
 #endif
 
 namespace

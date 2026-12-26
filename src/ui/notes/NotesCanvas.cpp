@@ -211,6 +211,7 @@ void NotesCanvas::mouseDown (const juce::MouseEvent& e)
     }
 
     pointer.reset();
+    pressedAt = e.position;
     setAim ({});
     say ({}, {});
     timeline.press (beginDrag (e), e);
@@ -286,6 +287,9 @@ void NotesCanvas::pointAgain()
     setHovered (hit ? std::optional (shown().keyOf (*hit.note)) : std::nullopt);
     setMouseCursor (cursorFor (hit));
 
+    // Where a note was just deleted or moved away, one that would be added looks as if it were still there.
+    if (pressedAt && pressedAt->getDistanceFrom (position) > 8.0f) pressedAt.reset();
+
     Aim now;
     juce::String text;
 
@@ -295,7 +299,7 @@ void NotesCanvas::pointAgain()
         now.at = edits::cutPlace (*hit.note, timeAt (position.x), grid (mods));
         text = "Cut at " + barText (shown().bars(), now.at);
     }
-    else if (! hit && (state.tool == NoteTool::draw || state.tool == NoteTool::paint) && ! mods.isCommandDown())
+    else if (! hit && ! pressedAt && (state.tool == NoteTool::draw || state.tool == NoteTool::paint) && ! mods.isCommandDown())
     {
         const auto added = newNoteAt (position, mods);
         if (! added)            text = toJuce (added.error().message).substring (0, 1).toUpperCase() + toJuce (added.error().message).substring (1);

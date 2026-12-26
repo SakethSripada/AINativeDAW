@@ -151,6 +151,7 @@ private:
     std::optional<NoteKey> hovered;
     std::optional<NotePlace> pressed;                   // the note under the first press of a double-click
     struct Pointer { juce::Point<float> position; juce::ModifierKeys mods; };
+    std::optional<juce::Point<float>> pressedAt;        // until the pointer goes on from there
     std::optional<Pointer> pointer;                     // while it is over the grid and holds nothing
     Aim aim;
     juce::Time scrolledAt;                              // by touch

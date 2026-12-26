@@ -73,7 +73,7 @@ private:
     Dropdown snapChoice { "Grid" };
     Button write { "Write automation while playing", Icon::automation, "Write" };
     Button addTrack { "Add sound", Icon::plus, "Add sound", Button::Face::solid };
-    Button soloOff { "Hear all tracks", Icon::none, "Solo off", Button::Face::solid };
+    Button soloOff { "Hear all tracks", Icon::none, "Solo off", Button::Face::lit };
     motion::Steps rowSteps;
     Button zoomOut { "Zoom out", Icon::zoomOut }, zoomIn { "Zoom in", Icon::zoomIn };
     ToolRow toolRow;

@@ -10,7 +10,7 @@ constexpr float lampSize = 9.0f, dotSize = 8.0f, iconSize = 12.0f;
 /** The ground of a switch, only while it is on or under the pointer. */
 void drawGround (juce::Graphics& g, juce::Rectangle<int> area, bool isOn, juce::Colour onColor, bool isHovered)
 {
-    if (isOn)               drawRaised (g, area.toFloat(), shade::of (onColor), size::radiusItem);
+    if (isOn)               fillRounded (g, area.toFloat(), onColor.withAlpha (isHovered ? 0.32f : 0.22f), size::radiusItem);
     else if (isHovered)     fillRounded (g, area.toFloat(), color::controlHover, size::radiusItem);
 }
 }
@@ -44,14 +44,14 @@ void drawRecordSwitch (juce::Graphics& g, juce::Rectangle<int> area, bool isOn, 
 {
     drawGround (g, area, isOn, color::record, isHovered);
     const auto dot = juce::Rectangle<float> (dotSize, dotSize).withCentre (area.toFloat().getCentre());
-    g.setColour (isOn ? color::ink : isHovered ? color::record : color::text2);
+    g.setColour (isOn || isHovered ? color::record : color::text2);
     if (isOn || isHovered) g.fillEllipse (dot); else g.drawEllipse (dot.reduced (0.7f), 1.4f);
 }
 
 void drawIconSwitch (juce::Graphics& g, juce::Rectangle<int> area, Icon icon, bool isOn, juce::Colour onColor, bool isHovered)
 {
     drawGround (g, area, isOn, onColor, isHovered);
-    g.setColour (isOn ? color::ink : isHovered ? color::text : color::text2);
+    g.setColour (isOn ? onColor : isHovered ? color::text : color::text2);
     drawIcon (g, icon, area.toFloat(), iconSize);
 }
 }
