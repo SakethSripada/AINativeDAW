@@ -21,7 +21,6 @@ DeviceWindow::DeviceWindow (Workspace& w, const DeviceItem& item, te::Plugin& p,
     frame.top().onClose = [this] { close(); };
     frame.top().onChooseSize = [this] { showSizes(); };
 
-    setTopLeftPosition (plugin.windowState->choosePositionForPluginWindow());      // says which screen it has to fit on
     shownZoom = 0.0;
     setZoom (juce::jmin (last.zoom, largest()));
     open();
@@ -29,7 +28,7 @@ DeviceWindow::DeviceWindow (Workspace& w, const DeviceItem& item, te::Plugin& p,
 
 double DeviceWindow::largest() const
 {
-    const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (getPosition().toFloat());
+    const auto* display = isOnDesktop() ? juce::Desktop::getInstance().getDisplays().getDisplayForPoint (getPosition().toFloat()) : screenFor (plugin);
     if (display == nullptr) return 2.0;
     double most = WindowMemory::sizes[0];
     for (double z : WindowMemory::sizes)

@@ -201,3 +201,22 @@ TEST_CASE_METHOD (Hosted, "the bar says how far a search for plugins is, beside 
     CHECK (test::handleMessagesUntil ([&] { return ! library.isScanning() && bar->shownProgress().isEmpty(); }));
     CHECK (bar->said() == "Found the plugin Test Plugin");
 }
+
+TEST_CASE ("a new window opens in the middle, and leaves what was clicked in sight", "[ui][windows]")
+{
+    const juce::Rectangle<int> screen (0, 25, 1600, 975), main (0, 25, 1600, 975);
+    const juce::Point<int> size (700, 400);
+    const auto placed = [&] (juce::Point<int> clicked) { const auto at = FloatingWindow::placeFor (size, main, screen, clicked); return juce::Rectangle<int> (at.x, at.y, size.x, size.y); };
+
+    CHECK (placed ({ 60, 700 }).getCentre().getDistanceFrom (main.getCentre()) <= 1);
+    for (juce::Point<int> clicked : { juce::Point<int> (800, 650), { 800, 330 }, { 500, 600 }, { 1100, 500 }, { 800, 512 } })
+    {
+        INFO (clicked.toString());
+        const auto window = placed (clicked);
+        CHECK (screen.contains (window));
+        CHECK_FALSE (window.expanded (20).contains (clicked));
+    }
+
+    // Too large to go anywhere else, it stays in the middle.
+    CHECK (FloatingWindow::placeFor ({ 1500, 900 }, main, screen, { 800, 500 }) == juce::Point<int> (50, 62));
+}

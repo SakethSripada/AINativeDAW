@@ -34,6 +34,9 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
 
+    /** Where a new window goes: the middle of the main one, or as near to it as leaves what was clicked in sight. */
+    static juce::Point<int> placeFor (juce::Point<int> size, juce::Rectangle<int> main, juce::Rectangle<int> screen, juce::Point<int> clicked);
+
 protected:
     explicit FloatingWindow (te::Plugin&);
 
@@ -41,6 +44,8 @@ protected:
 
     /** Shows it where it was the last time, or where a new one fits. Call when it has its size. */
     void open();
+    /** The screen it was on the last time, or that of the main window. */
+    static const juce::Displays::Display* screenFor (const te::Plugin&);
     /** Moves it so that all of it can be seen, if the screen is large enough. */
     void keepOnScreen();
     virtual void refresh()                              {}      // once per frame
