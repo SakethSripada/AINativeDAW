@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/Metronome.h"
 #include "engine/OutputLoudness.h"
 #include "engine/OutputStage.h"
 #include "model/SongLoop.h"
@@ -90,6 +91,8 @@ public:
     //==============================================================================
     void setMetronome (bool);
     bool isMetronomeOn() const;
+    metronome::Volume metronomeVolume() const;
+    void setMetronomeVolume (metronome::Volume);
 
     /** Plays a note on a track's instrument, to hear what is being edited: for a moment, or
         until it is let go. */
@@ -110,7 +113,7 @@ public:
     const std::vector<TrackLevel>& takeTrackLevels();
     Level takeMasterLevel();
 
-    /** The loudness of everything that goes to the audio device, so the metronome counts too.
+    /** The loudness of the song as it is heard, without the metronome and what the library plays.
         Integrated loudness, range and true peak are measured from when play began. */
     struct Loudness { float shortTerm = -100.0f, integrated = -100.0f, range = 0.0f, truePeak = -100.0f; };
     Loudness loudness() const;

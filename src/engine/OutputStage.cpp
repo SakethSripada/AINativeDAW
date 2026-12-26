@@ -1,5 +1,6 @@
 #include "OutputStage.h"
 #include "dsp/dynamics/LoudnessMeter.h"
+#include "engine/OutputLoudness.h"
 #include <tracktion_graph/tracktion_graph.h>
 
 namespace daw
@@ -11,8 +12,8 @@ constexpr auto relaxed = std::memory_order_relaxed;
 class StageNode final : public te::graph::Node
 {
 public:
-    StageNode (std::unique_ptr<Node> source, te::graph::PlayHead& p, OutputStage::Role r, std::shared_ptr<SharedPlayback> s, double sampleRate)
-        : input (std::move (source)), playHead (p), role (r), shared (std::move (s)), fadeStep ((float) (1.0 / (fadeSeconds * sampleRate)))
+    StageNode (std::unique_ptr<Node> source, te::graph::PlayHead& p, OutputStage::Role r, std::shared_ptr<SharedPlayback> s, std::shared_ptr<OutputLoudness> l, double sampleRate)
+        : input (std::move (source)), playHead (p), role (r), shared (std::move (s)), loudness (std::move (l)), fadeStep ((float) (1.0 / (fadeSeconds * sampleRate)))
     {
         meter.prepare (sampleRate);
         gain = targetGain();
@@ -46,6 +47,10 @@ public:
             gain += juce::jlimit (-fadeStep, fadeStep, target - gain);
             for (choc::buffer::ChannelCount c = 0; c < channels; ++c) pc.buffers.audio.getSample (c, i) = source.audio.getSample (c, i) * gain;
         }
+
+        // Only one of the two is heard, and they play one after the other.
+        const auto& out = pc.buffers.audio;
+        if (channels > 0 && target > 0.0f) loudness->process (out.getIterator (0).sample, out.getIterator (std::min (channels - 1, 1u)).sample, (int) frames);
     }
 
 private:
@@ -55,6 +60,7 @@ private:
     te::graph::PlayHead& playHead;
     const OutputStage::Role role;
     std::shared_ptr<SharedPlayback> shared;
+    std::shared_ptr<OutputLoudness> loudness;
     dsp::LoudnessMeter meter;
     const float fadeStep;
     float gain = 1.0f;
@@ -127,12 +133,12 @@ void OutputStage::install()
     auto* context = edit.getCurrentPlaybackContext();
     if (context == nullptr) return;
 
-    context->setInsertOptionalLastStageNodeForDeviceCallback ([playing = shared, as = role, context, &devices = edit.engine.getDeviceManager()] (te::OutputDevice& device, const te::CreateNodeParams&, std::unique_ptr<te::graph::Node> node)
+    context->setInsertOptionalLastStageNodeForDeviceCallback ([playing = shared, as = role, loudness = OutputLoudness::of (edit.engine), context, &devices = edit.engine.getDeviceManager()] (te::OutputDevice& device, const te::CreateNodeParams&, std::unique_ptr<te::graph::Node> node)
         -> std::unique_ptr<te::graph::Node>
     {
         // Only one device can say where playback is, and other outputs are for cues and MIDI.
         if (node == nullptr || devices.getDefaultWaveOutDeviceID() != device.getDeviceID()) return node;
-        return std::make_unique<StageNode> (std::move (node), *context->getNodePlayHead(), as, playing, devices.getSampleRate());
+        return std::make_unique<StageNode> (std::move (node), *context->getNodePlayHead(), as, playing, loudness, devices.getSampleRate());
     });
 
     // Tracktion tells about a new context after building its first graph.

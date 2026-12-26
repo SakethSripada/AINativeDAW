@@ -836,6 +836,30 @@ index 8bfb1d8..c25180b 100644
      std::optional<NodeProperties> cachedNodeProperties;
      bool isPrepared = false;
      bool isInitialised = false;
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_ClickNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_ClickNode.cpp
+index 48805df..de13d84 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_ClickNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_ClickNode.cpp
+@@ -85,6 +85,9 @@ void ClickGenerator::prepareToPlay (double newSampleRate, TimePosition startTime
+             if (file.existsAsFile())
+                 bigClick = loadWavDataIntoMemory (file, sampleRate);
+ 
++            if (bigClick.getNumSamples() == 0)
++                bigClick = edit.engine.getEngineBehaviour().createClickSound (true, sampleRate);
++
+             if (bigClick.getNumSamples() == 0)
+                 bigClick = loadWavDataIntoMemory (TracktionBinaryData::bigclick_wav, TracktionBinaryData::bigclick_wavSize, sampleRate);
+         }
+@@ -96,6 +99,9 @@ void ClickGenerator::prepareToPlay (double newSampleRate, TimePosition startTime
+             if (file.existsAsFile())
+                 littleClick = loadWavDataIntoMemory (file, sampleRate);
+ 
++            if (littleClick.getNumSamples() == 0)
++                littleClick = edit.engine.getEngineBehaviour().createClickSound (false, sampleRate);
++
+             if (littleClick.getNumSamples() == 0)
+                 littleClick = loadWavDataIntoMemory (TracktionBinaryData::littleclick_wav, TracktionBinaryData::littleclick_wavSize, sampleRate);
+         }
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 index e379bf5..804994f 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
@@ -2689,10 +2713,10 @@ index d15012d..00c93e3 100644
  }
  
 diff --git a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-index 1b66737..34c56f9 100644
+index 1b66737..79c92e3 100644
 --- a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
 +++ b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-@@ -48,6 +48,51 @@ public:
+@@ -48,6 +48,54 @@ public:
      /// This will be called if the PluginManager doesn't know how to create a Plugin for the given info.
      virtual Plugin::Ptr createCustomPlugin (PluginCreationInfo)                     { return {}; }
  
@@ -2704,6 +2728,9 @@ index 1b66737..34c56f9 100644
 +        node have them, and is given to createOutputNodeForPlugin(). */
 +    virtual bool usesMoreOutputs (Plugin&)                                              { return false; }
 +    virtual std::unique_ptr<tracktion::graph::Node> createOutputNodeForPlugin (Plugin&, std::unique_ptr<tracktion::graph::Node>);
++
++    /** DAW: Makes the metronome's sound for the first beat of a bar, or for the others. The built-in one is used if it is empty. */
++    virtual juce::AudioBuffer<float> createClickSound ([[maybe_unused]] bool isFirstOfBar, [[maybe_unused]] double sampleRate)     { return {}; }
 +
 +    /** DAW: Creates the application's own modifier for a node of the type DAW_MODULATOR. */
 +    virtual Modifier* createModulator (Edit&, const juce::ValueTree&)               { return nullptr; }

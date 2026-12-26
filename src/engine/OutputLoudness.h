@@ -6,7 +6,7 @@
 
 namespace daw
 {
-/** Measures what goes to the audio device. Values may be read from any thread. */
+/** Measures the song that is heard. The stage that each project ends with gives it the sound. Values may be read from any thread. */
 class OutputLoudness
 {
 public:

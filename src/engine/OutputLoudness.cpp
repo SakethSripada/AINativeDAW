@@ -6,22 +6,18 @@ namespace te = tracktion;
 
 namespace
 {
-/** The engine runs one processor over its whole output. This one only listens. */
-class Listener final : public juce::AudioProcessor
+/** The engine runs one processor over its whole output. This one keeps the meter, and tells it the sample rate. */
+class Keeper final : public juce::AudioProcessor
 {
 public:
-    explicit Listener (std::shared_ptr<OutputLoudness> m) : meter (std::move (m)) {}
+    explicit Keeper (std::shared_ptr<OutputLoudness> m) : meter (std::move (m)) {}
 
     const std::shared_ptr<OutputLoudness> meter;
 
     void prepareToPlay (double rate, int) override      { if (rate > 0.0) meter->prepare (rate); }
     void releaseResources() override {}
 
-    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
-    {
-        if (buffer.getNumChannels() == 0) return;
-        meter->process (buffer.getReadPointer (0), buffer.getReadPointer (juce::jmin (1, buffer.getNumChannels() - 1)), buffer.getNumSamples());
-    }
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override {}
 
     const juce::String getName() const override                     { return "Loudness"; }
     double getTailLengthSeconds() const override                    { return 0.0; }
@@ -42,11 +38,11 @@ public:
 std::shared_ptr<OutputLoudness> OutputLoudness::of (te::Engine& engine)
 {
     auto& devices = engine.getDeviceManager();
-    if (auto* listener = dynamic_cast<Listener*> (devices.getGlobalOutputAudioProcessor())) return listener->meter;
+    if (auto* keeper = dynamic_cast<Keeper*> (devices.getGlobalOutputAudioProcessor())) return keeper->meter;
 
     auto meter = std::make_shared<OutputLoudness>();
     meter->prepare (48000.0);                           // until a device says otherwise
-    devices.setGlobalOutputAudioProcessor (std::make_unique<Listener> (meter));
+    devices.setGlobalOutputAudioProcessor (std::make_unique<Keeper> (meter));
     return meter;
 }
 

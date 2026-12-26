@@ -28,10 +28,10 @@ struct Transport::Meter
 };
 
 Transport::Transport (const Project& p)
-    : project (p), edit (p.edit()), control (edit.getTransport()), shared (std::make_shared<SharedPlayback>()), stage (edit, OutputStage::Role::original, shared), outputLoudness (OutputLoudness::of (edit.engine)) { songloop::write (project, songloop::read (project)); refreshLoop(); }
+    : project (p), edit (p.edit()), control (edit.getTransport()), shared (std::make_shared<SharedPlayback>()), stage (edit, OutputStage::Role::original, shared), outputLoudness (OutputLoudness::of (edit.engine)) { metronome::applyVolume (edit); songloop::write (project, songloop::read (project)); refreshLoop(); }
 
 Transport::Transport (const Project& p, std::shared_ptr<SharedPlayback> ofOriginal)
-    : project (p), edit (p.edit()), control (edit.getTransport()), shared (std::move (ofOriginal)), stage (edit, OutputStage::Role::alternative, shared), outputLoudness (OutputLoudness::of (edit.engine)) { songloop::write (project, songloop::read (project)); refreshLoop(); }
+    : project (p), edit (p.edit()), control (edit.getTransport()), shared (std::move (ofOriginal)), stage (edit, OutputStage::Role::alternative, shared), outputLoudness (OutputLoudness::of (edit.engine)) { metronome::applyVolume (edit); songloop::write (project, songloop::read (project)); refreshLoop(); }
 
 Transport::~Transport()     { control.stop (false, true); }
 
@@ -143,6 +143,8 @@ void Transport::setPosition (notation::Ticks t)
 
 void Transport::setMetronome (bool on)      { edit.clickTrackEnabled = on; }
 bool Transport::isMetronomeOn() const       { return edit.clickTrackEnabled; }
+metronome::Volume Transport::metronomeVolume() const                { return metronome::volume (edit.engine); }
+void Transport::setMetronomeVolume (metronome::Volume v)            { metronome::setVolume (edit, v); }
 
 te::AudioTrack* Transport::audioTrack (int number) const    { return dynamic_cast<te::AudioTrack*> (project.track (number)); }
 

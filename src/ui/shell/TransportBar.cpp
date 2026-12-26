@@ -114,7 +114,7 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p, std::f
     loop.setTooltip ("Loop\nWith it off, playback stops at the end of the song");
     loop.onClick = [this] { workspace.transport.setLooping (! workspace.transport.isLooping()); };
     loopChoice.onChange = [this] (int id) { chooseLoop (id); };
-    metronomeMenu.setTooltip ("Count in, and how to record in a loop");
+    metronomeMenu.setTooltip ("Count in, takes and metronome volume");
     metronomeMenu.setIconSize (10.0f);
     metronomeMenu.onClick = [this] { showMetronomeMenu(); };
 
@@ -193,6 +193,11 @@ void TransportBar::showMetronomeMenu()
 
     add (Action::countIn, workspace.recording.hasCountIn());
     add (Action::keepPasses, workspace.recording.keepsPassesAsTakes());
+
+    menu.addSectionHeader ("Metronome volume");
+    auto& transport = workspace.transport;
+    for (const auto& [volume, name] : { std::pair { metronome::Volume::quiet, "Quiet" }, { metronome::Volume::normal, "Normal" }, { metronome::Volume::loud, "Loud" } })
+        menu.addItem (name, true, transport.metronomeVolume() == volume, [&transport, volume] { transport.setMetronomeVolume (volume); });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (metronomeMenu).withStandardItemHeight (24));
 }
 

@@ -1,6 +1,7 @@
 #include "EngineHost.h"
 #include "devices/DevicePlugin.h"
 #include "dsp/core/BackgroundWorker.h"
+#include "engine/Metronome.h"
 #include "engine/OutputNodes.h"
 #include "engine/StretchedClips.h"
 #include "engine/TrackTap.h"
@@ -42,6 +43,7 @@ public:
     // Notes, clips and files keep their speed when the meter changes from 4/4 to 6/8.
     bool lengthOfOneBeatDependsOnTimeSignature() override { return false; }
 
+    juce::AudioBuffer<float> createClickSound (bool isFirstOfBar, double sampleRate) override  { return metronome::makeClick (isFirstOfBar, sampleRate); }
     int getNumberOfCPUsToUseForAudio() override  { return audioThreads > 0 ? audioThreads : EngineBehaviour::getNumberOfCPUsToUseForAudio(); }
     int audioThreads = 0;
 
