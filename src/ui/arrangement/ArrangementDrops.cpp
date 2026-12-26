@@ -62,13 +62,14 @@ std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const Library
 
     // Whole bars belong on a bar. Where the grid follows the zoom, closer views and Alt still place them anywhere.
     const auto& bars = workspace.scene.bars();
-    const auto end = plan.start + plan.length;
     const auto bar = bars.snap (spot.place.at, workspace.scene.bar());
-    const bool isWholeBars = plan.length > 0 && bars.barAt (end) > bars.barAt (plan.start) && end - bars.startOf (bars.barAt (end)) == plan.start - bars.startOf (bars.barAt (plan.start));
-    if (isWholeBars && bar != spot.place.at && state.grid == adaptiveGrid && ! juce::ModifierKeys::getCurrentModifiers().isAltDown() && state.axis.pixels (workspace.scene.bar()) < wideBar)
+    if (bar != spot.place.at && state.grid == adaptiveGrid && ! juce::ModifierKeys::getCurrentModifiers().isAltDown() && state.axis.pixels (workspace.scene.bar()) < wideBar)
     {
+        // Asked there, because what keeps the song's time is shorter where it starts between bars.
         spot.place.at = bar;
-        plan = placing::plan (workspace, dropped, spot.place);
+        auto onBar = placing::plan (workspace, dropped, spot.place);
+        const auto end = onBar.start + onBar.length;
+        if (onBar.length > 0 && bars.startOf (bars.barAt (end)) == end) plan = std::move (onBar);
     }
     const bool isOnRow = ! plan.script.contains ("track1");
 

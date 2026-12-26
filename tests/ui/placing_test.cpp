@@ -195,7 +195,7 @@ TEST_CASE ("whole bars land on a bar, unless the view is close enough to aim at 
     f.run ("song.tempo = 120");
     auto& lanes = f.in<ArrangementCanvas>();
     auto& state = f.view->song().viewState();
-    const auto loop = f.item ("keys_loop");         // one bar
+    auto loop = f.item ("keys_loop");               // one bar
     const auto bar = f.w().scene.bar();
 
     const auto dropAtBeat = [&] (double pixelsPerBar, int beat)
@@ -211,6 +211,13 @@ TEST_CASE ("whole bars land on a bar, unless the view is close enough to aim at 
     REQUIRE (f.session.undo());
     CHECK (dropAtBeat (240, 1) == bar + notation::ticksPerBeat);
     REQUIRE (f.session.undo());
+
+    // One that comes in the song's time, too.
+    loop.isSynced = true;
+    CHECK (dropAtBeat (60, 1) == bar);
+    REQUIRE (f.session.undo());
+    loop.isSynced = false;
+
     state.grid = notation::ticksPerBeat;
     CHECK (dropAtBeat (60, 1) == bar + notation::ticksPerBeat);
 }
