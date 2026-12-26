@@ -40,7 +40,7 @@ public:
         if (! change && ! isRealDrag (e)) return;
 
         // The clip under the pointer lands on the grid and the others keep their distance to it.
-        const auto target = canvas.snapped (grabbedStart + timeAt (e) - grabbedAt, e.mods);
+        const auto target = canvas.snappedClip (grabbedStart + timeAt (e) - grabbedAt, e.mods);
         const auto distance = std::max (target - grabbedStart, -first);
         const int track = trackUnder (e);
         if (change && distance == lastDistance && track == lastTrack) return;
@@ -133,7 +133,7 @@ public:
         if (pressedAt < 0) pressedAt = timeAt (e);
         if (! change && ! isRealDrag (e)) return;
         const auto least = std::max<Ticks> (canvas.grid (e.mods), notation::ticksPerBeat / 8);
-        const auto moved = canvas.snapped ((isEnd ? original.end() : original.start) + timeAt (e) - pressedAt, e.mods);
+        const auto moved = canvas.snappedClip ((isEnd ? original.end() : original.start) + timeAt (e) - pressedAt, e.mods);
         auto edge = isEnd ? std::max (moved, original.start + std::min (least, original.length)) : std::min (moved, original.end() - std::min (least, original.length));
         if (change && edge == lastEdge) return;
         begin (isEnd ? "Set clip end" : "Set clip start");

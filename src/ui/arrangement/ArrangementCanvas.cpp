@@ -30,6 +30,16 @@ Ticks ArrangementCanvas::snapped (Ticks t, juce::ModifierKeys mods) const
     return place && std::abs (*place - t) < std::abs (line - t) ? *place : line;
 }
 
+Ticks ArrangementCanvas::snappedClip (Ticks t, juce::ModifierKeys mods) const
+{
+    constexpr double barReach = 11;         // pixels; the grid's lines are never this close
+    const auto line = snapped (t, mods);
+    if (state.grid != adaptiveGrid || mods.isAltDown()) return line;
+    if (const auto place = places.near (t, state.axis); place && *place == line) return line;
+    const auto bar = std::max<Ticks> (0, workspace.scene.bars().snap (t, workspace.scene.bar()));
+    return state.axis.pixels (std::abs (bar - t)) <= barReach ? bar : line;
+}
+
 /** What a drag may stick to besides the grid. The clips that it moves are selected by now. */
 void ArrangementCanvas::collectPlaces()
 {

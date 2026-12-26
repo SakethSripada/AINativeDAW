@@ -32,6 +32,8 @@ public:
     /** To the nearest grid line, or to a clip, a section, the loop or the playhead if one of them is
         closer. Nowhere while Alt is held or the grid is off. */
     Ticks snapped (Ticks, juce::ModifierKeys) const;
+    /** For a clip or its edge: where the grid follows the zoom, the start of a bar holds from further away than its other lines. */
+    Ticks snappedClip (Ticks, juce::ModifierKeys) const;
     Ticks grid (juce::ModifierKeys) const;
 
     void setMarquee (juce::Rectangle<int> contentArea);     // empty to remove it

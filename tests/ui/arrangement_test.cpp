@@ -253,6 +253,20 @@ TEST_CASE_METHOD (Song, "swiping over the lights is one step", "[ui][tracks][ges
     CHECK (session.revision() == revision + 1);
 }
 
+TEST_CASE_METHOD (Song, "the start of a bar holds a clip from further away than the finer lines", "[ui][arrangement][gesture]")
+{
+    state().grid = adaptiveGrid;
+    state().axis = { (double) bar / 120.0, 0.0 };       // an eighth is 15 pixels
+    view->song().refresh();
+    const juce::ModifierKeys none { juce::ModifierKeys::leftButtonModifier }, free { alt };
+    const Ticks pixel = bar / 120, eighth = beat / 2;
+    CHECK (canvas().snappedClip (20 * bar + 10 * pixel, none) == 20 * bar);
+    CHECK (canvas().snappedClip (20 * bar - 10 * pixel, none) == 20 * bar);
+    CHECK (canvas().snappedClip (20 * bar + eighth, none) == 20 * bar + eighth);
+    CHECK (canvas().snappedClip (20 * bar + beat + 6 * pixel, none) == 20 * bar + beat);
+    CHECK (canvas().snappedClip (20 * bar + 10 * pixel, free) == 20 * bar + 10 * pixel);
+}
+
 TEST_CASE_METHOD (Song, "dragging a header reorders and regroups", "[ui][tracks]")
 {
     auto& list = view->song().trackList();
