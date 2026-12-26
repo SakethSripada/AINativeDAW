@@ -83,7 +83,7 @@ What is left before the program is announced, in this order.
 - [x] Menus in the system's menu bar on a Mac
 - [x] A clearer transport bar
 - [x] Views in windows of their own, for several screens
-- [ ] Dragging, snapping, scrolling and opening gone through view by view, with a song made by hand from nothing
+- [x] Dragging, snapping, scrolling and opening gone through view by view, with a song made by hand from nothing
 
 **Hearing a song in numbers**, for agents, which can't listen
 - [x] A song compared with a reference: tone, width, dynamics and loudness, at the same loudness
