@@ -1,0 +1,36 @@
+name: Preview
+
+# Puts what a run of the Release workflow built into a draft of a release that is already there, and publishes it as a
+# preview. The files are the ones that were tried, not built again.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the run that built the files
+        required: true
+      tag:
+        description: The tag of the draft, such as preview-1
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+      - run: |
+          test "$(ls SpritzDAW-* | wc -l)" = 3
+          sha256sum SpritzDAW-* > SHA256.txt
+          gh release upload "$TAG" SpritzDAW-* SHA256.txt --clobber
+          gh release edit "$TAG" --draft=false --prerelease
