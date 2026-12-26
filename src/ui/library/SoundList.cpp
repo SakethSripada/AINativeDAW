@@ -208,7 +208,7 @@ void SoundList::listBoxItemClicked (int row, const juce::MouseEvent& e)
         return;
     }
 
-    if (item == nullptr) return open (row);
+    if (item == nullptr) { if (e.getNumberOfClicks() % 2 == 1) open (row); return; }        // a double click opens it, not more
     if (starArea (width).contains (e.getPosition())) return toggleFavorite (LibraryItem (*item));
     if (onAdd && addArea (width).contains (e.getPosition())) return addChosen (e.mods.isShiftDown());
     if (! isNew) hear();            // clicking a sound again plays it again
@@ -297,8 +297,9 @@ void SoundList::paintListBoxItem (int number, juce::Graphics& g, int width, int 
 
     if (row.icon != Icon::none)
     {
+        const auto sign = area.removeFromLeft (16).toFloat();
         g.setColour (row.color.isTransparent() ? color::text2 : row.color);
-        drawIcon (g, row.icon, area.removeFromLeft (16).toFloat(), 14.0f);
+        if (row.glyph != nullptr) drawGlyph (g, row.glyph, sign.getCentre(), 14.0f); else drawIcon (g, row.icon, sign, 14.0f);
         area.removeFromLeft (6);
     }
 
@@ -326,9 +327,11 @@ void SoundList::paintListBoxItem (int number, juce::Graphics& g, int width, int 
     // The name matters more than what is said about it.
     g.setColour (row.type == Type::action ? color::text : isItem && ! isSelected && ! isOver ? color::text.withAlpha (0.9f) : color::text);
     const int nameWidth = (int) std::ceil (textWidth (row.text, TextStyle::body)) + 2;
-    const int detailWidth = juce::jmin (area.getWidth() - nameWidth - 10, (int) std::ceil (textWidth (row.detail, TextStyle::small)) + 2);
+    const int fullWidth = (int) std::ceil (textWidth (row.detail, TextStyle::small)) + 2;
+    const int detailWidth = juce::jmin (area.getWidth() - nameWidth - 10, fullWidth);
     drawText (g, row.text, TextStyle::body, area.withWidth (juce::jmin (area.getWidth(), nameWidth)));
     if (detailWidth < 24 && row.detail.length() > 4) return;
+    if (row.glyph != nullptr && detailWidth < fullWidth) return;        // half a sentence says nothing; the whole one is below the list
     g.setColour (isSelected || isOver ? color::text2 : color::text3);
     drawText (g, row.detail, TextStyle::small, area.removeFromRight (juce::jmax (0, detailWidth)), juce::Justification::centredRight);
 }

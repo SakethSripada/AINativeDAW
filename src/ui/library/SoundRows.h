@@ -30,6 +30,7 @@ struct SoundRow
     bool isOpen = false, isFavorite = false;
     LibraryItem item {};
     juce::File folder {};               // one that the user added
+    const char* glyph = nullptr;        // of a device, in place of the icon
 
     /** Headings and notes only divide the list, so they can't be selected. */
     bool isDivider() const              { return type == Type::heading || type == Type::note; }

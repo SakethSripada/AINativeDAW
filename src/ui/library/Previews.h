@@ -30,7 +30,7 @@ public:
     /** The key and tempo that examples have now. */
     commands::PhraseFit fit() const;
 
-    /** What is heard, in words: "An example, in A minor like your bass". */
+    /** What is heard, in words: "An example, in A minor like your bass", or what an effect does. Nothing if there is nothing to add. */
     juce::String describe (const LibraryItem&) const;
 
     bool isSynced() const                   { return settings.isSynced; }

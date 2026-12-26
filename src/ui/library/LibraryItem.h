@@ -60,6 +60,7 @@ struct Drop
     juce::String label;                         // of the undo step: "Add Dark Pad"
     juce::String script;                        // empty where it can't go; the hint then says why
     bool isLine = false;                        // the area is a gap
+    bool staysInView = false;                   // what was added opens in a window of its own, not in place of this view
 };
 
 /** A view that things from the library can be dropped on. */

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/library/LibraryItem.h"
 #include "ui/support/Workspace.h"
 
 namespace daw::ui::adding
@@ -10,4 +11,5 @@ enum class Then { go, stay, openWindow };
 
 /** Runs a script as one undo step. False if it couldn't be done, which has been said then. */
 bool run (Workspace&, const juce::String& label, const juce::String& script, Then = Then::go);
+bool run (Workspace&, const Drop&);
 }

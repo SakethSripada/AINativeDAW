@@ -1,5 +1,6 @@
 #include "Previews.h"
 #include "audio/FileAnalysis.h"
+#include "devices/Catalog.h"
 #include "library/PresetFacts.h"
 
 namespace daw::ui
@@ -117,12 +118,16 @@ juce::String Previews::describe (const LibraryItem& item) const
     }
 
     if (! item.entry.canHear) return toJuce (item.entry.whyNot).substring (0, 1).toUpperCase() + toJuce (item.entry.whyNot).substring (1);
-    if (item.entry.kind == "drums") return "An example";
-    if (item.entry.kind == library::effectKind) return "An example with drums and chords, or a voice";
+    if (item.entry.kind == "drums") return {};
+    if (item.entry.kind == library::effectKind)
+    {
+        const auto* type = devices::findType (item.entry.id);
+        return type != nullptr ? toJuce (type->description) : juce::String();
+    }
 
     const auto now = fit();
     const auto like = now.likeWhat.isNotEmpty() ? " like your " + now.likeWhat.toLowerCase() : juce::String();
     if (now.key) return "An example, in " + now.key->name() + like;
-    return now.root ? "An example, on " + pitchName (*now.root + 60).dropLastCharacters (1) + like : juce::String ("An example");
+    return now.root ? "An example, on " + pitchName (*now.root + 60).dropLastCharacters (1) + like : juce::String();
 }
 }

@@ -40,7 +40,9 @@ std::optional<Drop> MixerStrip::dropAt (juce::Point<int> p, const LibraryItems& 
     const int index = isOnSlots ? insertionAt (p) : (int) devices().size();
     to.after = numberBefore (devices(), index);
     if (isOnSlots) gap = slots.withHeight (6).translated (0, (index - firstSlot) * StripLayout::slotStep - 4);
-    return dropOn (workspace, items, to, device, gap, getLocalBounds());
+    auto drop = dropOn (workspace, items, to, device, gap, getLocalBounds());
+    drop.staysInView = ! items.empty() && items.front().role() == LibraryItem::Role::effect;
+    return drop;
 }
 
 std::optional<Drop> DevicesView::dropAt (juce::Point<int> p, const LibraryItems& items)

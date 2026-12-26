@@ -5,6 +5,7 @@
 #include "library/PresetFacts.h"
 #include "sampled/Packs.h"
 #include "ui/support/Actions.h"
+#include "ui/support/FloatingWindow.h"
 
 using namespace daw;
 using namespace daw::test;
@@ -480,6 +481,29 @@ TEST_CASE ("the library says that files of the project are missing", "[ui][libra
     REQUIRE (rows.rows().front().type == SoundRow::Type::missing);
     CHECK (rows.rows().front().text == "2 files missing");
     CHECK (rows.itemAt (0) == nullptr);
+}
+
+TEST_CASE ("an effect dropped on the mixer opens in its window, and the mixer stays", "[ui][library][mixer]")
+{
+    LibraryFixture f ("b = track.add('Bass')\ndevice.add(b, 'bass808')\n");
+    f.view->views().open (View::mixer);
+    auto& mixer = *f.view->views().pane (View::mixer);
+    std::function<MixerStrip* (juce::Component&)> strip = [&] (juce::Component& c) -> MixerStrip*
+    {
+        if (auto* found = dynamic_cast<MixerStrip*> (&c)) return found;
+        for (auto* child : c.getChildren()) if (auto* found = strip (*child)) return found;
+        return nullptr;
+    };
+
+    auto* first = strip (mixer);
+    REQUIRE (first != nullptr);
+    const auto before = f.w().scene.devicesOn (1).size();
+    f.dropOn (*first, { first->getWidth() / 2, first->getHeight() - 60 }, { LibraryFixture::sound ("Reverb") });
+    CHECK (f.w().scene.devicesOn (1).size() == before + 1);
+    CHECK (f.view->views().isInFront (View::mixer));
+    bool isOpen = false;
+    for (int i = 0; i < juce::TopLevelWindow::getNumTopLevelWindows(); ++i) isOpen = isOpen || dynamic_cast<FloatingWindow*> (juce::TopLevelWindow::getTopLevelWindow (i)) != nullptr;
+    CHECK (isOpen);
 }
 
 TEST_CASE ("in a narrow library the name keeps its room beside the words about it", "[ui][library]")

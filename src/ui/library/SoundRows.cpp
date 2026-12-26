@@ -3,6 +3,7 @@
 #include "library/PresetWords.h"
 #include "library/SoundKinds.h"
 #include "ui/support/Workspace.h"
+#include "ui/theme/DeviceLook.h"
 #include "ui/theme/Kinds.h"
 #include <regex>
 
@@ -190,7 +191,13 @@ void SoundRows::addEntry (const library::SoundEntry& e, int depth, bool showsKin
     row.detail = words.joinIntoString (", ");
 
     // Nothing says better what an effect is for.
-    if (const auto* type = isPlain ? devices::findType (e.id) : nullptr) row.detail = toJuce (type->description);
+    if (const auto* type = isPlain ? devices::findType (e.id) : nullptr)
+    {
+        const auto& device = DeviceLook::of (type->id);
+        row.detail = toJuce (type->description);
+        row.glyph = device.glyph;
+        row.color = device.accent;
+    }
     list.push_back (std::move (row));
 }
 

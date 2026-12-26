@@ -54,7 +54,8 @@ void DropGuide::move (juce::Point<int> p, const LibraryItems& items)
     if (! std::exchange (isDragging, true))
     {
         strips.clear();
-        if (auto* window = getParentComponent()) findStrips (*window);
+        const bool canBeTrack = std::ranges::any_of (items, [] (auto& item) { return item.role() != LibraryItem::Role::effect; });
+        if (auto* window = getParentComponent(); window != nullptr && canBeTrack) findStrips (*window);
     }
 
     const auto before = labelArea();

@@ -19,7 +19,7 @@ namespace daw::ui
 MainView::MainView (commands::Session& session, Transport& transport, Host h)
     : workspace (session, transport, clock), app (std::move (h)), transportBar (workspace, [this] (Action a) { perform (a); }, [this] { return pluginsMenu (workspace, *this); }),
       allViews (app.layouts != nullptr ? *app.layouts : ownLayouts),
-      ownWindows (allViews, { *this, [this] (View v) { focus (v); }, [this] (const Drop& drop) { return adding::run (workspace, drop.label, drop.script); },
+      ownWindows (allViews, { *this, [this] (View v) { focus (v); }, [this] (const Drop& drop) { return adding::run (workspace, drop); },
                               [this] (const juce::String& problem) { workspace.report ({ problem.toStdString() }); },
                               [this] (const LibraryItems& items) { placed (items); }, { commands.getKeyMappings(), &typing } }), lastFocused { View::song }
 {
@@ -34,7 +34,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     addViews();
     host.onChosen = [this] (View v) { focus (allViews.isInFront (v) ? v : focused()); };
     host.onDragStarted = [this] { if (isShowing()) grabKeyboardFocus(); };
-    dropGuide.onDrop = [this] (const Drop& drop) { return adding::run (workspace, drop.label, drop.script); };
+    dropGuide.onDrop = [this] (const Drop& drop) { return adding::run (workspace, drop); };
     dropGuide.onProblem = [this] (const juce::String& problem) { workspace.report ({ problem.toStdString() }); };
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); ownWindows.say (text, true); };

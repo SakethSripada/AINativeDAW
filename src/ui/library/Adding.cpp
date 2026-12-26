@@ -20,4 +20,6 @@ bool run (Workspace& w, const juce::String& label, const juce::String& script, T
 
     return true;
 }
+
+bool run (Workspace& w, const Drop& drop)       { return run (w, drop.label, drop.script, drop.staysInView ? Then::openWindow : Then::go); }
 }
