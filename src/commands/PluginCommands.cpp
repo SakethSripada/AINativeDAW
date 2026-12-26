@@ -63,13 +63,24 @@ bool isGone (const te::ExternalPlugin& plugin)
         || (juce::File::isAbsolutePath (where) && ! juce::File (where).exists());
 }
 
+std::optional<plugins::Blocked> blockOf (const te::ExternalPlugin& plugin)
+{
+    return plugins::PluginLibrary::of (plugin.engine).findBlocked (plugin.desc.fileOrIdentifier);
+}
+
+/** With the command that helps. */
+std::string whyAndWhatHelps (const te::ExternalPlugin& plugin)
+{
+    const auto blocked = blockOf (plugin);
+    return whyNotLoaded (plugin) + (blocked ? ". plugin.retry('" + blocked->name.toStdString() + "') tries it again" : "");
+}
+
 std::string more (std::size_t total)    { return total > longestList ? "\n... " + std::to_string (total - longestList) + " more; use more words" : ""; }
 }
 
 std::string whyNotLoaded (const te::ExternalPlugin& plugin)
 {
-    if (const auto blocked = plugins::PluginLibrary::of (plugin.engine).findBlocked (plugin.desc.fileOrIdentifier))
-        return plugin.getName().toStdString() + " isn't loaded, because it " + blocked->explanation() + ". plugin.retry('" + blocked->name.toStdString() + "') tries it again";
+    if (const auto blocked = blockOf (plugin)) return plugin.getName().toStdString() + " isn't loaded, because it " + blocked->explanation();
 
     // What JUCE and the engine say about a plugin that is gone doesn't help anybody.
     auto reason = const_cast<te::ExternalPlugin&> (plugin).getLoadError().toStdString();
@@ -105,7 +116,7 @@ Result<PropertyInfo> findPluginProperty (const te::ExternalPlugin& plugin, std::
                                  return Ok {};
                              });
 
-    if (plugin.getAudioPluginInstance() == nullptr) return Error { whyNotLoaded (plugin) };
+    if (plugin.getAudioPluginInstance() == nullptr) return Error { whyAndWhatHelps (plugin) };
     const auto* parameter = plugins::findParameter (plugin, name);
 
     if (parameter == nullptr)
@@ -148,7 +159,7 @@ Result<PropertyInfo> findPluginProperty (const te::ExternalPlugin& plugin, std::
 
 std::string describePlugin (const te::ExternalPlugin& plugin)
 {
-    if (plugin.getAudioPluginInstance() == nullptr) return " (" + whyNotLoaded (plugin) + ". Its settings are kept)";
+    if (plugin.getAudioPluginInstance() == nullptr) return " (" + whyAndWhatHelps (plugin) + ". Its settings are kept)";
     std::string text = " by " + quoteUnlessWord (plugin.desc.manufacturerName.toStdString()) + ", " + std::to_string (plugin.getNumAutomatableParameters())
              + " parameters; search them with d1.params('cutoff')";
 
@@ -168,7 +179,7 @@ std::string describePlugin (const te::ExternalPlugin& plugin)
 
 std::string listPluginParameters (const te::ExternalPlugin& plugin, std::string_view words)
 {
-    if (plugin.getAudioPluginInstance() == nullptr) return whyNotLoaded (plugin);
+    if (plugin.getAudioPluginInstance() == nullptr) return whyAndWhatHelps (plugin);
     const auto found = plugins::searchParameters (plugin, words);
     if (found.empty()) return "no parameter has '" + std::string (words) + "' in its name";
     std::string text;
@@ -254,7 +265,7 @@ Result<TrackRef> DeviceOutput::run (Transaction& t, const Args& a)
     const Ref ref (a.device);
     if (plugin == nullptr) return Error { ref.toString() + " is not a plugin" };
     if (isCopyForChecking (*plugin)) return a.on ? Result<TrackRef> (*a.on) : TrackAdd::run (t, { a.output, {}, {} });
-    if (plugin->getAudioPluginInstance() == nullptr) return Error { whyNotLoaded (*plugin) };
+    if (plugin->getAudioPluginInstance() == nullptr) return Error { whyAndWhatHelps (*plugin) };
     if (outputs::of (*plugin).size() < 2) return Error { plugin->getName().toStdString() + " has only one output" };
     const auto bus = findOutput (*plugin, a.output);
     if (! bus) return bus.error();
@@ -283,7 +294,7 @@ Result<Ok> PluginPresetLoad::run (Transaction& t, const Args& a)
     auto* plugin = dynamic_cast<te::ExternalPlugin*> (t.project.device (a.device.number));
     if (plugin == nullptr) return Error { ref.toString() + " is not a plugin; preset.load is for built-in devices" };
     if (isCopyForChecking (*plugin)) return Ok {};
-    if (plugin->getAudioPluginInstance() == nullptr) return Error { whyNotLoaded (*plugin) };
+    if (plugin->getAudioPluginInstance() == nullptr) return Error { whyAndWhatHelps (*plugin) };
 
     const auto preset = plugins::findPreset (*plugin, a.preset);
     if (! preset) return preset.error();

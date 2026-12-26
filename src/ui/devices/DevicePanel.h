@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/controls/Button.h"
 #include "ui/devices/frame/DeviceHeader.h"
 #include "ui/devices/DeviceView.h"
 #include "ui/support/CanvasDrag.h"
@@ -51,10 +52,13 @@ private:
     const DeviceLook& look;
     DeviceHeader header;
     std::unique_ptr<DeviceView> view;
+    std::unique_ptr<Button> retry;          // of a plugin that is blocked
     Presses presses { *this };
     bool isSelected = false, isResting = false;
     HeldDrag drag;                          // of the header
 
     void select();
+    void updateRetry();
+    juce::TextLayout reasonIn (int width) const;     // why there is no view
 };
 }
