@@ -258,6 +258,7 @@ void MainWindow::showSettings()
         if (connectionProblem) return *connectionProblem;
         return agents.connected();
     };
+    host.bridge = ui::AgentSetup::bridgeBeside (juce::File::getSpecialLocation (juce::File::currentExecutableFile));
 
     auto devices = std::make_unique<ui::AudioSettings> (engine);
     settingsWindow = std::make_unique<ToolWindow> ("Settings", std::make_unique<ui::SettingsPanel> (settings, std::move (host), std::move (devices)),

@@ -94,8 +94,8 @@ void FolderList::Rows::mouseUp (const juce::MouseEvent& e)
 //==============================================================================
 SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::Component> devicePage)
     : settings (s), host (std::move (h)),
-      pages ("Settings", { { Icon::none, "Audio", "Audio and MIDI devices" }, { Icon::none, "Agents", "What agents may do" }, { Icon::none, "Playback", "What stopping does" }, { Icon::none, "General", "Motion and recovery" } }),
-      devices (std::move (devicePage)),
+      pages ("Settings", { { Icon::none, "Audio", "Audio and MIDI devices" }, { Icon::none, "Agents", "What agents may do" }, { Icon::none, "General", "Playback, recovery and motion" } }),
+      devices (std::move (devicePage)), setup (host.bridge),
       permission ("Changes by agents", { { Icon::none, "Apply directly", "Agents change the project themselves" }, { Icon::none, "Ask me first", "You decide about every change" } }),
       afterStop ("The playhead after stopping", { { Icon::none, "Playhead goes back", "To where playback began" }, { Icon::none, "Playhead stays", "Where it stopped" } }),
       samples ("Only the project's own folder"), exports ("Agents can't export")
@@ -104,20 +104,18 @@ SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::C
     addAndMakeVisible (pages);
     addChildComponent (*devices);
     addChildComponent (agentForm);
-    addChildComponent (playbackForm);
     addChildComponent (generalForm);
 
     connectRow = agentForm.addRow ("Connections", connect, connect.idealWidth());
+    agentForm.addRow ("Add to", setup, 0, AgentSetup::height);
     permissionRow = agentForm.addRow ("Changes", permission, permission.idealWidth());
     agentForm.addRow ("Load files from", samples, 0, FolderList::height);
     agentForm.addRow ("Export files to", exports, 0, FolderList::height);
 
+    generalForm.addRow ("When stopped", afterStop, afterStop.idealWidth());
     generalForm.addRow ("Recovery copy", autosave, 160);
-
     generalForm.addRow ("Motion", movement, 160);
     movement.setItems ({ { 1 + (int) motion::Setting::system, "Same as the system" }, { 1 + (int) motion::Setting::full, "Full" }, { 1 + (int) motion::Setting::reduced, "Reduced" } });
-
-    playbackForm.addRow ("When stopped", afterStop, afterStop.idealWidth());
 
     std::vector<Dropdown::Item> intervals { { 15, "Every 15 seconds" }, { 30, "Every 30 seconds" }, { 60, "Every minute" }, { 120, "Every 2 minutes" }, { 300, "Every 5 minutes" }, { 600, "Every 10 minutes" } };
     const int seconds = settings.autosaveSeconds;       // may have been written into the settings file by hand
@@ -156,7 +154,6 @@ void SettingsPanel::showPage (Page page)
     pages.setSelected (page);
     devices->setVisible (page == audio);
     agentForm.setVisible (page == agents);
-    playbackForm.setVisible (page == playback);
     generalForm.setVisible (page == general);
 }
 
@@ -194,7 +191,6 @@ void SettingsPanel::resized()
     area.removeFromTop (margin);
     devices->setBounds (area);
     agentForm.setBounds (area);
-    playbackForm.setBounds (area);
     generalForm.setBounds (area);
 }
 }

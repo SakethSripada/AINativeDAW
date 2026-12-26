@@ -4,6 +4,7 @@
 #include "ui/controls/CheckBox.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/Form.h"
+#include "ui/shell/AgentSetup.h"
 #include "ui/support/Motion.h"
 
 namespace daw::ui
@@ -62,7 +63,7 @@ private:
     void update();
 };
 
-/** The settings window: sound, agents, playback, and the rest. Every choice takes effect at once. */
+/** The settings window: sound, agents, and the rest. Every choice takes effect at once. */
 class SettingsPanel final : public juce::Component, private juce::Timer
 {
 public:
@@ -73,9 +74,10 @@ public:
 
         /** The names of the agents that are connected, or why none can. */
         std::function<Result<std::vector<std::string>>()> agents;
+        juce::File bridge {};           // the program that an agent's one starts to get here
     };
 
-    enum Page { audio, agents, playback, general };
+    enum Page { audio, agents, general };
 
     /** The page of the sound card is made by the application, which has the engine. */
     SettingsPanel (const Settings&, Host, std::unique_ptr<juce::Component> devicePage);
@@ -91,8 +93,9 @@ private:
 
     Segmented pages;
     std::unique_ptr<juce::Component> devices;
-    Form agentForm, playbackForm, generalForm;
+    Form agentForm, generalForm;
     CheckBox connect { "Let agents on this computer connect" };
+    AgentSetup setup;
     Segmented permission, afterStop;
     FolderList samples, exports;
     Dropdown autosave { "Save a recovery copy" }, movement { "Motion" };

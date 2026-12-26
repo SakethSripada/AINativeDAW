@@ -71,7 +71,7 @@ TEST_CASE ("a choice in the settings window takes effect at once", "[ui][setting
         exports->onAdd();
         CHECK (reported.size() == 2);       // it is there already
 
-        panel.showPage (SettingsPanel::playback);
+        panel.showPage (SettingsPanel::general);
         auto* stopping = find (panel, "When stopped");
         REQUIRE (stopping != nullptr);
         test::UiFixture::click (*stopping, { stopping->getWidth() - 10, 10 });
@@ -79,6 +79,22 @@ TEST_CASE ("a choice in the settings window takes effect at once", "[ui][setting
     }
 
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST_CASE ("the settings have what connects an agent, for each program", "[ui][settings]")
+{
+    using Client = AgentSetup::Client;
+    const auto bridge = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("My Apps").getChildFile ("daw-mcp");
+    CHECK (AgentSetup::textFor (Client::claudeCode, bridge) == "claude mcp add --scope user spritzdaw -- \"" + bridge.getFullPathName() + "\"");
+
+    for (auto c : { Client::claudeDesktop, Client::cursor, Client::other })
+    {
+        const auto settings = juce::JSON::parse (AgentSetup::textFor (c, bridge));
+        CHECK (settings["mcpServers"]["spritzdaw"]["command"].toString() == bridge.getFullPathName());
+    }
+
+    // A Mac runs a program that was just downloaded from a folder that is gone the next time.
+    CHECK (AgentSetup::bridgeBeside (juce::File ("/private/var/folders/x/AppTranslocation/1/d/SpritzDAW.app/Contents/MacOS/SpritzDAW")).getFullPathName().startsWith ("/Applications/SpritzDAW.app/"));
 }
 
 TEST_CASE ("the window with the credits names who made each sound", "[ui][sounds]")

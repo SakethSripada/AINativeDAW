@@ -7,10 +7,11 @@ history under the agent's name.
 
 ## Connecting a client
 
-Most clients read a configuration like this one:
+Settings > Agents has the command for Claude Code and Codex, and the text for other programs, ready to copy. Most clients
+read a configuration like this one:
 
 ```json
-{ "mcpServers": { "daw": { "command": "/path/to/daw-mcp" } } }
+{ "mcpServers": { "spritzdaw": { "command": "/path/to/daw-mcp" } } }
 ```
 
 Client and application can start in either order. While the application isn't running, tools
