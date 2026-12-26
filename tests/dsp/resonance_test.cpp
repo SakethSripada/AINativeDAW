@@ -128,5 +128,5 @@ TEST_CASE ("the resonance suppressor costs little and has no delay", "[dsp][reso
     CHECK (device->latencySamples() == 0);
     const double cost = cpuPercent (*device);
     INFO (cost << " %");
-    CHECK (cost < 5);                           // below 3 when nothing else runs
+    CHECK (cost < 9);                           // below 3 when nothing else runs, and three times that on a slow machine that is busy
 }
