@@ -798,3 +798,26 @@ TEST_CASE_METHOD (Song, "every pixel of the timeline is painted, however far it 
             CHECK (different == 0);
         }
 }
+
+TEST_CASE ("a clip shows a slide as the way from the note that it bends", "[ui][clips]")
+{
+    PatternItem pattern;
+    pattern.length = 4 * notation::ticksPerBeat;
+    pattern.channels = { 1 };
+    auto& notes = pattern.notes[1];
+    notation::Note held, slide;
+    held.length = 4 * notation::ticksPerBeat;
+    held.pitch = 36;
+    slide.start = 2 * notation::ticksPerBeat;
+    slide.length = notation::ticksPerBeat;
+    slide.pitch = 48;
+    slide.slide = true;
+    notes = { held, slide };
+
+    const auto overview = ClipOverview::of (pattern, 1);
+    REQUIRE (overview.marks.size() == 2);
+    CHECK_FALSE (overview.marks[0].bentFrom);
+    REQUIRE (overview.marks[1].bentFrom);
+    CHECK (*overview.marks[1].bentFrom == overview.marks[0].y);
+    CHECK (overview.marks[1].y < overview.marks[0].y);
+}

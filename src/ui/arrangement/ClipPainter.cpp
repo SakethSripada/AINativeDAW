@@ -1,5 +1,6 @@
 #include "ClipPainter.h"
 #include "ui/support/FadePath.h"
+#include "ui/support/NoteEdits.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/PixelGrid.h"
 #include "ui/theme/Surface.h"
@@ -33,9 +34,12 @@ ClipOverview ClipOverview::of (const PatternItem& pattern, int onlyChannel)
 
             // Few pitches are kept close together, so that a two note riff doesn't look like leaps.
             const float range = (float) juce::jmax (span, 7);
-            const float height = (float) (n.pitch - lowest) + (range - (float) span) / 2.0f;
-            result.marks.push_back (isDrum ? Mark { n.start, end, top, band, lane, true }
-                                           : Mark { n.start, end, top + band * (1.0f - (height + 0.5f) / (range + 1.0f)), 0.0f, lane, false });
+            const auto heightOf = [&] (int pitch) { return top + band * (1.0f - ((float) (pitch - lowest) + (range - (float) span) / 2.0f + 0.5f) / (range + 1.0f)); };
+            if (isDrum) { result.marks.push_back ({ n.start, end, top, band, lane, true }); continue; }
+
+            // A slide makes no sound of its own: it is the way from the note that it bends.
+            const auto bent = n.slide ? edits::bentBy (notes, n) : std::vector<int>();
+            result.marks.push_back ({ n.start, end, heightOf (n.pitch), 0.0f, lane, false, bent.empty() ? std::nullopt : std::optional (heightOf (bent.front())) });
         }
     }
 
@@ -96,6 +100,12 @@ void ClipPainter::paintMarks (juce::Graphics& g, const ClipOverview& overview, c
             if (m.isHit)
             {
                 rectangles.addWithoutMerging ({ (float) x, content.getY() + m.y * content.getHeight(), 1.2f, juce::jmax (1.5f, hitHeight) });
+            }
+            else if (m.bentFrom)
+            {
+                const auto from = passStart + m.start, until = passStart + m.end;
+                const auto heightAt = [&] (Ticks t) { return content.getY() + juce::jmap ((float) (t - from) / (float) juce::jmax<Ticks> (1, until - from), *m.bentFrom, m.y) * content.getHeight(); };
+                g.drawLine ({ (float) x, heightAt (start), (float) axis.toX (end), heightAt (end) }, 1.6f);
             }
             else
             {

@@ -18,6 +18,7 @@ struct ClipOverview
         float y = 0, height = 0;        // fractions of the content's height
         int lane = 0;
         bool isHit = false;             // drums: only the start matters
+        std::optional<float> bentFrom {};   // slides: the height at which the pitch leaves for y
     };
 
     std::vector<Mark> marks;            // by lane, then start
