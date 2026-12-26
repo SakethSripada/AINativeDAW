@@ -80,7 +80,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::playFromSelection, "Play from selection",  "Play",    { onMac ? key (K::returnKey, shift) : key (K::spaceKey, ctrl) } },
         { Action::returnToStart,     "Return to start",      "Play",    { key (K::returnKey) } },
         { Action::record,            "Record",               "Play",    { key ('r'), key (K::spaceKey, shift) } },
-        { Action::loop,              "Loop selection",       "Play",    { key ('l') }, true },
+        { Action::loop,              "Loop on or off",       "Play",    { key ('l') }, true },
         { Action::loopClip,          "Loop this clip",       "Play",    { key ('.') } },
         { Action::loopSong,          "Loop the song",        "Play",    {} },
         { Action::metronome,         "Metronome",            "Play",    { key ('c') } },
