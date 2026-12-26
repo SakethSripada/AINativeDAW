@@ -26,7 +26,7 @@ header img { height: 34px; width: auto }
 nav { display: flex; gap: clamp(16px, 2.2vw, 34px); font-size: 17px }
 nav a { text-decoration: none; padding: 6px 0 }
 nav a:hover { text-decoration: underline }
-.hero { max-width: none; text-align: center; padding-top: clamp(56px, 7vw, 128px) }
+.hero { max-width: none; text-align: center; padding-top: clamp(50px, 6.2vw, 114px) }
 .hero p { font-size: clamp(17px, 1.3vw, 20px); color: #c9cbc4; margin-top: clamp(12px, 1.2vw, 20px) }
 .get { background: var(--leaf); color: var(--dark); border-radius: 99px; padding: 9px 20px !important; margin: -3px 0; font-weight: 640 }
 .get:hover { background: #aedd61; text-decoration: none !important }
